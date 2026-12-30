@@ -1,4 +1,5 @@
 import { common, Configuration, Permissions, Want } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { BridgePluginHandler, CapacitorBridge } from '../bridge/CapacitorBridge';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
@@ -79,6 +80,10 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
       return null;
     }
     return ctx as common.UIAbilityContext;
+  }
+
+  protected getMainWindow(): window.Window | null {
+    return this.bridge !== null ? this.bridge.getMainWindow() : null;
   }
 
   protected getConfig(): Record<string, Object> {
@@ -230,6 +235,7 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
   }
 
   // ---- Lifecycle hooks (override in subclasses as needed) ----
+  handleOnWindowAttached(_win: window.Window): void {}
   handleOnNewWant(_want: Want): void {}
   handleOnStart(): void {}
   handleOnForeground(): void {}

@@ -1,0 +1,14 @@
+{
+  "appId": "{{BUNDLE_NAME}}",
+  "appName": "{{APP_NAME}}",
+  "webDir": "dist",
+  "server": {
+    "hostname": "{{HOSTNAME}}",
+    "ohosScheme": "{{SCHEME}}"
+  },
+  "ohos": {
+    "scheme": "{{SCHEME}}",
+    "webContentsDebuggingEnabled": {{WEB_DEBUGGING}},
+    "keyboardAvoidMode": "{{KEYBOARD_AVOID_MODE}}"
+  }
+}

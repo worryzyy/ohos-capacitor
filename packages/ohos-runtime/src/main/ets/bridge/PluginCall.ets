@@ -95,6 +95,10 @@ export class PluginCall {
     return defaultValue;
   }
 
+  getNumber(key: string, defaultValue?: number): number | undefined {
+    return this.getDouble(key, defaultValue);
+  }
+
   getBoolean(key: string, defaultValue?: boolean): boolean | undefined {
     const val: Object | undefined = this.options.get(key);
     if (typeof val === 'boolean') {

@@ -1,5 +1,7 @@
-import { common } from '@kit.AbilityKit';
+import { common, Want } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { CapacitorConfig } from '../core/CapacitorConfig';
 import { Logger } from '../core/Logger';
 import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
@@ -49,6 +51,10 @@ export class CapacitorBridge {
   readonly localServer: LocalSchemeHandler;
 
   private controller: webview.WebviewController | null = null;
+  private mainWindow: window.Window | null = null;
+  private launchWant: Want | null = null;
+  private splashVisible: boolean = false;
+  private splashListener: ((visible: boolean) => void) | null = null;
   private nativePort: webview.WebMessagePort | null = null;
   private activeAuthorizedOrigin: string | null = null;
   private portGeneration: number = 0;
@@ -79,9 +85,22 @@ export class CapacitorBridge {
   }
 
   private static generateHandshakeToken(): string {
+    try {
+      const rand: cryptoFramework.Random = cryptoFramework.createRandom();
+      const blob: cryptoFramework.DataBlob = rand.generateRandomSync(16);
+      let hex: string = '';
+      for (let i = 0; i < blob.data.length; i++) {
+        hex += blob.data[i].toString(16).padStart(2, '0');
+      }
+      if (hex.length === 32) {
+        return `__ohos_cap_port_${hex}__`;
+      }
+    } catch {
+      // Fallback only in environments where cryptoFramework is unavailable
+    }
     const a: string = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0');
     const b: string = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0');
-    const c: string = Date.now().toString(36);
+    const c: string = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0');
     return `__ohos_cap_port_${a}${b}${c}__`;
   }
 
@@ -91,6 +110,40 @@ export class CapacitorBridge {
 
   getPortGeneration(): number {
     return this.portGeneration;
+  }
+
+  setMainWindow(win: window.Window | null): void {
+    this.mainWindow = win;
+  }
+
+  getMainWindow(): window.Window | null {
+    return this.mainWindow;
+  }
+
+  setLaunchWant(want: Want | null): void {
+    this.launchWant = want;
+  }
+
+  getLaunchWant(): Want | null {
+    return this.launchWant;
+  }
+
+  setSplashVisible(visible: boolean): void {
+    this.splashVisible = visible;
+    if (this.splashListener !== null) {
+      this.splashListener(visible);
+    }
+  }
+
+  isSplashVisible(): boolean {
+    return this.splashVisible;
+  }
+
+  setSplashListener(listener: ((visible: boolean) => void) | null): void {
+    this.splashListener = listener;
+    if (listener !== null) {
+      listener(this.splashVisible);
+    }
   }
 
   registerPlugin(plugin: BridgePluginHandler): void {
@@ -289,6 +342,10 @@ export class CapacitorBridge {
     this.destroyed = true;
     this.portGeneration += 1;
     this.closeActivePort();
+    this.mainWindow = null;
+    this.launchWant = null;
+    this.splashVisible = false;
+    this.splashListener = null;
     this.savedCalls.clear();
     this.pendingOutgoingEvents.splice(0, this.pendingOutgoingEvents.length);
 

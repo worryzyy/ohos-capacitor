@@ -28,9 +28,18 @@ export struct CapacitorWebView {
 
   private readonly controller: webview.WebviewController = new webview.WebviewController();
   @State private embedSlots: Array<NativeEmbedSlot> = [];
+  @State private splashVisible: boolean = false;
   private fullScreenExitHandler: FullScreenExitHandler | null = null;
 
+  aboutToAppear(): void {
+    this.splashVisible = this.host.bridge.isSplashVisible();
+    this.host.bridge.setSplashListener((visible: boolean) => {
+      this.splashVisible = visible;
+    });
+  }
+
   aboutToDisappear(): void {
+    this.host.bridge.setSplashListener(null);
     this.fullScreenExitHandler = null;
     this.host.oneMulti.orientationManager.release(FULLSCREEN_ORIENTATION_TOKEN).catch((err: Object) => {
       Logger.warn('CapacitorWebView', `release fullscreen orientation warning: ${String(err)}`);
@@ -179,6 +188,21 @@ export struct CapacitorWebView {
           .height(slot.height)
           .hitTestBehavior(HitTestMode.None)
       }, (slot: NativeEmbedSlot) => slot.embedId)
+
+      // Native ArkUI SplashScreen overlay controlled by `@ohos-capacitor/splash-screen`
+      if (this.splashVisible) {
+        Column() {
+          LoadingProgress()
+            .width(48)
+            .height(48)
+            .color('#0EA5E9')
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor('#FFFFFF')
+      }
     }
     .width('100%')
     .height('100%')

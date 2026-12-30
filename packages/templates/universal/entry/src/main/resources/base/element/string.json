@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "{{APP_NAME}} OpenHarmony Capacitor Entry Module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "{{APP_NAME}} Main Ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "{{APP_NAME}}"
+    }
+  ]
+}

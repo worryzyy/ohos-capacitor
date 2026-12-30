@@ -1,0 +1,6 @@
+{
+  "modelVersion": "5.0.0",
+  "description": "{{APP_NAME}} — OpenHarmony Capacitor 8 Universal One-Multi App",
+  "dependencies": {},
+  "devDependencies": {}
+}

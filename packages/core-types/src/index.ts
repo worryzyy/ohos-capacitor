@@ -47,7 +47,9 @@ export interface OhosPlatformConfig {
   bundleName?: string;
   /** Supported HarmonyOS / OpenHarmony deviceTypes across HAP & all linked HARs. */
   deviceTypes?: OhosDeviceType[];
-  /** Target / compile SDK version (e.g. "6.1.0(23)" or "26.0.0"). */
+  /** Target SDK version written to `build-profile.json5` (e.g. "6.0.0(20)"). */
+  targetSdkVersion?: string;
+  /** Alias for `targetSdkVersion` (kept for Capacitor / older SDK familiarity). */
   compileSdkVersion?: string;
   /** Minimum compatible SDK version (e.g. "5.0.0(12)" or "6.0.0(20)"). */
   compatibleSdkVersion?: string;

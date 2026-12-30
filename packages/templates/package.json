@@ -3,5 +3,17 @@
   "version": "0.1.0",
   "description": "Universal One-Multi OpenHarmony Stage Model templates (Phone, Foldable, Tablet & 2in1 PC) for ohos-capacitor.",
   "license": "MIT",
-  "files": ["universal"]
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "universal"],
+  "dependencies": {
+    "@ohos-capacitor/types": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
 }

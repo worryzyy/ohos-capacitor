@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>{{APP_NAME}}</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: var(--native-safe-top, 0px) var(--native-safe-right, 0px) var(--native-safe-bottom, 0px) var(--native-safe-left, 0px);
+    }
+    main {
+      text-align: center;
+      max-width: 480px;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{{APP_NAME}}</h1>
+    <p>Powered by <strong>ohos-capacitor</strong> (Capacitor 8 on OpenHarmony).</p>
+    <p>Run <code>ohos-cap sync</code> after building your web bundle to populate <code>rawfile/public</code>.</p>
+  </main>
+</body>
+</html>

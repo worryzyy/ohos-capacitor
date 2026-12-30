@@ -1,0 +1,10 @@
+# ArkGuard obfuscation rules for ohos-capacitor
+-enable-property-obfuscation
+-enable-toplevel-obfuscation
+-enable-filename-obfuscation
+-enable-export-obfuscation
+
+# Preserve Capacitor runtime and plugin bridge entry points
+-keep-dts
+-keep
+./src/main/ets/generated/CapacitorPluginRegistry.ets

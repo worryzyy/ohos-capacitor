@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -40,6 +41,11 @@ function makeEnvMocks() {
 
   const mocks = {
     "@kit.PerformanceAnalysisKit": { hilog: { debug() {}, info() {}, warn() {}, error() {} } },
+    "@kit.CryptoArchitectureKit": {
+      cryptoFramework: {
+        createRandom: () => ({ generateRandomSync: (n) => ({ data: new Uint8Array(crypto.randomBytes(n)) }) }),
+      },
+    },
     "@kit.AbilityKit": {
       abilityAccessCtrl: {
         GrantStatus: { PERMISSION_DENIED: -1, PERMISSION_GRANTED: 0 },

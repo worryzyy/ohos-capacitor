@@ -1,4 +1,5 @@
 import { Configuration, Want } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
 import { CapacitorBridge } from '../bridge/CapacitorBridge';
 import { Logger } from '../core/Logger';
 import { CapacitorPlugin } from './CapacitorPlugin';
@@ -27,6 +28,16 @@ export class PluginRegistry {
 
   getRegisteredPlugins(): Array<CapacitorPlugin> {
     return [...this.plugins];
+  }
+
+  dispatchWindowAttached(win: window.Window): void {
+    for (let i = 0; i < this.plugins.length; i++) {
+      try {
+        this.plugins[i].handleOnWindowAttached(win);
+      } catch (err) {
+        Logger.warn('PluginRegistry', `handleOnWindowAttached error: ${String(err)}`);
+      }
+    }
   }
 
   dispatchNewWant(want: Want): void {

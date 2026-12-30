@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -94,6 +95,12 @@ const baseMocks = {
   "@kit.PerformanceAnalysisKit": hilogMock,
   "@kit.CoreFileKit": fileIoMock,
   "@kit.AbilityKit": {},
+  "@kit.ArkUI": {},
+  "@kit.CryptoArchitectureKit": {
+    cryptoFramework: {
+      createRandom: () => ({ generateRandomSync: (n) => ({ data: new Uint8Array(crypto.randomBytes(n)) }) }),
+    },
+  },
   "@kit.ArkTS": {
     util: {
       TextDecoder: { create: () => ({ decodeToString: (b) => Buffer.from(b).toString("utf8") }) },

@@ -51,11 +51,19 @@ export class CapacitorHost {
     CapacitorBridge.initializeEngine(scheme, allowRemoteDisplay);
   }
 
+  setLaunchWant(want: Want): void {
+    if (!this.destroyed) {
+      this.bridge.setLaunchWant(want);
+    }
+  }
+
   attachWindow(win: window.Window, uiContext?: UIContext): void {
     if (this.destroyed) {
       return;
     }
+    this.bridge.setMainWindow(win);
     this.oneMulti.attachWindow(win, uiContext);
+    this.plugins.dispatchWindowAttached(win);
   }
 
   // ---- UIAbility lifecycle forwarding ----
@@ -67,6 +75,7 @@ export class CapacitorHost {
 
   onNewWant(want: Want): void {
     if (!this.destroyed) {
+      this.bridge.setLaunchWant(want);
       this.plugins.dispatchNewWant(want);
     }
   }
