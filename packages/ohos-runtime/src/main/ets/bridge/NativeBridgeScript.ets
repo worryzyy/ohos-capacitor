@@ -121,6 +121,14 @@ export class NativeBridgeScript {
 
   function dispatchEvent(msg) {
     var data = msg.data !== undefined ? msg.data : {};
+    // Automatically synchronize HarmonyOS avoid-area CSS variables (zero runJavaScript eval!)
+    if (msg.target === 'window' && msg.eventName === 'ohosSafeAreaChange' && win.document && win.document.documentElement && win.document.documentElement.style) {
+      var st = win.document.documentElement.style;
+      if (typeof data.top === 'number') { st.setProperty('--native-safe-top', data.top + 'px'); }
+      if (typeof data.right === 'number') { st.setProperty('--native-safe-right', data.right + 'px'); }
+      if (typeof data.bottom === 'number') { st.setProperty('--native-safe-bottom', data.bottom + 'px'); }
+      if (typeof data.left === 'number') { st.setProperty('--native-safe-left', data.left + 'px'); }
+    }
     if (msg.target === 'plugin' && msg.pluginId) {
       var map = pluginListeners[msg.pluginId];
       var list = map && map[msg.eventName];
@@ -138,8 +146,12 @@ export class NativeBridgeScript {
       try {
         ev = new CustomEvent(msg.eventName, { detail: data });
       } catch (e) {
-        ev = win.document.createEvent('CustomEvent');
-        ev.initCustomEvent(msg.eventName, false, false, data);
+        if (win.document && typeof win.document.createEvent === 'function') {
+          ev = win.document.createEvent('CustomEvent');
+          ev.initCustomEvent(msg.eventName, false, false, data);
+        } else {
+          ev = { type: msg.eventName, detail: data };
+        }
       }
       targetObj.dispatchEvent(ev);
     }

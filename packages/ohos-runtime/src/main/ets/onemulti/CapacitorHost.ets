@@ -1,0 +1,122 @@
+import { common, Configuration, Want } from '@kit.AbilityKit';
+import { UIContext, window } from '@kit.ArkUI';
+import { CapacitorBridge } from '../bridge/CapacitorBridge';
+import { CapacitorConfig } from '../core/CapacitorConfig';
+import { Logger } from '../core/Logger';
+import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
+import { PluginRegistry } from '../plugin/PluginRegistry';
+import { CapacitorCookiesPlugin } from '../plugins/CapacitorCookiesPlugin';
+import { CapacitorHttpPlugin } from '../plugins/CapacitorHttpPlugin';
+import { ConsolePlugin } from '../plugins/ConsolePlugin';
+import { SystemBarsPlugin } from '../plugins/SystemBarsPlugin';
+import { WebViewPlugin } from '../plugins/WebViewPlugin';
+import { NativeEmbedRegistry } from './NativeEmbedRegistry';
+import { OneMultiController } from './OneMultiController';
+
+/**
+ * Unified top-level runtime facade owned by the UIAbility / WindowStage.
+ * Combines Bridge, PluginRegistry, 5 built-in Capacitor 8 plugins, OneMultiController, and NativeEmbedRegistry.
+ */
+export class CapacitorHost {
+  readonly bridge: CapacitorBridge;
+  readonly plugins: PluginRegistry;
+  readonly oneMulti: OneMultiController;
+  readonly nativeEmbed: NativeEmbedRegistry;
+  readonly systemBarsPlugin: SystemBarsPlugin;
+  private destroyed: boolean = false;
+
+  constructor(context: common.Context, config?: CapacitorConfig, extraPlugins: Array<CapacitorPlugin> = []) {
+    this.bridge = new CapacitorBridge(context, config);
+    this.plugins = new PluginRegistry(this.bridge);
+    this.oneMulti = new OneMultiController(this.bridge);
+    this.nativeEmbed = new NativeEmbedRegistry();
+    this.systemBarsPlugin = new SystemBarsPlugin(() => this.oneMulti.getMainWindow());
+
+    this.plugins.registerAll([
+      new CapacitorHttpPlugin(),
+      new CapacitorCookiesPlugin(),
+      this.systemBarsPlugin,
+      new WebViewPlugin(),
+      new ConsolePlugin()
+    ]);
+
+    if (extraPlugins.length > 0) {
+      this.plugins.registerAll(extraPlugins);
+    }
+  }
+
+  static initializeEngine(config?: CapacitorConfig): void {
+    const scheme: string = config ? config.scheme : 'capacitor';
+    const allowRemoteDisplay: boolean = config !== undefined && config.serverUrl.length > 0;
+    CapacitorBridge.initializeEngine(scheme, allowRemoteDisplay);
+  }
+
+  attachWindow(win: window.Window, uiContext?: UIContext): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.oneMulti.attachWindow(win, uiContext);
+  }
+
+  // ---- UIAbility lifecycle forwarding ----
+  onStart(): void {
+    if (!this.destroyed) {
+      this.plugins.dispatchStart();
+    }
+  }
+
+  onNewWant(want: Want): void {
+    if (!this.destroyed) {
+      this.plugins.dispatchNewWant(want);
+    }
+  }
+
+  onForeground(): void {
+    if (!this.destroyed) {
+      this.plugins.dispatchForeground();
+    }
+  }
+
+  onBackground(): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.oneMulti.orientationManager.releaseAll().catch((err: Object) => {
+      Logger.warn('CapacitorHost', `onBackground releaseAll warning: ${String(err)}`);
+    });
+    this.plugins.dispatchBackground();
+  }
+
+  onStop(): void {
+    if (!this.destroyed) {
+      this.plugins.dispatchStop();
+    }
+  }
+
+  onBackPress(): boolean {
+    if (this.destroyed) {
+      return false;
+    }
+    return this.plugins.dispatchBackPress();
+  }
+
+  onConfigurationUpdate(config: Configuration): void {
+    if (!this.destroyed) {
+      this.plugins.dispatchConfigurationUpdate(config);
+    }
+  }
+
+  /**
+   * Idempotent full teardown owned by EntryAbility.onWindowStageDestroy / onDestroy.
+   */
+  destroy(): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.destroyed = true;
+    this.nativeEmbed.destroyAll();
+    this.oneMulti.destroy();
+    this.bridge.destroy();
+    this.plugins.clear();
+  }
+}

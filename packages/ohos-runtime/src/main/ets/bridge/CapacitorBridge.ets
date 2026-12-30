@@ -28,6 +28,7 @@ export interface BridgePluginHandler {
   getPluginHeader(): PluginHeader;
   invoke(methodName: string, call: PluginCall): void | Promise<void>;
   onLoad?(bridge: CapacitorBridge): void;
+  onPageReset?(): void;
   onDestroy?(): void;
 }
 
@@ -170,14 +171,41 @@ export class CapacitorBridge {
   }
 
   /**
+   * Detaches the current WebviewController without destroying registered plugins,
+   * allowing a CapacitorWebView component to unmount and remount safely under the same CapacitorHost.
+   */
+  detachController(): void {
+    this.portGeneration += 1;
+    this.closeActivePort();
+    this.resetPageState();
+    if (this.controller !== null) {
+      this.localServer.detachFromController(this.controller);
+      this.controller = null;
+    }
+  }
+
+  private resetPageState(): void {
+    this.savedCalls.clear();
+    this.pendingOutgoingEvents.splice(0, this.pendingOutgoingEvents.length);
+    this.plugins.forEach((plugin: BridgePluginHandler) => {
+      if (plugin.onPageReset) {
+        try {
+          plugin.onPageReset();
+        } catch (err) {
+          Logger.warn('CapacitorBridge', `Plugin onPageReset warning: ${String(err)}`);
+        }
+      }
+    });
+  }
+
+  /**
    * Call from ArkWeb `onPageBegin(event)` for the main frame.
-   * Advances `portGeneration`, closes prior MessagePort, and clears stale saved calls & queued events.
+   * Advances `portGeneration`, closes prior MessagePort, and clears stale saved calls, events, and plugin listeners.
    */
   onPageBegin(url: string): void {
     this.portGeneration += 1;
     this.closeActivePort();
-    this.savedCalls.clear();
-    this.pendingOutgoingEvents.splice(0, this.pendingOutgoingEvents.length);
+    this.resetPageState();
     this.activeAuthorizedOrigin = this.policy.getAuthorizedOrigin(url);
   }
 
@@ -193,8 +221,7 @@ export class CapacitorBridge {
     if (authorizedOrigin === null) {
       this.portGeneration += 1;
       this.closeActivePort();
-      this.savedCalls.clear();
-      this.pendingOutgoingEvents.splice(0, this.pendingOutgoingEvents.length);
+      this.resetPageState();
       Logger.info('CapacitorBridge', `Bridge disabled for non-authorized origin: ${url}`);
       return;
     }

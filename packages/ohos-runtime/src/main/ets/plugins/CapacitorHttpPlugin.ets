@@ -1,0 +1,335 @@
+import { util } from '@kit.ArkTS';
+import { webview } from '@kit.ArkWeb';
+import { http } from '@kit.NetworkKit';
+import { PluginHeader } from '../bridge/BridgeProtocol';
+import { PluginCall } from '../bridge/PluginCall';
+import { Logger } from '../core/Logger';
+import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
+import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
+
+const DEFAULT_TIMEOUT_MS: number = 60000;
+
+/**
+ * Built-in Capacitor 8 `CapacitorHttp` plugin backed by `@kit.NetworkKit` (`http`).
+ * - Pure ArkTS, zero C++/OpenSSL wrapper
+ * - Restricts target URLs strictly to `http://` and `https://`
+ * - Enforces `config.cleartext` for `http://` (exempts authorized `server.url` dev origin)
+ * - Blocks SSRF to cloud metadata / link-local / unspecified addresses
+ * - Redacts query parameters from HiLog error logs
+ * - Always calls `client.destroy()` in `finally`
+ */
+export class CapacitorHttpPlugin extends CapacitorPlugin {
+  getPluginHeader(): PluginHeader {
+    return {
+      name: 'CapacitorHttp',
+      methods: [
+        { name: 'request', rtype: 'promise' },
+        { name: 'get', rtype: 'promise' },
+        { name: 'post', rtype: 'promise' },
+        { name: 'put', rtype: 'promise' },
+        { name: 'patch', rtype: 'promise' },
+        { name: 'delete', rtype: 'promise' },
+        { name: 'head', rtype: 'promise' }
+      ]
+    };
+  }
+
+  protected invokePluginMethod(methodName: string, call: PluginCall): Promise<void> {
+    if (methodName === 'request') {
+      const m: string = (call.getString('method', 'GET') ?? 'GET').toUpperCase();
+      return this.executeRequest(call, m);
+    }
+    return this.executeRequest(call, methodName.toUpperCase());
+  }
+
+  private isUrlPermitted(parsed: ParsedUrl): string | null {
+    if (parsed.scheme !== 'http' && parsed.scheme !== 'https') {
+      return 'Unsupported URL scheme for CapacitorHttp';
+    }
+    if (CapacitorHttpPlugin.isBlockedMetadataOrUnspecifiedHost(parsed.host)) {
+      return 'Target host is blocked by SSRF policy';
+    }
+    if (parsed.scheme === 'http') {
+      const cleartextAllowed: boolean = this.bridge === null
+        ? true
+        : (this.bridge.config.cleartext || this.bridge.policy.isAuthorizedBridgeOrigin(parsed.origin));
+      if (!cleartextAllowed) {
+        return 'Cleartext HTTP traffic is disabled (enable server.cleartext or use HTTPS)';
+      }
+    }
+    return null;
+  }
+
+  private async executeRequest(call: PluginCall, methodStr: string): Promise<void> {
+    const rawUrl: string | undefined = call.getString('url');
+    if (rawUrl === undefined || rawUrl.length === 0) {
+      call.reject('Missing required "url" parameter', 'INVALID_ARGUMENT');
+      return;
+    }
+
+    const parsed: ParsedUrl | null = SecurityPolicy.parseUrl(rawUrl);
+    if (parsed === null) {
+      call.reject('Malformed URL for CapacitorHttp', 'INVALID_URL');
+      return;
+    }
+    const blockReason: string | null = this.isUrlPermitted(parsed);
+    if (blockReason !== null) {
+      call.reject(blockReason, 'INVALID_URL');
+      return;
+    }
+
+    const shouldEncode: boolean = call.getBoolean('shouldEncodeUrlParams', true) !== false;
+    const paramsObj: Record<string, Object> | undefined = call.getObject('params');
+    const finalUrl: string = CapacitorHttpPlugin.appendQueryParams(rawUrl, paramsObj, shouldEncode);
+    const safeLogTarget: string = `${parsed.origin}${parsed.pathname}`;
+
+    const headers: Record<string, string> = {};
+    const rawHeaders: Record<string, Object> | undefined = call.getObject('headers');
+    let hasCookieHeader: boolean = false;
+    if (rawHeaders !== undefined) {
+      const hKeys: Array<string> = Object.keys(rawHeaders);
+      for (let i = 0; i < hKeys.length; i++) {
+        const k: string = hKeys[i];
+        const v: Object | undefined = rawHeaders[k];
+        if (v !== undefined && v !== null) {
+          const sv: string = String(v);
+          if (k.includes('\r') || k.includes('\n') || sv.includes('\r') || sv.includes('\n')) {
+            continue;
+          }
+          headers[k] = sv;
+          if (k.toLowerCase() === 'cookie') {
+            hasCookieHeader = true;
+          }
+        }
+      }
+    }
+
+    if (!hasCookieHeader) {
+      try {
+        const webCookies: string = webview.WebCookieManager.fetchCookieSync(finalUrl);
+        if (webCookies && webCookies.length > 0) {
+          headers['Cookie'] = webCookies;
+        }
+      } catch {
+        // ignore if WebCookieManager is unavailable
+      }
+    }
+
+    const responseType: string = (call.getString('responseType', 'json') ?? 'json').toLowerCase();
+    const expectBinary: boolean = responseType === 'arraybuffer' || responseType === 'blob';
+    const connectTimeout: number = call.getInt('connectTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
+    const readTimeout: number = call.getInt('readTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
+
+    const requestOptions: http.HttpRequestOptions = {
+      method: CapacitorHttpPlugin.mapMethod(methodStr),
+      header: headers,
+      connectTimeout,
+      readTimeout,
+      expectDataType: expectBinary ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING
+    };
+
+    const callData: Record<string, Object> = call.getData();
+    if (Object.prototype.hasOwnProperty.call(callData, 'data') && methodStr !== 'GET' && methodStr !== 'HEAD') {
+      const bodyVal: Object = callData['data'];
+      if (typeof bodyVal === 'string') {
+        requestOptions.extraData = bodyVal;
+      } else {
+        requestOptions.extraData = JSON.stringify(bodyVal);
+        if (!CapacitorHttpPlugin.hasHeaderIgnoreCase(headers, 'content-type')) {
+          headers['Content-Type'] = 'application/json';
+        }
+      }
+    }
+
+    const client: http.HttpRequest = http.createHttp();
+    try {
+      const response: http.HttpResponse = await client.request(finalUrl, requestOptions);
+      const respHeaders: Record<string, Object> = CapacitorHttpPlugin.normalizeResponseHeaders(response.header);
+
+      CapacitorHttpPlugin.syncResponseCookies(finalUrl, response.header);
+
+      let responseData: Object = '';
+      if (expectBinary && response.result instanceof ArrayBuffer) {
+        const helper: util.Base64Helper = new util.Base64Helper();
+        responseData = helper.encodeToStringSync(new Uint8Array(response.result));
+      } else if (typeof response.result === 'string') {
+        responseData = CapacitorHttpPlugin.parseBody(response.result, responseType, respHeaders);
+      } else if (response.result !== undefined && response.result !== null) {
+        responseData = response.result as Object;
+      }
+
+      const payload: Record<string, Object> = {
+        data: responseData,
+        status: response.responseCode,
+        headers: respHeaders,
+        url: finalUrl
+      };
+      call.resolve(payload);
+    } catch (err) {
+      // Never log raw query string (may contain tokens/API keys) to public HiLog
+      Logger.error('CapacitorHttp', `Request failed (${methodStr} ${safeLogTarget}): ${String(err)}`);
+      call.reject(String(err), 'HTTP_ERROR');
+    } finally {
+      try {
+        client.destroy();
+      } catch {
+        // ignore destroy error
+      }
+    }
+  }
+
+  static isBlockedMetadataOrUnspecifiedHost(host: string): boolean {
+    const h: string = host.toLowerCase().replace(/^\[|\]$/g, '');
+    if (h === '0.0.0.0' || h === '::' || h === 'metadata.google.internal') {
+      return true;
+    }
+    // Block IPv4 link-local / cloud metadata range 169.254.0.0/16 and IPv6 link-local fe80::/10
+    if (h.startsWith('169.254.') || h.startsWith('fe80:')) {
+      return true;
+    }
+    return false;
+  }
+
+  static mapMethod(method: string): http.RequestMethod {
+    switch (method) {
+      case 'POST': return http.RequestMethod.POST;
+      case 'PUT': return http.RequestMethod.PUT;
+      case 'DELETE': return http.RequestMethod.DELETE;
+      case 'HEAD': return http.RequestMethod.HEAD;
+      case 'OPTIONS': return http.RequestMethod.OPTIONS;
+      case 'TRACE': return http.RequestMethod.TRACE;
+      case 'CONNECT': return http.RequestMethod.CONNECT;
+      default: return http.RequestMethod.GET;
+    }
+  }
+
+  /**
+   * Appends query parameters before any `#fragment` and avoids duplicate `?`/`&` separators.
+   */
+  static appendQueryParams(
+    baseUrl: string,
+    params: Record<string, Object> | undefined,
+    encode: boolean
+  ): string {
+    if (params === undefined) {
+      return baseUrl;
+    }
+    const keys: Array<string> = Object.keys(params);
+    if (keys.length === 0) {
+      return baseUrl;
+    }
+    const parts: Array<string> = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k: string = keys[i];
+      const val: Object | undefined = params[k];
+      if (val === undefined || val === null) {
+        continue;
+      }
+      if (Array.isArray(val)) {
+        const arr: Array<Object> = val as Array<Object>;
+        for (let j = 0; j < arr.length; j++) {
+          const ek: string = encode ? encodeURIComponent(k) : k;
+          const ev: string = encode ? encodeURIComponent(String(arr[j])) : String(arr[j]);
+          parts.push(`${ek}=${ev}`);
+        }
+      } else {
+        const ek: string = encode ? encodeURIComponent(k) : k;
+        const ev: string = encode ? encodeURIComponent(String(val)) : String(val);
+        parts.push(`${ek}=${ev}`);
+      }
+    }
+    if (parts.length === 0) {
+      return baseUrl;
+    }
+
+    const hashIdx: number = baseUrl.indexOf('#');
+    const withoutHash: string = hashIdx >= 0 ? baseUrl.substring(0, hashIdx) : baseUrl;
+    const fragment: string = hashIdx >= 0 ? baseUrl.substring(hashIdx) : '';
+
+    let sep: string = '?';
+    if (withoutHash.includes('?')) {
+      sep = (withoutHash.endsWith('?') || withoutHash.endsWith('&')) ? '' : '&';
+    }
+    return `${withoutHash}${sep}${parts.join('&')}${fragment}`;
+  }
+
+  private static hasHeaderIgnoreCase(headers: Record<string, string>, nameLower: string): boolean {
+    const keys: Array<string> = Object.keys(headers);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === nameLower) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static normalizeResponseHeaders(rawHeader: Object): Record<string, Object> {
+    const out: Record<string, Object> = {};
+    if (typeof rawHeader !== 'object' || rawHeader === null) {
+      return out;
+    }
+    const rec: Record<string, Object> = rawHeader as Record<string, Object>;
+    const keys: Array<string> = Object.keys(rec);
+    for (let i = 0; i < keys.length; i++) {
+      const k: string = keys[i];
+      const v: Object | undefined = rec[k];
+      if (v !== undefined) {
+        out[k] = Array.isArray(v) ? (v as Array<Object>).join(', ') : String(v);
+      }
+    }
+    return out;
+  }
+
+  private static syncResponseCookies(url: string, rawHeader: Object): void {
+    if (typeof rawHeader !== 'object' || rawHeader === null) {
+      return;
+    }
+    const rec: Record<string, Object> = rawHeader as Record<string, Object>;
+    const keys: Array<string> = Object.keys(rec);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === 'set-cookie') {
+        const val: Object | undefined = rec[keys[i]];
+        try {
+          if (Array.isArray(val)) {
+            const arr: Array<Object> = val as Array<Object>;
+            for (let j = 0; j < arr.length; j++) {
+              webview.WebCookieManager.configCookieSync(url, String(arr[j]));
+            }
+          } else if (typeof val === 'string') {
+            webview.WebCookieManager.configCookieSync(url, val);
+          }
+        } catch {
+          // ignore cookie sync failures
+        }
+      }
+    }
+  }
+
+  private static parseBody(
+    text: string,
+    responseType: string,
+    headers: Record<string, Object>
+  ): Object {
+    if (responseType === 'text' || responseType === 'document') {
+      return text;
+    }
+    let isJsonContent: boolean = responseType === 'json';
+    const keys: Array<string> = Object.keys(headers);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === 'content-type') {
+        const ct: string = String(headers[keys[i]]).toLowerCase();
+        if (ct.includes('application/json') || ct.includes('+json')) {
+          isJsonContent = true;
+        }
+      }
+    }
+    if (isJsonContent && text.trim().length > 0) {
+      try {
+        return JSON.parse(text) as Object;
+      } catch {
+        return text;
+      }
+    }
+    return text;
+  }
+}
