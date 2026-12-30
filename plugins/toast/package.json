@@ -1,0 +1,46 @@
+{
+  "name": "@ohos-capacitor/toast",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Toast plugin (replaces @capacitor/toast).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "plugins/toast"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/toast",
+      "plugins": [
+        {
+          "name": "Toast",
+          "className": "ToastPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/toast"
+      ],
+      "permissions": []
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  }
+}

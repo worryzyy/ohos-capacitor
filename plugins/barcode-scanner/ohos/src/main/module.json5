@@ -1,0 +1,11 @@
+{
+  "module": {
+    "name": "cap_barcode_scanner",
+    "type": "har",
+    "deviceTypes": [
+      "phone",
+      "tablet",
+      "2in1"
+    ]
+  }
+}

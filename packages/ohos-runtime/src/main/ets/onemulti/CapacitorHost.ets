@@ -18,6 +18,9 @@ import { OneMultiController } from './OneMultiController';
  * Combines Bridge, PluginRegistry, 5 built-in Capacitor 8 plugins, OneMultiController, and NativeEmbedRegistry.
  */
 export class CapacitorHost {
+  private static nextWebId: number = 1;
+
+  readonly webId: string;
   readonly bridge: CapacitorBridge;
   readonly plugins: PluginRegistry;
   readonly oneMulti: OneMultiController;
@@ -25,7 +28,13 @@ export class CapacitorHost {
   readonly systemBarsPlugin: SystemBarsPlugin;
   private destroyed: boolean = false;
 
-  constructor(context: common.Context, config?: CapacitorConfig, extraPlugins: Array<CapacitorPlugin> = []) {
+  constructor(
+    context: common.Context,
+    config?: CapacitorConfig,
+    extraPlugins: Array<CapacitorPlugin> = [],
+    webId?: string
+  ) {
+    this.webId = webId !== undefined && webId.length > 0 ? webId : `cap_web_${CapacitorHost.nextWebId++}`;
     this.bridge = new CapacitorBridge(context, config);
     this.plugins = new PluginRegistry(this.bridge);
     this.oneMulti = new OneMultiController(this.bridge);
@@ -106,7 +115,10 @@ export class CapacitorHost {
     if (this.destroyed) {
       return false;
     }
-    return this.plugins.dispatchBackPress();
+    if (this.plugins.dispatchBackPress()) {
+      return true;
+    }
+    return this.bridge.goBack();
   }
 
   onConfigurationUpdate(config: Configuration): void {

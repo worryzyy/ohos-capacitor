@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/action-sheet",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 ActionSheet plugin (replaces @capacitor/action-sheet).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}

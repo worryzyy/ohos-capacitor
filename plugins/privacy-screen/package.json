@@ -1,0 +1,50 @@
+{
+  "name": "@ohos-capacitor/privacy-screen",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 PrivacyScreen plugin (anti-screenshot & screen-recording).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "plugins/privacy-screen"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/privacy-screen",
+      "plugins": [
+        {
+          "name": "PrivacyScreen",
+          "className": "PrivacyScreenPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor-community/privacy-screen"
+      ],
+      "permissions": [
+        {
+          "name": "ohos.permission.PRIVACY_WINDOW"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  }
+}

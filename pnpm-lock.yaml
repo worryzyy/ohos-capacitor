@@ -20,9 +20,18 @@ importers:
       '@ionic/react':
         specifier: ^8.4.3
         version: 8.8.22(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@ohos-capacitor/action-sheet':
+        specifier: workspace:*
+        version: link:../../plugins/action-sheet
       '@ohos-capacitor/app':
         specifier: workspace:*
         version: link:../../plugins/app
+      '@ohos-capacitor/app-launcher':
+        specifier: workspace:*
+        version: link:../../plugins/app-launcher
+      '@ohos-capacitor/barcode-scanner':
+        specifier: workspace:*
+        version: link:../../plugins/barcode-scanner
       '@ohos-capacitor/browser':
         specifier: workspace:*
         version: link:../../plugins/browser
@@ -35,6 +44,12 @@ importers:
       '@ohos-capacitor/device':
         specifier: workspace:*
         version: link:../../plugins/device
+      '@ohos-capacitor/dialog':
+        specifier: workspace:*
+        version: link:../../plugins/dialog
+      '@ohos-capacitor/file-transfer':
+        specifier: workspace:*
+        version: link:../../plugins/file-transfer
       '@ohos-capacitor/filesystem':
         specifier: workspace:*
         version: link:../../plugins/filesystem
@@ -47,6 +62,12 @@ importers:
       '@ohos-capacitor/keyboard':
         specifier: workspace:*
         version: link:../../plugins/keyboard
+      '@ohos-capacitor/live-update':
+        specifier: workspace:*
+        version: link:../../plugins/live-update
+      '@ohos-capacitor/local-notifications':
+        specifier: workspace:*
+        version: link:../../plugins/local-notifications
       '@ohos-capacitor/network':
         specifier: workspace:*
         version: link:../../plugins/network
@@ -56,6 +77,15 @@ importers:
       '@ohos-capacitor/preferences':
         specifier: workspace:*
         version: link:../../plugins/preferences
+      '@ohos-capacitor/privacy-screen':
+        specifier: workspace:*
+        version: link:../../plugins/privacy-screen
+      '@ohos-capacitor/push-notifications':
+        specifier: workspace:*
+        version: link:../../plugins/push-notifications
+      '@ohos-capacitor/screen-orientation':
+        specifier: workspace:*
+        version: link:../../plugins/screen-orientation
       '@ohos-capacitor/share':
         specifier: workspace:*
         version: link:../../plugins/share
@@ -65,6 +95,9 @@ importers:
       '@ohos-capacitor/status-bar':
         specifier: workspace:*
         version: link:../../plugins/status-bar
+      '@ohos-capacitor/toast':
+        specifier: workspace:*
+        version: link:../../plugins/toast
       ionicons:
         specifier: ^7.4.0
         version: 7.4.0
@@ -96,9 +129,18 @@ importers:
       '@ionic/vue':
         specifier: ^8.4.3
         version: 8.8.22(@stencil/core@4.45.8)(vue-router@4.6.5(vue@3.5.48(typescript@5.9.3)))(vue@3.5.48(typescript@5.9.3))
+      '@ohos-capacitor/action-sheet':
+        specifier: workspace:*
+        version: link:../../plugins/action-sheet
       '@ohos-capacitor/app':
         specifier: workspace:*
         version: link:../../plugins/app
+      '@ohos-capacitor/app-launcher':
+        specifier: workspace:*
+        version: link:../../plugins/app-launcher
+      '@ohos-capacitor/barcode-scanner':
+        specifier: workspace:*
+        version: link:../../plugins/barcode-scanner
       '@ohos-capacitor/browser':
         specifier: workspace:*
         version: link:../../plugins/browser
@@ -111,6 +153,12 @@ importers:
       '@ohos-capacitor/device':
         specifier: workspace:*
         version: link:../../plugins/device
+      '@ohos-capacitor/dialog':
+        specifier: workspace:*
+        version: link:../../plugins/dialog
+      '@ohos-capacitor/file-transfer':
+        specifier: workspace:*
+        version: link:../../plugins/file-transfer
       '@ohos-capacitor/filesystem':
         specifier: workspace:*
         version: link:../../plugins/filesystem
@@ -123,6 +171,12 @@ importers:
       '@ohos-capacitor/keyboard':
         specifier: workspace:*
         version: link:../../plugins/keyboard
+      '@ohos-capacitor/live-update':
+        specifier: workspace:*
+        version: link:../../plugins/live-update
+      '@ohos-capacitor/local-notifications':
+        specifier: workspace:*
+        version: link:../../plugins/local-notifications
       '@ohos-capacitor/network':
         specifier: workspace:*
         version: link:../../plugins/network
@@ -132,6 +186,15 @@ importers:
       '@ohos-capacitor/preferences':
         specifier: workspace:*
         version: link:../../plugins/preferences
+      '@ohos-capacitor/privacy-screen':
+        specifier: workspace:*
+        version: link:../../plugins/privacy-screen
+      '@ohos-capacitor/push-notifications':
+        specifier: workspace:*
+        version: link:../../plugins/push-notifications
+      '@ohos-capacitor/screen-orientation':
+        specifier: workspace:*
+        version: link:../../plugins/screen-orientation
       '@ohos-capacitor/share':
         specifier: workspace:*
         version: link:../../plugins/share
@@ -141,6 +204,9 @@ importers:
       '@ohos-capacitor/status-bar':
         specifier: workspace:*
         version: link:../../plugins/status-bar
+      '@ohos-capacitor/toast':
+        specifier: workspace:*
+        version: link:../../plugins/toast
       ionicons:
         specifier: ^7.4.0
         version: 7.4.0
@@ -214,7 +280,13 @@ importers:
         specifier: workspace:*
         version: link:../core-types
 
+  plugins/action-sheet: {}
+
   plugins/app: {}
+
+  plugins/app-launcher: {}
+
+  plugins/barcode-scanner: {}
 
   plugins/browser: {}
 
@@ -224,6 +296,10 @@ importers:
 
   plugins/device: {}
 
+  plugins/dialog: {}
+
+  plugins/file-transfer: {}
+
   plugins/filesystem: {}
 
   plugins/geolocation: {}
@@ -232,17 +308,29 @@ importers:
 
   plugins/keyboard: {}
 
+  plugins/live-update: {}
+
+  plugins/local-notifications: {}
+
   plugins/network: {}
 
   plugins/ohos-window: {}
 
   plugins/preferences: {}
 
+  plugins/privacy-screen: {}
+
+  plugins/push-notifications: {}
+
+  plugins/screen-orientation: {}
+
   plugins/share: {}
 
   plugins/splash-screen: {}
 
   plugins/status-bar: {}
+
+  plugins/toast: {}
 
 packages:
 

@@ -1,0 +1,11 @@
+{
+  "module": {
+    "name": "cap_action_sheet",
+    "type": "har",
+    "deviceTypes": [
+      "phone",
+      "tablet",
+      "2in1"
+    ]
+  }
+}

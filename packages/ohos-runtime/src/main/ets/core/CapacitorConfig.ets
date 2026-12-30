@@ -16,6 +16,8 @@ export interface RawOhosConfig {
   hostname?: string;
   webContentsDebuggingEnabled?: boolean;
   keyboardAvoidMode?: string;
+  textZoomRatio?: number;
+  autoReloadOnRenderExit?: boolean;
   deviceTypes?: Array<string>;
 }
 
@@ -39,6 +41,8 @@ export class CapacitorConfig {
   readonly cleartext: boolean;
   readonly webContentsDebuggingEnabled: boolean;
   readonly keyboardAvoidMode: string;
+  readonly textZoomRatio: number;
+  readonly autoReloadOnRenderExit: boolean;
   readonly pluginsConfig: Record<string, Record<string, Object>>;
 
   constructor(raw?: RawCapacitorConfig) {
@@ -57,6 +61,11 @@ export class CapacitorConfig {
     // Security default: WebView remote debugging MUST be explicitly opted-in (never on by default in release).
     this.webContentsDebuggingEnabled = ohos.webContentsDebuggingEnabled === true;
     this.keyboardAvoidMode = ohos.keyboardAvoidMode === 'overlays' ? 'overlays' : 'resize';
+    const zoom: number = typeof ohos.textZoomRatio === 'number' && !isNaN(ohos.textZoomRatio)
+      ? Math.round(ohos.textZoomRatio)
+      : 100;
+    this.textZoomRatio = Math.min(300, Math.max(50, zoom));
+    this.autoReloadOnRenderExit = ohos.autoReloadOnRenderExit !== false;
     this.pluginsConfig = raw?.plugins ?? {};
   }
 

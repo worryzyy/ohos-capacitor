@@ -126,7 +126,7 @@ export class AppPlugin extends CapacitorPlugin {
   handleOnBackPress(): boolean {
     if (this.hasListeners('backButton')) {
       const ev: Record<string, Object> = {};
-      ev['canGoBack'] = false;
+      ev['canGoBack'] = this.bridge !== null ? this.bridge.canGoBack() : false;
       this.notifyListeners('backButton', ev);
       return true;
     }

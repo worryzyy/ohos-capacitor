@@ -59,6 +59,10 @@ export interface OhosPlatformConfig {
   webContentsDebuggingEnabled?: boolean;
   /** Default keyboard avoidance mode ("resize" | "overlays"). */
   keyboardAvoidMode?: "resize" | "overlays";
+  /** WebView text zoom ratio percentage (50–300, default: 100). */
+  textZoomRatio?: number;
+  /** Automatically reload WebView if the ArkWeb render process exits abnormally (default: true). */
+  autoReloadOnRenderExit?: boolean;
   /** Optional named signing configurations for `ohos-cap build`. */
   signingConfigs?: Record<string, OhosSigningConfig>;
   /** Explicit plugin overrides mapping upstream `@capacitor/*` to OHOS packages. */

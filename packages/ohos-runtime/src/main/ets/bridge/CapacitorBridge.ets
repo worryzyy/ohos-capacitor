@@ -206,6 +206,70 @@ export class CapacitorBridge {
     this.localServer.attachToController(controller);
   }
 
+  getController(): webview.WebviewController | null {
+    return this.controller;
+  }
+
+  canGoBack(): boolean {
+    if (this.controller === null) {
+      return false;
+    }
+    try {
+      return this.controller.accessBackward();
+    } catch {
+      return false;
+    }
+  }
+
+  goBack(): boolean {
+    if (!this.canGoBack() || this.controller === null) {
+      return false;
+    }
+    try {
+      this.controller.backward();
+      return true;
+    } catch (err) {
+      Logger.warn('CapacitorBridge', `controller.backward failed: ${String(err)}`);
+      return false;
+    }
+  }
+
+  reload(): void {
+    if (this.controller === null) {
+      return;
+    }
+    try {
+      this.controller.refresh();
+    } catch (err) {
+      Logger.warn('CapacitorBridge', `controller.refresh failed: ${String(err)}`);
+    }
+  }
+
+  loadUrl(url: string): void {
+    if (this.controller === null || url.length === 0) {
+      return;
+    }
+    try {
+      this.controller.loadUrl(url);
+    } catch (err) {
+      Logger.warn('CapacitorBridge', `controller.loadUrl failed: ${String(err)}`);
+    }
+  }
+
+  /**
+   * Generates V8 bytecode code-cache for frequently loaded scripts (ArkWeb optimization).
+   */
+  async precompileJavaScript(
+    url: string,
+    script: string | Uint8Array,
+    cacheOptions: webview.CacheOptions
+  ): Promise<number> {
+    if (this.controller === null) {
+      return -1;
+    }
+    return await this.controller.precompileJavaScript(url, script, cacheOptions);
+  }
+
   /**
    * Detaches the current WebviewController without destroying registered plugins,
    * allowing a CapacitorWebView component to unmount and remount safely under the same CapacitorHost.

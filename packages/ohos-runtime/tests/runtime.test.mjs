@@ -579,3 +579,41 @@ test("PluginCall is prototype-safe and guards double settlement", () => {
   assert.equal(replies.length, 1);
   assert.equal(replies[0].success, true);
 });
+
+test("Batch 1: CapacitorConfig clamps textZoomRatio & CapacitorBridge supports goBack/reload", () => {
+  const cfgDefault = new CapacitorConfig();
+  assert.equal(cfgDefault.textZoomRatio, 100);
+  assert.equal(cfgDefault.autoReloadOnRenderExit, true);
+
+  const cfgCustom = new CapacitorConfig({ ohos: { textZoomRatio: 500, autoReloadOnRenderExit: false } });
+  assert.equal(cfgCustom.textZoomRatio, 300);
+  assert.equal(cfgCustom.autoReloadOnRenderExit, false);
+
+  const cfgLow = new CapacitorConfig({ ohos: { textZoomRatio: 10 } });
+  assert.equal(cfgLow.textZoomRatio, 50);
+
+  let backCalled = 0;
+  let refreshCalled = 0;
+  let canBack = true;
+  const fakeController = {
+    setWebSchemeHandler() {},
+    clearWebSchemeHandler() {},
+    accessBackward: () => canBack,
+    backward: () => { backCalled++; },
+    refresh: () => { refreshCalled++; },
+    loadUrl() {},
+    createWebMessagePorts: () => [{ onMessageEvent() {}, postMessageEvent() {}, close() {} }, { onMessageEvent() {}, postMessageEvent() {}, close() {} }],
+    postMessage() {},
+  };
+  const bridge = new CapacitorBridge({ filesDir: "/tmp", cacheDir: "/tmp" }, cfgDefault);
+  assert.equal(bridge.canGoBack(), false);
+  bridge.attachController(fakeController);
+  assert.equal(bridge.canGoBack(), true);
+  assert.equal(bridge.goBack(), true);
+  assert.equal(backCalled, 1);
+  canBack = false;
+  assert.equal(bridge.goBack(), false);
+  bridge.reload();
+  assert.equal(refreshCalled, 1);
+  bridge.destroy();
+});

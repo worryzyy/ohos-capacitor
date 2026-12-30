@@ -1,0 +1,46 @@
+{
+  "name": "@ohos-capacitor/dialog",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Dialog plugin (replaces @capacitor/dialog).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "plugins/dialog"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/dialog",
+      "plugins": [
+        {
+          "name": "Dialog",
+          "className": "DialogPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/dialog"
+      ],
+      "permissions": []
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  }
+}

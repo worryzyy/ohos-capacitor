@@ -1,0 +1,132 @@
+import { display, window } from '@kit.ArkUI';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+
+/**
+ * Pure ArkTS `@ohos-capacitor/screen-orientation` plugin (drop-in replacement for `@capacitor/screen-orientation`).
+ */
+export class ScreenOrientationPlugin extends CapacitorPlugin {
+  private displayListener: ((displayId: number) => void) | null = null;
+  private lastType: string = 'portrait-primary';
+
+  getPluginHeader(): PluginHeader {
+    return {
+      name: 'ScreenOrientation',
+      methods: [
+        { name: 'orientation', rtype: 'promise' },
+        { name: 'lock', rtype: 'promise' },
+        { name: 'unlock', rtype: 'promise' }
+      ]
+    };
+  }
+
+  protected onLoadInternal(): void {
+    this.lastType = this.readCurrentOrientation();
+    try {
+      this.displayListener = (_displayId: number) => {
+        const current: string = this.readCurrentOrientation();
+        if (current !== this.lastType) {
+          this.lastType = current;
+          const ev: Record<string, Object> = {};
+          ev['type'] = current;
+          this.notifyListeners('screenOrientationChange', ev);
+        }
+      };
+      display.on('change', this.displayListener);
+    } catch (err) {
+      Logger.warn('ScreenOrientationPlugin', `display.on('change') warning: ${String(err)}`);
+    }
+  }
+
+  protected onDestroyInternal(): void {
+    if (this.displayListener !== null) {
+      try {
+        display.off('change', this.displayListener);
+      } catch {
+        // Ignore teardown errors
+      }
+      this.displayListener = null;
+    }
+  }
+
+  protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
+    if (methodName === 'orientation') {
+      const res: Record<string, Object> = {};
+      res['type'] = this.readCurrentOrientation();
+      call.resolve(res);
+      return;
+    }
+    if (methodName === 'lock') {
+      return this.handleLock(call);
+    }
+    if (methodName === 'unlock') {
+      return this.handleUnlock(call);
+    }
+    call.unimplemented(`ScreenOrientation.${methodName} is not implemented on OpenHarmony`);
+  }
+
+  private readCurrentOrientation(): string {
+    try {
+      const d: display.Display = display.getDefaultDisplaySync();
+      const rot: number = d.rotation;
+      if (rot === 1) {
+        return 'landscape-primary';
+      }
+      if (rot === 2) {
+        return 'portrait-secondary';
+      }
+      if (rot === 3) {
+        return 'landscape-secondary';
+      }
+      return d.width > d.height ? 'landscape-primary' : 'portrait-primary';
+    } catch {
+      return 'portrait-primary';
+    }
+  }
+
+  private mapOrientation(type: string): window.Orientation {
+    if (type === 'portrait' || type === 'portrait-primary') {
+      return window.Orientation.PORTRAIT;
+    }
+    if (type === 'portrait-secondary') {
+      return window.Orientation.PORTRAIT_INVERTED;
+    }
+    if (type === 'landscape' || type === 'landscape-primary') {
+      return window.Orientation.LANDSCAPE;
+    }
+    if (type === 'landscape-secondary') {
+      return window.Orientation.LANDSCAPE_INVERTED;
+    }
+    return window.Orientation.AUTO_ROTATION_RESTRICTED;
+  }
+
+  private async handleLock(call: PluginCall): Promise<void> {
+    const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
+    if (win === null) {
+      call.reject('Main window is unavailable', 'UNAVAILABLE');
+      return;
+    }
+    const orientation: string = call.getString('orientation', 'any') ?? 'any';
+    try {
+      await win.setPreferredOrientation(this.mapOrientation(orientation));
+      call.resolve();
+    } catch (err) {
+      Logger.warn('ScreenOrientationPlugin', `setPreferredOrientation failed: ${String(err)}`);
+      call.reject(String(err), 'LOCK_FAILED');
+    }
+  }
+
+  private async handleUnlock(call: PluginCall): Promise<void> {
+    const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
+    if (win === null) {
+      call.reject('Main window is unavailable', 'UNAVAILABLE');
+      return;
+    }
+    try {
+      await win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED);
+      call.resolve();
+    } catch (err) {
+      Logger.warn('ScreenOrientationPlugin', `unlock orientation failed: ${String(err)}`);
+      call.reject(String(err), 'UNLOCK_FAILED');
+    }
+  }
+}

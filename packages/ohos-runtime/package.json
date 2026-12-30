@@ -18,5 +18,17 @@
       "src": ".",
       "packageName": "@ohos-capacitor/runtime"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "packages/ohos-runtime"
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

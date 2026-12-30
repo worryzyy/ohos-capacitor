@@ -1,0 +1,50 @@
+{
+  "name": "@ohos-capacitor/file-transfer",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 FileTransfer plugin (downloadFile & uploadFile with progress).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "plugins/file-transfer"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/file-transfer",
+      "plugins": [
+        {
+          "name": "FileTransfer",
+          "className": "FileTransferPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/file-transfer"
+      ],
+      "permissions": [
+        {
+          "name": "ohos.permission.INTERNET"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  }
+}

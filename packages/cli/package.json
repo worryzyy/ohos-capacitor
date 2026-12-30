@@ -10,7 +10,9 @@
     "ohos-cap": "./dist/bin.js",
     "cap-ohos": "./dist/bin.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "dependencies": {
     "@ohos-capacitor/templates": "workspace:*",
     "@ohos-capacitor/types": "workspace:*"
@@ -20,5 +22,17 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test tests/*.test.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

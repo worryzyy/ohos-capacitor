@@ -62,8 +62,7 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
       return;
     }
     if (methodName === 'checkPermissions') {
-      this.handleCheckPermissions(call);
-      return;
+      return this.handleCheckPermissions(call);
     }
     if (methodName === 'requestPermissions') {
       return this.handleRequestPermissions(call);
@@ -203,7 +202,7 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
     this.retainedEvents.clear();
   }
 
-  private handleCheckPermissions(call: PluginCall): void {
+  protected handleCheckPermissions(call: PluginCall): void | Promise<void> {
     if (this.permissions === null) {
       call.reject('PermissionManager not initialized', 'UNAVAILABLE');
       return;
@@ -212,7 +211,7 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
     call.resolve(status);
   }
 
-  private async handleRequestPermissions(call: PluginCall): Promise<void> {
+  protected async handleRequestPermissions(call: PluginCall): Promise<void> {
     if (this.permissions === null) {
       call.reject('PermissionManager not initialized', 'UNAVAILABLE');
       return;

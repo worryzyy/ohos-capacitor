@@ -88,15 +88,17 @@ export class NativeEmbedRegistry {
     }
   }
 
-  dispatchTouch(embedId: string, touchEvent: TouchEvent): void {
+  dispatchTouch(embedId: string, touchEvent: TouchEvent): boolean {
     const inst: NativeEmbedInstance | undefined = this.activeInstances.get(embedId);
     if (inst !== undefined && inst.onTouchEvent) {
       try {
         inst.onTouchEvent(touchEvent);
+        return true;
       } catch (err) {
         Logger.warn('NativeEmbedRegistry', `onTouchEvent error for ${embedId}: ${String(err)}`);
       }
     }
+    return false;
   }
 
   destroyInstance(embedId: string): void {

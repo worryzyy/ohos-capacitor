@@ -1,0 +1,50 @@
+{
+  "name": "@ohos-capacitor/live-update",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Enterprise OTA LiveUpdate plugin with SHA-256 verification and automatic rollback.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/worryzyy/ohos-capacitor.git",
+    "directory": "plugins/live-update"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/live-update",
+      "plugins": [
+        {
+          "name": "LiveUpdate",
+          "className": "LiveUpdatePlugin"
+        }
+      ],
+      "replaces": [
+        "@capgo/capacitor-updater"
+      ],
+      "permissions": [
+        {
+          "name": "ohos.permission.INTERNET"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "homepage": "https://github.com/worryzyy/ohos-capacitor#readme",
+  "bugs": {
+    "url": "https://github.com/worryzyy/ohos-capacitor/issues"
+  }
+}

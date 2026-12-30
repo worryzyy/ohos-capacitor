@@ -19,7 +19,7 @@
       <!-- TAB 1: Overview -->
       <div v-show="activeTab === 'overview'">
         <div class="hero-banner">
-          <div class="eyebrow">Ionic 8 + Vue 3 · 15 Pure ArkTS Plugins</div>
+          <div class="eyebrow">Ionic 8 + Vue 3 · 26 Official Pure ArkTS Plugins</div>
           <h2>{{ deviceModel }}</h2>
           <p>{{ osLine }}</p>
           <div class="hero-pills">
@@ -186,6 +186,25 @@
         </ion-list>
 
         <ion-list inset>
+          <ion-list-header><ion-label>原生交互 · 扫码 · 隐私 · OTA 热更新</ion-label></ion-list-header>
+          <ion-item button detail @click="callPlugin('Dialog.confirm', () => Dialog.confirm({ title: '原生确认框', message: '来自 Ionic 8 Vue + 纯 ArkTS DialogPlugin！' }))">
+            <ion-label>原生 Dialog.confirm()</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('Toast.show', () => Toast.show({ text: '纯 ArkTS 原生 Toast！' }), false)">
+            <ion-label>原生 Toast.show()</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('BarcodeScanner.scanBarcode', () => BarcodeScanner.scanBarcode())">
+            <ion-label>Scan Kit 零权限扫码 (BarcodeScanner)</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('ScreenOrientation.orientation', () => ScreenOrientation.orientation())">
+            <ion-label>查询屏幕方向 (ScreenOrientation)</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('LiveUpdate.current', () => LiveUpdate.current())">
+            <ion-label>OTA 热更新状态 (LiveUpdate)</ion-label>
+          </ion-item>
+        </ion-list>
+
+        <ion-list inset>
           <ion-list-header><ion-label>鸿蒙 2in1 PC 多窗控制 · OhosWindow</ion-label></ion-list-header>
           <ion-item button detail @click="callPlugin('OhosWindow.getWindowInfo', () => OhosWindow.getWindowInfo())">
             <ion-label>获取窗口 vp 尺寸与形态</ion-label>
@@ -309,20 +328,25 @@ import {
   terminalOutline,
 } from "ionicons/icons";
 import { App } from "@ohos-capacitor/app";
+import { BarcodeScanner } from "@ohos-capacitor/barcode-scanner";
 import { Browser } from "@ohos-capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
 import { Clipboard } from "@ohos-capacitor/clipboard";
 import { Device } from "@ohos-capacitor/device";
+import { Dialog } from "@ohos-capacitor/dialog";
 import { Directory, Encoding, Filesystem } from "@ohos-capacitor/filesystem";
 import { Geolocation } from "@ohos-capacitor/geolocation";
 import { Haptics, ImpactStyle, NotificationType } from "@ohos-capacitor/haptics";
 import { Keyboard } from "@ohos-capacitor/keyboard";
+import { LiveUpdate } from "@ohos-capacitor/live-update";
 import { Network } from "@ohos-capacitor/network";
 import { OhosWindow } from "@ohos-capacitor/ohos-window";
 import { Preferences } from "@ohos-capacitor/preferences";
+import { ScreenOrientation } from "@ohos-capacitor/screen-orientation";
 import { Share } from "@ohos-capacitor/share";
 import { SplashScreen } from "@ohos-capacitor/splash-screen";
 import { StatusBar, Style } from "@ohos-capacitor/status-bar";
+import { Toast } from "@ohos-capacitor/toast";
 
 const contentRef = ref<{ $el?: { scrollToTop?: (duration?: number) => Promise<void> } } | null>(null);
 const activeTab = ref<"overview" | "hardware" | "storage" | "system">("overview");

@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/barcode-scanner",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 BarcodeScanner plugin (zero-permission HarmonyOS Scan Kit).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/dialog",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Dialog plugin (replaces @capacitor/dialog).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}

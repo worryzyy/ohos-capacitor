@@ -39,21 +39,30 @@ import {
   shareSocialOutline,
   terminalOutline,
 } from "ionicons/icons";
+import { ActionSheet, ActionSheetButtonStyle } from "@ohos-capacitor/action-sheet";
 import { App } from "@ohos-capacitor/app";
+import { AppLauncher } from "@ohos-capacitor/app-launcher";
+import { BarcodeScanner } from "@ohos-capacitor/barcode-scanner";
 import { Browser } from "@ohos-capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
 import { Clipboard } from "@ohos-capacitor/clipboard";
 import { Device } from "@ohos-capacitor/device";
+import { Dialog } from "@ohos-capacitor/dialog";
 import { Directory, Encoding, Filesystem } from "@ohos-capacitor/filesystem";
 import { Geolocation } from "@ohos-capacitor/geolocation";
 import { Haptics, ImpactStyle, NotificationType } from "@ohos-capacitor/haptics";
 import { Keyboard } from "@ohos-capacitor/keyboard";
+import { LiveUpdate } from "@ohos-capacitor/live-update";
+import { LocalNotifications } from "@ohos-capacitor/local-notifications";
 import { Network } from "@ohos-capacitor/network";
 import { OhosWindow } from "@ohos-capacitor/ohos-window";
 import { Preferences } from "@ohos-capacitor/preferences";
+import { PrivacyScreen } from "@ohos-capacitor/privacy-screen";
+import { ScreenOrientation } from "@ohos-capacitor/screen-orientation";
 import { Share } from "@ohos-capacitor/share";
 import { SplashScreen } from "@ohos-capacitor/splash-screen";
 import { StatusBar, Style } from "@ohos-capacitor/status-bar";
+import { Toast } from "@ohos-capacitor/toast";
 
 type TabKey = "overview" | "hardware" | "storage" | "system";
 
@@ -220,7 +229,7 @@ export default function IonicReactApp(): React.ReactElement {
         {activeTab === "overview" && (
           <>
             <div className="hero-banner">
-              <div className="eyebrow">Ionic 8 + React 18 · 15 Pure ArkTS Plugins</div>
+              <div className="eyebrow">Ionic 8 + React 18 · 26 Official Pure ArkTS Plugins</div>
               <h2>{deviceModel}</h2>
               <p>{osLine}</p>
               <div className="hero-pills">
@@ -303,6 +312,37 @@ export default function IonicReactApp(): React.ReactElement {
               <IonItem button detail onClick={() => void capturePhoto(CameraSource.Photos)}>
                 <IonIcon icon={imagesOutline} slot="start" color="secondary" />
                 <IonLabel>从系统图库选图并预览</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("BarcodeScanner.scanBarcode", () => BarcodeScanner.scanBarcode())}>
+                <IonIcon icon={cameraOutline} slot="start" color="tertiary" />
+                <IonLabel>
+                  <h3>Scan Kit 扫码 (BarcodeScanner)</h3>
+                  <p>鸿蒙零权限系统扫码 · @kit.ScanKit</p>
+                </IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Dialog.confirm", () => Dialog.confirm({ title: "原生确认框", message: "这是纯 ArkTS promptAction.showDialog 弹窗！" }))}>
+                <IonLabel>原生 Dialog.confirm() 对话框</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Toast.show", () => Toast.show({ text: "来自鸿蒙原生 Toast 的消息！", duration: "short" }), false)}>
+                <IonLabel>原生 Toast.show() 轻提示</IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("ActionSheet.showActions", () =>
+                    ActionSheet.showActions({
+                      title: "原生操作菜单",
+                      options: [
+                        { title: "分享到社区", style: ActionSheetButtonStyle.Default },
+                        { title: "删除缓存", style: ActionSheetButtonStyle.Destructive },
+                        { title: "取消", style: ActionSheetButtonStyle.Cancel },
+                      ],
+                    }),
+                  )
+                }
+              >
+                <IonLabel>原生 ActionSheet 操作表</IonLabel>
               </IonItem>
             </IonList>
             {previewDataUrl && (
@@ -483,6 +523,28 @@ export default function IonicReactApp(): React.ReactElement {
                 <IonButton slot="end" fill="clear" onClick={() => void callPlugin("Keyboard.hide", () => Keyboard.hide(), false)}>
                   收起
                 </IonButton>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>隐私防截屏 · 屏幕方向 · 通知 · OTA 热更新</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void callPlugin("PrivacyScreen.enable", async () => { await PrivacyScreen.enable(); return await PrivacyScreen.isEnabled(); })}>
+                <IonLabel>开启防截屏保护 (PrivacyScreen.enable)</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("PrivacyScreen.disable", async () => { await PrivacyScreen.disable(); return await PrivacyScreen.isEnabled(); })}>
+                <IonLabel>关闭防截屏保护 (PrivacyScreen.disable)</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("ScreenOrientation.orientation", () => ScreenOrientation.orientation())}>
+                <IonLabel>查询屏幕方向 (ScreenOrientation)</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("LocalNotifications.schedule", async () => { await LocalNotifications.requestPermissions(); return await LocalNotifications.schedule({ notifications: [{ id: 1001, title: "OHOS Capacitor 8", body: "纯 ArkTS 本地通知推送成功！" }] }); })}>
+                <IonLabel>发送本地通知 (LocalNotifications)</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("AppLauncher.canOpenUrl", () => AppLauncher.canOpenUrl({ url: "https://github.com/worryzyy/ohos-capacitor" }))}>
+                <IonLabel>检测外部链接可打开 (AppLauncher)</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("LiveUpdate.current & list", async () => ({ current: await LiveUpdate.current(), bundles: (await LiveUpdate.list()).bundles }))}>
+                <IonLabel>OTA 热更新状态查询 (LiveUpdate)</IonLabel>
               </IonItem>
             </IonList>
 
