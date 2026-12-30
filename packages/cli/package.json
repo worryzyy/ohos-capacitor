@@ -12,6 +12,7 @@
   },
   "files": ["dist"],
   "dependencies": {
+    "@ohos-capacitor/templates": "workspace:*",
     "@ohos-capacitor/types": "workspace:*"
   },
   "scripts": {

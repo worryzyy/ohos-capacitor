@@ -17,6 +17,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@ohos-capacitor/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@ohos-capacitor/types':
         specifier: workspace:*
         version: link:../core-types
@@ -25,7 +28,29 @@ importers:
 
   packages/ohos-runtime: {}
 
-  packages/templates: {}
+  packages/templates:
+    dependencies:
+      '@ohos-capacitor/types':
+        specifier: workspace:*
+        version: link:../core-types
+
+  plugins/app: {}
+
+  plugins/device: {}
+
+  plugins/filesystem: {}
+
+  plugins/keyboard: {}
+
+  plugins/network: {}
+
+  plugins/ohos-window: {}
+
+  plugins/preferences: {}
+
+  plugins/splash-screen: {}
+
+  plugins/status-bar: {}
 
 packages:
 
