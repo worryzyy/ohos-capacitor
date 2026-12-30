@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import IonicCatalogTab from "./IonicCatalogTab";
 import {
   IonApp,
   IonBadge,
@@ -32,6 +33,7 @@ import {
   hardwareChipOutline,
   homeOutline,
   imagesOutline,
+  layersOutline,
   locateOutline,
   moonOutline,
   pulseOutline,
@@ -64,7 +66,7 @@ import { SplashScreen } from "@ohos-capacitor/splash-screen";
 import { StatusBar, Style } from "@ohos-capacitor/status-bar";
 import { Toast } from "@ohos-capacitor/toast";
 
-type TabKey = "overview" | "hardware" | "storage" | "system";
+type TabKey = "overview" | "hardware" | "storage" | "system" | "ui";
 
 export default function IonicReactApp(): React.ReactElement {
   const contentRef = useRef<HTMLIonContentElement | null>(null);
@@ -572,6 +574,8 @@ export default function IonicReactApp(): React.ReactElement {
             </IonList>
           </>
         )}
+
+        {activeTab === "ui" && <IonicCatalogTab onToast={showToast} />}
       </IonContent>
 
       <IonFooter className="ohos-tab-footer">
@@ -582,6 +586,7 @@ export default function IonicReactApp(): React.ReactElement {
               { key: "hardware", label: "硬件", icon: hardwareChipOutline },
               { key: "storage", label: "存储", icon: folderOutline },
               { key: "system", label: "系统", icon: desktopOutline },
+              { key: "ui", label: "组件", icon: layersOutline },
             ] as const
           ).map((item) => (
             <button

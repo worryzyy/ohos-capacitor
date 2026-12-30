@@ -220,6 +220,11 @@
           </ion-item>
         </ion-list>
       </div>
+
+      <!-- TAB 5: All Ionic 8.8 UI Components Showcase -->
+      <div v-show="activeTab === 'ui'">
+        <IonicCatalogTab @toast="showToast" />
+      </div>
     </ion-content>
 
     <ion-footer class="ohos-tab-footer">
@@ -264,6 +269,16 @@
           <ion-icon :icon="desktopOutline" />
           <span>系统</span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'ui'"
+          :class="['ohos-tab-btn', { 'is-active': activeTab === 'ui' }]"
+          @click="switchTab('ui')"
+        >
+          <ion-icon :icon="layersOutline" />
+          <span>组件</span>
+        </button>
       </nav>
     </ion-footer>
 
@@ -288,6 +303,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import IonicCatalogTab from "./IonicCatalogTab.vue";
 import {
   IonApp,
   IonBadge,
@@ -320,6 +336,7 @@ import {
   hardwareChipOutline,
   homeOutline,
   imagesOutline,
+  layersOutline,
   locateOutline,
   moonOutline,
   pulseOutline,
@@ -349,7 +366,7 @@ import { StatusBar, Style } from "@ohos-capacitor/status-bar";
 import { Toast } from "@ohos-capacitor/toast";
 
 const contentRef = ref<{ $el?: { scrollToTop?: (duration?: number) => Promise<void> } } | null>(null);
-const activeTab = ref<"overview" | "hardware" | "storage" | "system">("overview");
+const activeTab = ref<"overview" | "hardware" | "storage" | "system" | "ui">("overview");
 const isNative = ref(false);
 const darkMode = ref(true);
 const deviceModel = ref("读取中...");
@@ -378,7 +395,7 @@ function recordResult(title: string, data: unknown): void {
   logText.value = `[${ts}] ${title}\n${typeof data === "string" ? data : JSON.stringify(data, null, 2)}`;
 }
 
-function switchTab(tab: "overview" | "hardware" | "storage" | "system"): void {
+function switchTab(tab: "overview" | "hardware" | "storage" | "system" | "ui"): void {
   activeTab.value = tab;
   void contentRef.value?.$el?.scrollToTop?.(0);
   Haptics.selectionChanged().catch(() => {});
