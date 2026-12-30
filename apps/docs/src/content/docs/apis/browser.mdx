@@ -22,18 +22,62 @@ pnpm add @ohos-capacitor/browser
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
 
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `open` | `open(options: OpenOptions): Promise<void>` | Open a web page with the system browser and emit browserPageLoaded / browserFinished lifecycle events. |
+| `close` | `close(): Promise<void>` | Close an active browser session if supported. |
+| `addListener` | `addListener(eventName: "browserFinished" \| "browserPageLoaded", listenerFunc: () => void,): Promise<PluginListenerHandle>` | Listen for browserFinished or browserPageLoaded events. |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | Remove all listeners for this plugin. |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `OpenOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | The URL to open in the browser (must be http:// or https://) |
+| `windowName` | `string` | 否 | Web target window name (e.g. _blank, _self) |
+| `toolbarColor` | `string` | 否 | Hex color string for the browser toolbar |
+| `presentationStyle` | `"fullscreen" \| "popover"` | 否 | Presentation style on mobile ('fullscreen' \| 'popover') |
+| `width` | `number` | 否 | Optional width for popover / 2in1 window |
+| `height` | `number` | 否 | Optional height for popover / 2in1 window |
 
 
 ## TypeScript 类型声明
 
 ```ts
-export interface OpenOptions { url: string; windowName?: string; toolbarColor?: string; }
-export interface PluginListenerHandle { remove: () => Promise<void>; }
+export interface OpenOptions {
+  /** The URL to open in the browser (must be http:// or https://) */
+  url: string;
+  /** Web target window name (e.g. _blank, _self) */
+  windowName?: string;
+  /** Hex color string for the browser toolbar */
+  toolbarColor?: string;
+  /** Presentation style on mobile ('fullscreen' | 'popover') */
+  presentationStyle?: "fullscreen" | "popover";
+  /** Optional width for popover / 2in1 window */
+  width?: number;
+  /** Optional height for popover / 2in1 window */
+  height?: number;
+}
+
+export interface PluginListenerHandle {
+  remove: () => Promise<void>;
+}
+
 export interface BrowserPlugin {
+  /** Open a web page with the system browser and emit browserPageLoaded / browserFinished lifecycle events. */
   open(options: OpenOptions): Promise<void>;
+  /** Close an active browser session if supported. */
   close(): Promise<void>;
-  addListener(eventName: "browserFinished" | "browserPageLoaded", listenerFunc: () => void): Promise<PluginListenerHandle>;
+  /** Listen for browserFinished or browserPageLoaded events. */
+  addListener(
+    eventName: "browserFinished" | "browserPageLoaded",
+    listenerFunc: () => void,
+  ): Promise<PluginListenerHandle>;
+  /** Remove all listeners for this plugin. */
   removeAllListeners(): Promise<void>;
 }
 ```

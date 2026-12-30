@@ -22,7 +22,51 @@ pnpm add @ohos-capacitor/status-bar
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
 
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `setStyle` | `setStyle(options: StyleOptions): Promise<void>` | Set the current style of the status bar (DARK / LIGHT / DEFAULT). |
+| `setBackgroundColor` | `setBackgroundColor(options: BackgroundColorOptions): Promise<void>` | Set the background color of the status bar (#RRGGBB or #AARRGGBB). |
+| `show` | `show(options?: AnimationOptions): Promise<void>` | Show the status bar. |
+| `hide` | `hide(options?: AnimationOptions): Promise<void>` | Hide the status bar. |
+| `getInfo` | `getInfo(): Promise<StatusBarInfo>` | Get info about the current state of the status bar. |
+| `setOverlaysWebView` | `setOverlaysWebView(options: SetOverlaysWebViewOptions): Promise<void>` | Set whether or not the status bar should overlay the webview. |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `StyleOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `style` | `Style \| string` | 是 | 外观风格枚举值 |
+
+### `BackgroundColorOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `color` | `string` | 是 | 十六进制颜色值（如 #0A59F7） |
+
+### `AnimationOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `animation` | `Animation \| string` | 否 | 配置或返回字段 |
+
+### `SetOverlaysWebViewOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `overlay` | `boolean` | 是 | 是否允许 WebView 内容延伸至状态栏下方 |
+
+### `StatusBarInfo`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `visible` | `boolean` | 是 | 是否可见 |
+| `style` | `string` | 是 | 外观风格枚举值 |
+| `color` | `string` | 否 | 十六进制颜色值（如 #0A59F7） |
+| `overlays` | `boolean` | 否 | 配置或返回字段 |
 
 ## 枚举常量（Enums）
 
@@ -34,6 +78,14 @@ npx ohos-cap sync
 | `Light` | `"LIGHT"` |
 | `Default` | `"DEFAULT"` |
 
+### `Animation`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `None` | `"NONE"` |
+| `Slide` | `"SLIDE"` |
+| `Fade` | `"FADE"` |
+
 ## TypeScript 类型声明
 
 ```ts
@@ -43,15 +95,48 @@ export enum Style {
   Default = "DEFAULT",
 }
 
-export interface StatusBarInfo { visible: boolean; style: string; color?: string; overlays?: boolean; }
+export enum Animation {
+  None = "NONE",
+  Slide = "SLIDE",
+  Fade = "FADE",
+}
+
+export interface StyleOptions {
+  style: Style | string;
+}
+
+export interface BackgroundColorOptions {
+  color: string;
+}
+
+export interface AnimationOptions {
+  animation?: Animation | string;
+}
+
+export interface SetOverlaysWebViewOptions {
+  overlay: boolean;
+}
+
+export interface StatusBarInfo {
+  visible: boolean;
+  style: string;
+  color?: string;
+  overlays?: boolean;
+}
 
 export interface StatusBarPlugin {
-  setStyle(options: { style: Style | string }): Promise<void>;
-  setBackgroundColor(options: { color: string }): Promise<void>;
-  show(): Promise<void>;
-  hide(): Promise<void>;
+  /** Set the current style of the status bar (DARK / LIGHT / DEFAULT). */
+  setStyle(options: StyleOptions): Promise<void>;
+  /** Set the background color of the status bar (#RRGGBB or #AARRGGBB). */
+  setBackgroundColor(options: BackgroundColorOptions): Promise<void>;
+  /** Show the status bar. */
+  show(options?: AnimationOptions): Promise<void>;
+  /** Hide the status bar. */
+  hide(options?: AnimationOptions): Promise<void>;
+  /** Get info about the current state of the status bar. */
   getInfo(): Promise<StatusBarInfo>;
-  setOverlaysWebView(options: { overlay: boolean }): Promise<void>;
+  /** Set whether or not the status bar should overlay the webview. */
+  setOverlaysWebView(options: SetOverlaysWebViewOptions): Promise<void>;
 }
 ```
 

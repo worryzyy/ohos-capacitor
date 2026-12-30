@@ -1,12 +1,15 @@
 import { CapacitorPlugin, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/splash-screen` plugin (drop-in replacement for `@capacitor/splash-screen`).
- * Drives the native ArkUI splash overlay in `CapacitorWebView` via `bridge.setSplashVisible()`.
+ * Pure ArkTS `@ohos-capacitor/splash-screen` plugin (1:1 Capacitor v8 `@capacitor/splash-screen` parity).
+ *
+ * Consumes `autoHide`, `showDuration`, `fadeInDuration`, and `fadeOutDuration`, driving the native
+ * ArkUI splash overlay in `CapacitorWebView` via `bridge.setSplashVisible()`.
  */
 export class SplashScreenPlugin extends CapacitorPlugin {
   private visible: boolean = false;
   private autoHideTimerId: number | null = null;
+  private fadeOutTimerId: number | null = null;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -18,25 +21,30 @@ export class SplashScreenPlugin extends CapacitorPlugin {
     };
   }
 
-  private applyVisibility(visible: boolean): void {
+  private applyVisibility(visible: boolean, fadeInDuration: number, fadeOutDuration: number): void {
     this.visible = visible;
     this.bridge?.setSplashVisible(visible);
     const ev: Record<string, Object> = {};
     ev['visible'] = visible;
+    ev['fadeInDuration'] = fadeInDuration;
+    ev['fadeOutDuration'] = fadeOutDuration;
     this.bridge?.triggerWindowJSEvent('ohosSplashScreenChange', ev);
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void {
     if (methodName === 'show') {
-      const autoHide: boolean = call.getBoolean('autoHide', true) ?? true;
+      const autoHide: boolean = call.getBoolean('autoHide', false) ?? false;
       const rawDuration: number = call.getDouble('showDuration', 3000) ?? 3000;
       const showDuration: number = Math.max(0, Math.min(30000, Math.floor(rawDuration)));
-      this.clearTimer();
-      this.applyVisibility(true);
+      const fadeInDuration: number = Math.max(0, Math.min(5000, Math.floor(call.getDouble('fadeInDuration', 200) ?? 200)));
+      const fadeOutDuration: number = Math.max(0, Math.min(5000, Math.floor(call.getDouble('fadeOutDuration', 200) ?? 200)));
+
+      this.clearTimers();
+      this.applyVisibility(true, fadeInDuration, fadeOutDuration);
       if (autoHide) {
         this.autoHideTimerId = setTimeout(() => {
           this.autoHideTimerId = null;
-          this.applyVisibility(false);
+          this.applyVisibility(false, 0, fadeOutDuration);
         }, showDuration);
       }
       call.resolve();
@@ -44,8 +52,9 @@ export class SplashScreenPlugin extends CapacitorPlugin {
     }
 
     if (methodName === 'hide') {
-      this.clearTimer();
-      this.applyVisibility(false);
+      const fadeOutDuration: number = Math.max(0, Math.min(5000, Math.floor(call.getDouble('fadeOutDuration', 200) ?? 200)));
+      this.clearTimers();
+      this.applyVisibility(false, 0, fadeOutDuration);
       call.resolve();
       return;
     }
@@ -53,15 +62,19 @@ export class SplashScreenPlugin extends CapacitorPlugin {
     call.unimplemented(`SplashScreen.${methodName} is not implemented on OpenHarmony`);
   }
 
-  private clearTimer(): void {
+  private clearTimers(): void {
     if (this.autoHideTimerId !== null) {
       clearTimeout(this.autoHideTimerId);
       this.autoHideTimerId = null;
     }
+    if (this.fadeOutTimerId !== null) {
+      clearTimeout(this.fadeOutTimerId);
+      this.fadeOutTimerId = null;
+    }
   }
 
   onDestroy(): void {
-    this.clearTimer();
+    this.clearTimers();
     if (this.visible) {
       this.visible = false;
       this.bridge?.setSplashVisible(false);

@@ -2,7 +2,10 @@ import { vibrator } from '@kit.SensorServiceKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/haptics` plugin (drop-in replacement for `@capacitor/haptics`).
+ * Pure ArkTS `@ohos-capacitor/haptics` plugin (1:1 Capacitor v8 `@capacitor/haptics` parity).
+ *
+ * Uses official Huawei `@kit.SensorServiceKit` `vibrator.VibratePreset` (`isSupportEffectSync`)
+ * for crisp hardware haptic waveforms on physical devices, with automatic `VibrateTime` fallback.
  */
 export class HapticsPlugin extends CapacitorPlugin {
   getPluginHeader(): PluginHeader {
@@ -27,8 +30,11 @@ export class HapticsPlugin extends CapacitorPlugin {
           call.reject(`Invalid impact style "${style}"; expected LIGHT, MEDIUM, or HEAVY`, 'INVALID_ARGUMENT');
           return;
         }
-        const duration: number = style === 'LIGHT' ? 15 : (style === 'MEDIUM' ? 30 : 50);
-        return this.triggerTimeVibration(duration, 'touch', call);
+        const presetId: string = style === 'LIGHT'
+          ? 'haptic.effect.soft'
+          : (style === 'MEDIUM' ? 'haptic.effect.sharp' : 'haptic.effect.hard');
+        const fallbackMs: number = style === 'LIGHT' ? 15 : (style === 'MEDIUM' ? 30 : 50);
+        return this.triggerPresetOrTime(presetId, fallbackMs, 'touch', call);
       }
       case 'notification': {
         const nType: string = (call.getString('type', 'SUCCESS') ?? 'SUCCESS').toUpperCase();
@@ -36,8 +42,11 @@ export class HapticsPlugin extends CapacitorPlugin {
           call.reject(`Invalid notification type "${nType}"; expected SUCCESS, WARNING, or ERROR`, 'INVALID_ARGUMENT');
           return;
         }
-        const duration: number = nType === 'ERROR' ? 75 : (nType === 'WARNING' ? 45 : 25);
-        return this.triggerTimeVibration(duration, 'notification', call);
+        const presetId: string = nType === 'ERROR'
+          ? 'haptic.effect.hard'
+          : (nType === 'WARNING' ? 'haptic.effect.sharp' : 'haptic.effect.soft');
+        const fallbackMs: number = nType === 'ERROR' ? 75 : (nType === 'WARNING' ? 45 : 25);
+        return this.triggerPresetOrTime(presetId, fallbackMs, 'notification', call);
       }
       case 'vibrate': {
         const rawDur: number = call.getDouble('duration', 300) ?? 300;
@@ -46,13 +55,46 @@ export class HapticsPlugin extends CapacitorPlugin {
       }
       case 'selectionStart':
       case 'selectionChanged':
-        return this.triggerTimeVibration(10, 'touch', call);
+        return this.triggerPresetOrTime('haptic.clock.timer', 10, 'touch', call);
       case 'selectionEnd':
         call.resolve();
         return;
       default:
         call.unimplemented(`Haptics.${methodName} is not implemented on OpenHarmony`);
     }
+  }
+
+  private async triggerPresetOrTime(
+    effectId: string,
+    fallbackDuration: number,
+    usage: vibrator.Usage,
+    call: PluginCall
+  ): Promise<void> {
+    try {
+      let supported: boolean = false;
+      try {
+        supported = vibrator.isSupportEffectSync(effectId);
+      } catch {
+        supported = false;
+      }
+      if (supported) {
+        const preset: vibrator.VibratePreset = {
+          type: 'preset',
+          effectId,
+          count: 1
+        };
+        const attr: vibrator.VibrateAttribute = {
+          id: 0,
+          usage
+        };
+        await vibrator.startVibration(preset, attr);
+        call.resolve();
+        return;
+      }
+    } catch (presetErr) {
+      Logger.warn('HapticsPlugin', `preset(${effectId}) fallback to time vibration: ${String(presetErr)}`);
+    }
+    return this.triggerTimeVibration(fallbackDuration, usage, call);
   }
 
   private async triggerTimeVibration(

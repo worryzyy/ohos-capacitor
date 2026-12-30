@@ -22,17 +22,66 @@ pnpm add @ohos-capacitor/share
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
 
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `canShare` | `canShare(): Promise<CanShareResult>` | Check if native sharing is supported on this device. |
+| `share` | `share(options: ShareOptions): Promise<ShareResult>` | Show the native HarmonyOS Share Kit sheet to share text, URLs, or multiple local files. |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ShareOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | Title for the shared content |
+| `text` | `string` | 否 | Text message to share |
+| `url` | `string` | 否 | URL (http/https or local file URI) to share |
+| `files` | `string[]` | 否 | Array of local file paths or file:// URIs to share via HarmonyOS Share Kit |
+| `dialogTitle` | `string` | 否 | Title for the share dialog |
+
+### `ShareResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `activityType` | `string` | 否 | 配置或返回字段 |
+
+### `CanShareResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `boolean` | 是 | 返回值或写入内容 |
 
 
 ## TypeScript 类型声明
 
 ```ts
-export interface ShareOptions { title?: string; text?: string; url?: string; dialogTitle?: string; }
-export interface ShareResult { activityType?: string; }
-export interface CanShareResult { value: boolean; }
+export interface ShareOptions {
+  /** Title for the shared content */
+  title?: string;
+  /** Text message to share */
+  text?: string;
+  /** URL (http/https or local file URI) to share */
+  url?: string;
+  /** Array of local file paths or file:// URIs to share via HarmonyOS Share Kit */
+  files?: string[];
+  /** Title for the share dialog */
+  dialogTitle?: string;
+}
+
+export interface ShareResult {
+  activityType?: string;
+}
+
+export interface CanShareResult {
+  value: boolean;
+}
+
 export interface SharePlugin {
+  /** Check if native sharing is supported on this device. */
   canShare(): Promise<CanShareResult>;
+  /** Show the native HarmonyOS Share Kit sheet to share text, URLs, or multiple local files. */
   share(options: ShareOptions): Promise<ShareResult>;
 }
 ```

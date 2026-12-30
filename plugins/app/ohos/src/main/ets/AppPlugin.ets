@@ -123,6 +123,15 @@ export class AppPlugin extends CapacitorPlugin {
     }
   }
 
+  handleOnRestoredResult(pluginId: string, methodName: string, data: Record<string, Object>, success: boolean): void {
+    const ev: Record<string, Object> = {};
+    ev['pluginId'] = pluginId;
+    ev['methodName'] = methodName;
+    ev['data'] = data;
+    ev['success'] = success;
+    this.notifyListeners('appRestoredResult', ev, true);
+  }
+
   handleOnBackPress(): boolean {
     if (this.hasListeners('backButton')) {
       const ev: Record<string, Object> = {};

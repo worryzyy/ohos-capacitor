@@ -3,8 +3,10 @@ import { geoLocationManager } from '@kit.LocationKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/geolocation` plugin (drop-in replacement for `@capacitor/geolocation`).
- * Uses `@kit.LocationKit` with symmetric `geoLocationManager.off('locationChange')` cleanup.
+ * Pure ArkTS `@ohos-capacitor/geolocation` plugin (1:1 Capacitor v8 `@capacitor/geolocation` parity).
+ *
+ * Aligns with official `@kit.LocationKit` (`SingleLocationRequest`, `ContinuousLocationRequest`,
+ * `getLastLocation()` for `maximumAge`, and `interval` for `minimumUpdateInterval`) with symmetric cleanup.
  */
 export class GeolocationPlugin extends CapacitorPlugin {
   private readonly watchers: Map<string, PluginCall> = new Map<string, PluginCall>();
@@ -83,6 +85,20 @@ export class GeolocationPlugin extends CapacitorPlugin {
     const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
     const rawTimeout: number = call.getDouble('timeout', 10000) ?? 10000;
     const timeoutMs: number = Math.max(1000, Math.min(30000, Math.floor(rawTimeout)));
+    const maximumAge: number = Math.max(0, Math.floor(call.getDouble('maximumAge', 0) ?? 0));
+
+    // Honor Capacitor `maximumAge` using HarmonyOS `geoLocationManager.getLastLocation()`
+    if (maximumAge > 0) {
+      try {
+        const lastLoc: geoLocationManager.Location = geoLocationManager.getLastLocation();
+        if (lastLoc && lastLoc.timeStamp > 0 && Date.now() - lastLoc.timeStamp <= maximumAge) {
+          call.resolve(GeolocationPlugin.formatLocation(lastLoc));
+          return;
+        }
+      } catch {
+        // No cached location available; fall through to fresh fix
+      }
+    }
 
     const req: geoLocationManager.SingleLocationRequest = {
       locatingPriority: highAccuracy
@@ -105,6 +121,9 @@ export class GeolocationPlugin extends CapacitorPlugin {
       return;
     }
     const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
+    const minIntervalMs: number = call.getDouble('minimumUpdateInterval', 1000) ?? 1000;
+    const intervalSec: number = Math.max(1, Math.min(3600, Math.round(minIntervalMs / 1000)));
+
     call.setKeepAlive(true);
     this.watchSeq += 1;
     const watchId: string = `ohos-watch-${this.watchSeq}`;
@@ -115,7 +134,7 @@ export class GeolocationPlugin extends CapacitorPlugin {
 
     if (!this.isListening) {
       const req: geoLocationManager.ContinuousLocationRequest = {
-        interval: 1,
+        interval: intervalSec,
         locationScenario: highAccuracy
           ? geoLocationManager.UserActivityScenario.NAVIGATION
           : geoLocationManager.UserActivityScenario.DAILY_LIFE_SERVICE

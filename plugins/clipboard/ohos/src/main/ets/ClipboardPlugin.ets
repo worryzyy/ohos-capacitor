@@ -1,10 +1,19 @@
+import { util } from '@kit.ArkTS';
 import { pasteboard } from '@kit.BasicServicesKit';
+import { image } from '@kit.ImageKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/clipboard` plugin (drop-in replacement for `@capacitor/clipboard`).
+ * Pure ArkTS `@ohos-capacitor/clipboard` plugin (1:1 Capacitor v8 `@capacitor/clipboard` parity).
+ *
+ * Aligns with official `@kit.BasicServicesKit` `pasteboard` MIME types:
+ * - `string` -> `pasteboard.MIMETYPE_TEXT_PLAIN`
+ * - `url` -> `pasteboard.MIMETYPE_TEXT_URI`
+ * - `image` -> `pasteboard.MIMETYPE_PIXELMAP` via `@kit.ImageKit`
  */
 export class ClipboardPlugin extends CapacitorPlugin {
+  private readonly base64: util.Base64Helper = new util.Base64Helper();
+
   getPluginHeader(): PluginHeader {
     return {
       name: 'Clipboard',
@@ -26,16 +35,49 @@ export class ClipboardPlugin extends CapacitorPlugin {
   }
 
   private async handleWrite(call: PluginCall): Promise<void> {
-    const text: string | undefined = call.getString('string') ?? call.getString('url');
-    if (text === undefined) {
-      call.reject('Must provide string or url to write to clipboard', 'INVALID_ARGUMENT');
+    const strVal: string | undefined = call.getString('string');
+    const urlVal: string | undefined = call.getString('url');
+    const imgVal: string | undefined = call.getString('image');
+
+    if (strVal === undefined && urlVal === undefined && imgVal === undefined) {
+      call.reject('Must provide string, url, or image to write to clipboard', 'INVALID_ARGUMENT');
       return;
     }
+
+    const sysBoard: pasteboard.SystemPasteboard = pasteboard.getSystemPasteboard();
     try {
-      const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
-      const sysBoard: pasteboard.SystemPasteboard = pasteboard.getSystemPasteboard();
-      await sysBoard.setData(data);
-      call.resolve();
+      if (strVal !== undefined) {
+        const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, strVal);
+        await sysBoard.setData(data);
+        call.resolve();
+        return;
+      }
+
+      if (urlVal !== undefined) {
+        const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_URI, urlVal);
+        await sysBoard.setData(data);
+        call.resolve();
+        return;
+      }
+
+      if (imgVal !== undefined) {
+        const cleanB64: string = imgVal.includes(',') ? imgVal.split(',')[1] : imgVal;
+        const decoded: Uint8Array = this.base64.decodeSync(cleanB64);
+        const arrayBuf: ArrayBuffer = decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength);
+        const imgSource: image.ImageSource = image.createImageSource(arrayBuf);
+        try {
+          const pixelMap: image.PixelMap = await imgSource.createPixelMap();
+          try {
+            const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_PIXELMAP, pixelMap);
+            await sysBoard.setData(data);
+            call.resolve();
+          } finally {
+            await pixelMap.release();
+          }
+        } finally {
+          await imgSource.release();
+        }
+      }
     } catch (err) {
       Logger.warn('ClipboardPlugin', `write failed: ${String(err)}`);
       call.reject(String(err), 'CLIPBOARD_WRITE_ERROR');
@@ -53,12 +95,33 @@ export class ClipboardPlugin extends CapacitorPlugin {
         call.resolve(emptyRes);
         return;
       }
+
       const data: pasteboard.PasteData = await sysBoard.getData();
-      const value: string = data.getPrimaryText() ?? '';
       const mimeType: string = data.getPrimaryMimeType() || 'text/plain';
       const res: Record<string, Object> = {};
-      res['value'] = value;
-      res['type'] = mimeType;
+
+      if (mimeType === pasteboard.MIMETYPE_PIXELMAP) {
+        const pm: image.PixelMap = data.getPrimaryPixelMap();
+        const packer: image.ImagePacker = image.createImagePacker();
+        try {
+          const buf: ArrayBuffer = await packer.packToData(pm, { format: 'image/png', quality: 100 });
+          const b64: string = this.base64.encodeToStringSync(new Uint8Array(buf));
+          res['value'] = `data:image/png;base64,${b64}`;
+          res['type'] = 'image/png';
+        } finally {
+          await packer.release();
+        }
+      } else if (mimeType === pasteboard.MIMETYPE_TEXT_URI) {
+        res['value'] = data.getPrimaryUri() ?? '';
+        res['type'] = 'text/uri';
+      } else if (mimeType === pasteboard.MIMETYPE_TEXT_HTML) {
+        res['value'] = data.getPrimaryHtml() ?? '';
+        res['type'] = 'text/html';
+      } else {
+        res['value'] = data.getPrimaryText() ?? '';
+        res['type'] = 'text/plain';
+      }
+
       call.resolve(res);
     } catch (err) {
       Logger.warn('ClipboardPlugin', `read failed: ${String(err)}`);

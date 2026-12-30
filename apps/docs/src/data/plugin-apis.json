@@ -437,6 +437,41 @@
             "description": "资源包版本号"
           }
         ]
+      },
+      {
+        "name": "AppState",
+        "fields": [
+          {
+            "name": "pluginId",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "methodName",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "data",
+            "required": false,
+            "type": "Record<string, unknown>",
+            "description": "写入或读取的数据内容"
+          },
+          {
+            "name": "success",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "error",
+            "required": false,
+            "type": "{ message: string }",
+            "description": "配置或返回字段"
+          }
+        ]
       }
     ],
     "enums": []
@@ -779,8 +814,71 @@
     "upstream": "@capacitor/browser",
     "kit": "@kit.AbilityKit (UIAbilityContext.openLink)",
     "permissions": [],
-    "methods": [],
-    "interfaces": [],
+    "methods": [
+      {
+        "name": "open",
+        "signature": "open(options: OpenOptions): Promise<void>",
+        "description": "Open a web page with the system browser and emit browserPageLoaded / browserFinished lifecycle events."
+      },
+      {
+        "name": "close",
+        "signature": "close(): Promise<void>",
+        "description": "Close an active browser session if supported."
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"browserFinished\" | \"browserPageLoaded\", listenerFunc: () => void,): Promise<PluginListenerHandle>",
+        "description": "Listen for browserFinished or browserPageLoaded events."
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "Remove all listeners for this plugin."
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "OpenOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "The URL to open in the browser (must be http:// or https://)"
+          },
+          {
+            "name": "windowName",
+            "required": false,
+            "type": "string",
+            "description": "Web target window name (e.g. _blank, _self)"
+          },
+          {
+            "name": "toolbarColor",
+            "required": false,
+            "type": "string",
+            "description": "Hex color string for the browser toolbar"
+          },
+          {
+            "name": "presentationStyle",
+            "required": false,
+            "type": "\"fullscreen\" | \"popover\"",
+            "description": "Presentation style on mobile ('fullscreen' | 'popover')"
+          },
+          {
+            "name": "width",
+            "required": false,
+            "type": "number",
+            "description": "Optional width for popover / 2in1 window"
+          },
+          {
+            "name": "height",
+            "required": false,
+            "type": "number",
+            "description": "Optional height for popover / 2in1 window"
+          }
+        ]
+      }
+    ],
     "enums": []
   },
   "camera": {
@@ -789,7 +887,38 @@
     "upstream": "@capacitor/camera",
     "kit": "@kit.CameraKit (cameraPicker) + @kit.MediaLibraryKit (PhotoViewPicker)",
     "permissions": [],
-    "methods": [],
+    "methods": [
+      {
+        "name": "getPhoto",
+        "signature": "getPhoto(options: ImageOptions): Promise<Photo>",
+        "description": "Prompt the user to pick a photo from an album, or take a new photo with the camera."
+      },
+      {
+        "name": "pickImages",
+        "signature": "pickImages(options?: GalleryImageOptions): Promise<GalleryPhotos>",
+        "description": "Allows the user to pick multiple pictures from the photo gallery."
+      },
+      {
+        "name": "pickLimitedLibraryPhotos",
+        "signature": "pickLimitedLibraryPhotos(): Promise<GalleryPhotos>",
+        "description": "Return images from the limited library (iOS 14+ compatibility; delegates to pickImages on HarmonyOS)."
+      },
+      {
+        "name": "getLimitedLibraryPhotos",
+        "signature": "getLimitedLibraryPhotos(): Promise<GalleryPhotos>",
+        "description": "Return already selected limited library photos (returns empty array on HarmonyOS)."
+      },
+      {
+        "name": "checkPermissions",
+        "signature": "checkPermissions(): Promise<CameraPermissionStatus>",
+        "description": "Check camera and photo library permissions."
+      },
+      {
+        "name": "requestPermissions",
+        "signature": "requestPermissions(permissions?: CameraPluginPermissions): Promise<CameraPermissionStatus>",
+        "description": "Request camera and photo library permissions."
+      }
+    ],
     "interfaces": [
       {
         "name": "ImageOptions",
@@ -798,25 +927,132 @@
             "name": "quality",
             "required": false,
             "type": "number",
-            "description": "配置或返回字段"
+            "description": "The quality of image to return as JPEG, from 0-100"
+          },
+          {
+            "name": "allowEditing",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether to allow the user to crop or make small edits"
           },
           {
             "name": "resultType",
             "required": true,
             "type": "CameraResultType | string",
-            "description": "配置或返回字段"
+            "description": "How the data should be returned: uri, base64, or dataUrl"
+          },
+          {
+            "name": "saveToGallery",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether to save the photo to the device gallery"
+          },
+          {
+            "name": "width",
+            "required": false,
+            "type": "number",
+            "description": "The desired maximum width of the saved image (preserves aspect ratio)"
+          },
+          {
+            "name": "height",
+            "required": false,
+            "type": "number",
+            "description": "The desired maximum height of the saved image (preserves aspect ratio)"
+          },
+          {
+            "name": "correctOrientation",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether to automatically rotate the image to correct orientation"
           },
           {
             "name": "source",
             "required": false,
             "type": "CameraSource | string",
-            "description": "配置或返回字段"
+            "description": "The source to get the photo from: PROMPT, CAMERA, or PHOTOS"
           },
           {
             "name": "direction",
             "required": false,
             "type": "CameraDirection | string",
-            "description": "配置或返回字段"
+            "description": "Preferred camera direction: REAR or FRONT"
+          },
+          {
+            "name": "presentationStyle",
+            "required": false,
+            "type": "\"fullscreen\" | \"popover\"",
+            "description": "iOS presentation style of the camera modal"
+          },
+          {
+            "name": "webUseInput",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether to use web PWA Elements"
+          },
+          {
+            "name": "promptLabelHeader",
+            "required": false,
+            "type": "string",
+            "description": "Prompt dialog title when source is PROMPT"
+          },
+          {
+            "name": "promptLabelCancel",
+            "required": false,
+            "type": "string",
+            "description": "Prompt dialog cancel button label"
+          },
+          {
+            "name": "promptLabelPhoto",
+            "required": false,
+            "type": "string",
+            "description": "Prompt dialog choose-from-photos label"
+          },
+          {
+            "name": "promptLabelPicture",
+            "required": false,
+            "type": "string",
+            "description": "Prompt dialog take-picture label"
+          }
+        ]
+      },
+      {
+        "name": "GalleryImageOptions",
+        "fields": [
+          {
+            "name": "quality",
+            "required": false,
+            "type": "number",
+            "description": "The quality of image to return as JPEG, from 0-100"
+          },
+          {
+            "name": "width",
+            "required": false,
+            "type": "number",
+            "description": "The desired maximum width of each selected image"
+          },
+          {
+            "name": "height",
+            "required": false,
+            "type": "number",
+            "description": "The desired maximum height of each selected image"
+          },
+          {
+            "name": "correctOrientation",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether to automatically rotate images to correct orientation"
+          },
+          {
+            "name": "presentationStyle",
+            "required": false,
+            "type": "\"fullscreen\" | \"popover\"",
+            "description": "Presentation style"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "type": "number",
+            "description": "Maximum number of images the user can select (default: 0 = unlimited / HarmonyOS max 20)"
           }
         ]
       },
@@ -848,6 +1084,12 @@
             "description": "配置或返回字段"
           },
           {
+            "name": "exif",
+            "required": false,
+            "type": "Record<string, unknown>",
+            "description": "配置或返回字段"
+          },
+          {
             "name": "format",
             "required": true,
             "type": "string",
@@ -860,6 +1102,74 @@
             "description": "配置或返回字段"
           }
         ]
+      },
+      {
+        "name": "GalleryPhoto",
+        "fields": [
+          {
+            "name": "path",
+            "required": false,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "webPath",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "exif",
+            "required": false,
+            "type": "Record<string, unknown>",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "format",
+            "required": true,
+            "type": "string",
+            "description": "识别到的条码格式"
+          }
+        ]
+      },
+      {
+        "name": "GalleryPhotos",
+        "fields": [
+          {
+            "name": "photos",
+            "required": true,
+            "type": "GalleryPhoto[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "CameraPluginPermissions",
+        "fields": [
+          {
+            "name": "permissions",
+            "required": true,
+            "type": "CameraPermissionType[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "CameraPermissionStatus",
+        "fields": [
+          {
+            "name": "camera",
+            "required": true,
+            "type": "CameraPermissionState | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "photos",
+            "required": true,
+            "type": "CameraPermissionState | string",
+            "description": "配置或返回字段"
+          }
+        ]
       }
     ],
     "enums": [
@@ -869,6 +1179,44 @@
           {
             "key": "Uri",
             "value": "\"uri\""
+          },
+          {
+            "key": "Base64",
+            "value": "\"base64\""
+          },
+          {
+            "key": "DataUrl",
+            "value": "\"dataUrl\""
+          }
+        ]
+      },
+      {
+        "name": "CameraSource",
+        "members": [
+          {
+            "key": "Prompt",
+            "value": "\"PROMPT\""
+          },
+          {
+            "key": "Camera",
+            "value": "\"CAMERA\""
+          },
+          {
+            "key": "Photos",
+            "value": "\"PHOTOS\""
+          }
+        ]
+      },
+      {
+        "name": "CameraDirection",
+        "members": [
+          {
+            "key": "Rear",
+            "value": "\"REAR\""
+          },
+          {
+            "key": "Front",
+            "value": "\"FRONT\""
           }
         ]
       }
@@ -880,8 +1228,66 @@
     "upstream": "@capacitor/clipboard",
     "kit": "@kit.BasicServicesKit (pasteboard)",
     "permissions": [],
-    "methods": [],
-    "interfaces": [],
+    "methods": [
+      {
+        "name": "write",
+        "signature": "write(options: WriteOptions): Promise<void>",
+        "description": "Write a string, URL, or base64 image to the system clipboard."
+      },
+      {
+        "name": "read",
+        "signature": "read(): Promise<ReadResult>",
+        "description": "Read data from the system clipboard."
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "WriteOptions",
+        "fields": [
+          {
+            "name": "string",
+            "required": false,
+            "type": "string",
+            "description": "Plain text string to write to clipboard"
+          },
+          {
+            "name": "image",
+            "required": false,
+            "type": "string",
+            "description": "Image data URL or base64 string to write to clipboard as PixelMap"
+          },
+          {
+            "name": "url",
+            "required": false,
+            "type": "string",
+            "description": "URL string to write to clipboard"
+          },
+          {
+            "name": "label",
+            "required": false,
+            "type": "string",
+            "description": "Optional label for the clipboard entry"
+          }
+        ]
+      },
+      {
+        "name": "ReadResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "string",
+            "description": "Content value read from the system pasteboard"
+          },
+          {
+            "name": "type",
+            "required": true,
+            "type": "string",
+            "description": "MIME type of the clipboard content (e.g. text/plain, text/uri, image/png)"
+          }
+        ]
+      }
+    ],
     "enums": []
   },
   "device": {
@@ -890,76 +1296,158 @@
     "upstream": "@capacitor/device",
     "kit": "@kit.BasicServicesKit (deviceInfo / batteryInfo) + @kit.LocalizationKit (i18n)",
     "permissions": [],
-    "methods": [],
+    "methods": [
+      {
+        "name": "getId",
+        "signature": "getId(): Promise<DeviceId>",
+        "description": "Return a unique identifier for the device."
+      },
+      {
+        "name": "getInfo",
+        "signature": "getInfo(): Promise<DeviceInfo>",
+        "description": "Return information about the underlying device/os/platform."
+      },
+      {
+        "name": "getBatteryInfo",
+        "signature": "getBatteryInfo(): Promise<BatteryInfo>",
+        "description": "Return information about the battery."
+      },
+      {
+        "name": "getLanguageCode",
+        "signature": "getLanguageCode(): Promise<GetLanguageCodeResult>",
+        "description": "Get the device's current language locale code (2-letter)."
+      },
+      {
+        "name": "getLanguageTag",
+        "signature": "getLanguageTag(): Promise<LanguageTag>",
+        "description": "Get the device's current language locale tag (IETF BCP 47)."
+      }
+    ],
     "interfaces": [
       {
         "name": "DeviceId",
         "fields": [
           {
+            "name": "identifier",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "DeviceInfo",
+        "fields": [
+          {
             "name": "name",
             "required": false,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The name of the device (e.g. HUAWEI Mate 70 Pro)"
           },
           {
             "name": "model",
             "required": true,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The device model identifier"
           },
           {
             "name": "platform",
             "required": true,
             "type": "\"ohos\" | \"ios\" | \"android\" | \"web\"",
-            "description": "配置或返回字段"
+            "description": "The platform runtime ('ohos' | 'ios' | 'android' | 'web')"
           },
           {
             "name": "operatingSystem",
             "required": true,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The operating system name"
           },
           {
             "name": "osVersion",
             "required": true,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The OS version string"
           },
           {
             "name": "sdkApiVersion",
             "required": false,
             "type": "number",
-            "description": "配置或返回字段"
+            "description": "OpenHarmony / HarmonyOS SDK API level"
           },
           {
             "name": "manufacturer",
             "required": true,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The manufacturer of the device"
           },
           {
             "name": "isVirtual",
             "required": true,
             "type": "boolean",
-            "description": "配置或返回字段"
+            "description": "Whether the app is running in an emulator / virtual device"
+          },
+          {
+            "name": "memUsed",
+            "required": false,
+            "type": "number",
+            "description": "Approximate memory used by the app in bytes (via @kit.PerformanceAnalysisKit hidebug.getPss)"
           },
           {
             "name": "webViewVersion",
             "required": true,
             "type": "string",
-            "description": "配置或返回字段"
+            "description": "The web view / ArkWeb engine version"
           },
           {
             "name": "deviceType",
             "required": false,
             "type": "string",
-            "description": "设备形态（phone / tablet / 2in1）"
+            "description": "HarmonyOS device type ('phone' | 'tablet' | '2in1')"
           },
           {
             "name": "is2in1",
             "required": false,
             "type": "boolean",
-            "description": "配置或返回字段"
+            "description": "Convenience flag for HarmonyOS 2in1 PC"
+          }
+        ]
+      },
+      {
+        "name": "BatteryInfo",
+        "fields": [
+          {
+            "name": "batteryLevel",
+            "required": false,
+            "type": "number",
+            "description": "Battery level between 0 and 1"
+          },
+          {
+            "name": "isCharging",
+            "required": false,
+            "type": "boolean",
+            "description": "Whether the device is currently charging"
+          }
+        ]
+      },
+      {
+        "name": "GetLanguageCodeResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "string",
+            "description": "返回值或写入内容"
+          }
+        ]
+      },
+      {
+        "name": "LanguageTag",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "string",
+            "description": "返回值或写入内容"
           }
         ]
       }
@@ -1494,10 +1982,65 @@
       "ohos.permission.APPROXIMATELY_LOCATION",
       "ohos.permission.LOCATION"
     ],
-    "methods": [],
+    "methods": [
+      {
+        "name": "getCurrentPosition",
+        "signature": "getCurrentPosition(options?: PositionOptions): Promise<Position>",
+        "description": "Get the current GPS location of the device."
+      },
+      {
+        "name": "watchPosition",
+        "signature": "watchPosition(options: PositionOptions, callback: WatchPositionCallback): Promise<string>",
+        "description": "Set up a watch for location changes."
+      },
+      {
+        "name": "clearWatch",
+        "signature": "clearWatch(options: ClearWatchOptions): Promise<void>",
+        "description": "Clear a given watch by ID."
+      },
+      {
+        "name": "checkPermissions",
+        "signature": "checkPermissions(): Promise<PermissionStatus>",
+        "description": "Check location permissions."
+      },
+      {
+        "name": "requestPermissions",
+        "signature": "requestPermissions(permissions?: { permissions: (\"location\" | \"coarseLocation\")[] }): Promise<PermissionStatus>",
+        "description": "Request location permissions."
+      }
+    ],
     "interfaces": [
       {
         "name": "PositionOptions",
+        "fields": [
+          {
+            "name": "enableHighAccuracy",
+            "required": false,
+            "type": "boolean",
+            "description": "High accuracy GPS/GNSS priority (maps to LocatingPriority.PRIORITY_ACCURACY / NAVIGATION)"
+          },
+          {
+            "name": "timeout",
+            "required": false,
+            "type": "number",
+            "description": "Maximum time in milliseconds to wait for a single position fix (default: 10000)"
+          },
+          {
+            "name": "maximumAge",
+            "required": false,
+            "type": "number",
+            "description": "Maximum age in milliseconds of a cached position via geoLocationManager.getLastLocation()"
+          },
+          {
+            "name": "minimumUpdateInterval",
+            "required": false,
+            "type": "number",
+            "description": "Minimum update interval in milliseconds for watchPosition (maps to ContinuousLocationRequest.interval)"
+          }
+        ]
+      },
+      {
+        "name": "Position",
         "fields": [
           {
             "name": "timestamp",
@@ -1531,20 +2074,54 @@
           },
           {
             "name": "altitude",
+            "required": true,
+            "type": "number | null",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "altitudeAccuracy",
             "required": false,
             "type": "number | null",
             "description": "配置或返回字段"
           },
           {
             "name": "speed",
-            "required": false,
+            "required": true,
             "type": "number | null",
             "description": "配置或返回字段"
           },
           {
             "name": "heading",
-            "required": false,
+            "required": true,
             "type": "number | null",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "PermissionStatus",
+        "fields": [
+          {
+            "name": "location",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "coarseLocation",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ClearWatchOptions",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
             "description": "配置或返回字段"
           }
         ]
@@ -3133,8 +3710,77 @@
     "upstream": "@capacitor/share",
     "kit": "@kit.ShareKit (systemShare)",
     "permissions": [],
-    "methods": [],
-    "interfaces": [],
+    "methods": [
+      {
+        "name": "canShare",
+        "signature": "canShare(): Promise<CanShareResult>",
+        "description": "Check if native sharing is supported on this device."
+      },
+      {
+        "name": "share",
+        "signature": "share(options: ShareOptions): Promise<ShareResult>",
+        "description": "Show the native HarmonyOS Share Kit sheet to share text, URLs, or multiple local files."
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ShareOptions",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "Title for the shared content"
+          },
+          {
+            "name": "text",
+            "required": false,
+            "type": "string",
+            "description": "Text message to share"
+          },
+          {
+            "name": "url",
+            "required": false,
+            "type": "string",
+            "description": "URL (http/https or local file URI) to share"
+          },
+          {
+            "name": "files",
+            "required": false,
+            "type": "string[]",
+            "description": "Array of local file paths or file:// URIs to share via HarmonyOS Share Kit"
+          },
+          {
+            "name": "dialogTitle",
+            "required": false,
+            "type": "string",
+            "description": "Title for the share dialog"
+          }
+        ]
+      },
+      {
+        "name": "ShareResult",
+        "fields": [
+          {
+            "name": "activityType",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "CanShareResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "boolean",
+            "description": "返回值或写入内容"
+          }
+        ]
+      }
+    ],
     "enums": []
   },
   "splash-screen": {
@@ -3153,8 +3799,113 @@
     "upstream": "@capacitor/status-bar",
     "kit": "@kit.ArkUI (window.setWindowSystemBarProperties)",
     "permissions": [],
-    "methods": [],
-    "interfaces": [],
+    "methods": [
+      {
+        "name": "setStyle",
+        "signature": "setStyle(options: StyleOptions): Promise<void>",
+        "description": "Set the current style of the status bar (DARK / LIGHT / DEFAULT)."
+      },
+      {
+        "name": "setBackgroundColor",
+        "signature": "setBackgroundColor(options: BackgroundColorOptions): Promise<void>",
+        "description": "Set the background color of the status bar (#RRGGBB or #AARRGGBB)."
+      },
+      {
+        "name": "show",
+        "signature": "show(options?: AnimationOptions): Promise<void>",
+        "description": "Show the status bar."
+      },
+      {
+        "name": "hide",
+        "signature": "hide(options?: AnimationOptions): Promise<void>",
+        "description": "Hide the status bar."
+      },
+      {
+        "name": "getInfo",
+        "signature": "getInfo(): Promise<StatusBarInfo>",
+        "description": "Get info about the current state of the status bar."
+      },
+      {
+        "name": "setOverlaysWebView",
+        "signature": "setOverlaysWebView(options: SetOverlaysWebViewOptions): Promise<void>",
+        "description": "Set whether or not the status bar should overlay the webview."
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "StyleOptions",
+        "fields": [
+          {
+            "name": "style",
+            "required": true,
+            "type": "Style | string",
+            "description": "外观风格枚举值"
+          }
+        ]
+      },
+      {
+        "name": "BackgroundColorOptions",
+        "fields": [
+          {
+            "name": "color",
+            "required": true,
+            "type": "string",
+            "description": "十六进制颜色值（如 #0A59F7）"
+          }
+        ]
+      },
+      {
+        "name": "AnimationOptions",
+        "fields": [
+          {
+            "name": "animation",
+            "required": false,
+            "type": "Animation | string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "SetOverlaysWebViewOptions",
+        "fields": [
+          {
+            "name": "overlay",
+            "required": true,
+            "type": "boolean",
+            "description": "是否允许 WebView 内容延伸至状态栏下方"
+          }
+        ]
+      },
+      {
+        "name": "StatusBarInfo",
+        "fields": [
+          {
+            "name": "visible",
+            "required": true,
+            "type": "boolean",
+            "description": "是否可见"
+          },
+          {
+            "name": "style",
+            "required": true,
+            "type": "string",
+            "description": "外观风格枚举值"
+          },
+          {
+            "name": "color",
+            "required": false,
+            "type": "string",
+            "description": "十六进制颜色值（如 #0A59F7）"
+          },
+          {
+            "name": "overlays",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
     "enums": [
       {
         "name": "Style",
@@ -3170,6 +3921,23 @@
           {
             "key": "Default",
             "value": "\"DEFAULT\""
+          }
+        ]
+      },
+      {
+        "name": "Animation",
+        "members": [
+          {
+            "key": "None",
+            "value": "\"NONE\""
+          },
+          {
+            "key": "Slide",
+            "value": "\"SLIDE\""
+          },
+          {
+            "key": "Fade",
+            "value": "\"FADE\""
           }
         ]
       }

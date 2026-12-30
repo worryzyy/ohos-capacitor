@@ -122,6 +122,14 @@ export class StatusBarPlugin extends CapacitorPlugin {
       if (navVisible) {
         enabledBars.push('navigation');
       }
+      const anim: string = (call.getString('animation', 'NONE') ?? 'NONE').toUpperCase();
+      if (anim === 'FADE' || anim === 'SLIDE') {
+        try {
+          await win.setWindowSystemBarProperties({ enableStatusBarAnimation: true });
+        } catch {
+          // ignore on unsupported devices / 2in1
+        }
+      }
       await win.setWindowSystemBarEnable(enabledBars);
       this.visible = show;
       call.resolve();

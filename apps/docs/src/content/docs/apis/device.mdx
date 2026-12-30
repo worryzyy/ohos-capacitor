@@ -22,6 +22,15 @@ pnpm add @ohos-capacitor/device
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `getId` | `getId(): Promise<DeviceId>` | Return a unique identifier for the device. |
+| `getInfo` | `getInfo(): Promise<DeviceInfo>` | Return information about the underlying device/os/platform. |
+| `getBatteryInfo` | `getBatteryInfo(): Promise<BatteryInfo>` | Return information about the battery. |
+| `getLanguageCode` | `getLanguageCode(): Promise<GetLanguageCodeResult>` | Get the device's current language locale code (2-letter). |
+| `getLanguageTag` | `getLanguageTag(): Promise<LanguageTag>` | Get the device's current language locale tag (IETF BCP 47). |
 
 ## 参数与返回类型（Options / Props / Results）
 
@@ -29,46 +38,104 @@ npx ohos-cap sync
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
-| `name` | `string` | 否 | 配置或返回字段 |
-| `model` | `string` | 是 | 配置或返回字段 |
-| `platform` | `"ohos" \| "ios" \| "android" \| "web"` | 是 | 配置或返回字段 |
-| `operatingSystem` | `string` | 是 | 配置或返回字段 |
-| `osVersion` | `string` | 是 | 配置或返回字段 |
-| `sdkApiVersion` | `number` | 否 | 配置或返回字段 |
-| `manufacturer` | `string` | 是 | 配置或返回字段 |
-| `isVirtual` | `boolean` | 是 | 配置或返回字段 |
-| `webViewVersion` | `string` | 是 | 配置或返回字段 |
-| `deviceType` | `string` | 否 | 设备形态（phone / tablet / 2in1） |
-| `is2in1` | `boolean` | 否 | 配置或返回字段 |
+| `identifier` | `string` | 是 | 配置或返回字段 |
+
+### `DeviceInfo`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `name` | `string` | 否 | The name of the device (e.g. HUAWEI Mate 70 Pro) |
+| `model` | `string` | 是 | The device model identifier |
+| `platform` | `"ohos" \| "ios" \| "android" \| "web"` | 是 | The platform runtime ('ohos' \| 'ios' \| 'android' \| 'web') |
+| `operatingSystem` | `string` | 是 | The operating system name |
+| `osVersion` | `string` | 是 | The OS version string |
+| `sdkApiVersion` | `number` | 否 | OpenHarmony / HarmonyOS SDK API level |
+| `manufacturer` | `string` | 是 | The manufacturer of the device |
+| `isVirtual` | `boolean` | 是 | Whether the app is running in an emulator / virtual device |
+| `memUsed` | `number` | 否 | Approximate memory used by the app in bytes (via @kit.PerformanceAnalysisKit hidebug.getPss) |
+| `webViewVersion` | `string` | 是 | The web view / ArkWeb engine version |
+| `deviceType` | `string` | 否 | HarmonyOS device type ('phone' \| 'tablet' \| '2in1') |
+| `is2in1` | `boolean` | 否 | Convenience flag for HarmonyOS 2in1 PC |
+
+### `BatteryInfo`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `batteryLevel` | `number` | 否 | Battery level between 0 and 1 |
+| `isCharging` | `boolean` | 否 | Whether the device is currently charging |
+
+### `GetLanguageCodeResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `string` | 是 | 返回值或写入内容 |
+
+### `LanguageTag`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `string` | 是 | 返回值或写入内容 |
 
 
 ## TypeScript 类型声明
 
 ```ts
-export interface DeviceId { identifier: string; }
+export interface DeviceId {
+  identifier: string;
+}
+
 export interface DeviceInfo {
+  /** The name of the device (e.g. HUAWEI Mate 70 Pro) */
   name?: string;
+  /** The device model identifier */
   model: string;
+  /** The platform runtime ('ohos' | 'ios' | 'android' | 'web') */
   platform: "ohos" | "ios" | "android" | "web";
+  /** The operating system name */
   operatingSystem: string;
+  /** The OS version string */
   osVersion: string;
+  /** OpenHarmony / HarmonyOS SDK API level */
   sdkApiVersion?: number;
+  /** The manufacturer of the device */
   manufacturer: string;
+  /** Whether the app is running in an emulator / virtual device */
   isVirtual: boolean;
+  /** Approximate memory used by the app in bytes (via @kit.PerformanceAnalysisKit hidebug.getPss) */
+  memUsed?: number;
+  /** The web view / ArkWeb engine version */
   webViewVersion: string;
+  /** HarmonyOS device type ('phone' | 'tablet' | '2in1') */
   deviceType?: string;
+  /** Convenience flag for HarmonyOS 2in1 PC */
   is2in1?: boolean;
 }
 
-export interface BatteryInfo { batteryLevel?: number; isCharging?: boolean; }
-export interface GetLanguageCodeResult { value: string; }
-export interface LanguageTag { value: string; }
+export interface BatteryInfo {
+  /** Battery level between 0 and 1 */
+  batteryLevel?: number;
+  /** Whether the device is currently charging */
+  isCharging?: boolean;
+}
+
+export interface GetLanguageCodeResult {
+  value: string;
+}
+
+export interface LanguageTag {
+  value: string;
+}
 
 export interface DevicePlugin {
+  /** Return a unique identifier for the device. */
   getId(): Promise<DeviceId>;
+  /** Return information about the underlying device/os/platform. */
   getInfo(): Promise<DeviceInfo>;
+  /** Return information about the battery. */
   getBatteryInfo(): Promise<BatteryInfo>;
+  /** Get the device's current language locale code (2-letter). */
   getLanguageCode(): Promise<GetLanguageCodeResult>;
+  /** Get the device's current language locale tag (IETF BCP 47). */
   getLanguageTag(): Promise<LanguageTag>;
 }
 ```

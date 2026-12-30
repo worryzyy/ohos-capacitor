@@ -22,10 +22,28 @@ pnpm add @ohos-capacitor/geolocation
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `getCurrentPosition` | `getCurrentPosition(options?: PositionOptions): Promise<Position>` | Get the current GPS location of the device. |
+| `watchPosition` | `watchPosition(options: PositionOptions, callback: WatchPositionCallback): Promise<string>` | Set up a watch for location changes. |
+| `clearWatch` | `clearWatch(options: ClearWatchOptions): Promise<void>` | Clear a given watch by ID. |
+| `checkPermissions` | `checkPermissions(): Promise<PermissionStatus>` | Check location permissions. |
+| `requestPermissions` | `requestPermissions(permissions?: { permissions: ("location" \| "coarseLocation")[] }): Promise<PermissionStatus>` | Request location permissions. |
 
 ## 参数与返回类型（Options / Props / Results）
 
 ### `PositionOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `enableHighAccuracy` | `boolean` | 否 | High accuracy GPS/GNSS priority (maps to LocatingPriority.PRIORITY_ACCURACY / NAVIGATION) |
+| `timeout` | `number` | 否 | Maximum time in milliseconds to wait for a single position fix (default: 10000) |
+| `maximumAge` | `number` | 否 | Maximum age in milliseconds of a cached position via geoLocationManager.getLastLocation() |
+| `minimumUpdateInterval` | `number` | 否 | Minimum update interval in milliseconds for watchPosition (maps to ContinuousLocationRequest.interval) |
+
+### `Position`
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
@@ -34,9 +52,23 @@ npx ohos-cap sync
 | `latitude` | `number` | 是 | 配置或返回字段 |
 | `longitude` | `number` | 是 | 配置或返回字段 |
 | `accuracy` | `number` | 是 | 配置或返回字段 |
-| `altitude` | `number \| null` | 否 | 配置或返回字段 |
-| `speed` | `number \| null` | 否 | 配置或返回字段 |
-| `heading` | `number \| null` | 否 | 配置或返回字段 |
+| `altitude` | `number \| null` | 是 | 配置或返回字段 |
+| `altitudeAccuracy` | `number \| null` | 否 | 配置或返回字段 |
+| `speed` | `number \| null` | 是 | 配置或返回字段 |
+| `heading` | `number \| null` | 是 | 配置或返回字段 |
+
+### `PermissionStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `location` | `string` | 是 | 配置或返回字段 |
+| `coarseLocation` | `string` | 是 | 配置或返回字段 |
+
+### `ClearWatchOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
 
 
 ## TypeScript 类型声明
@@ -44,27 +76,50 @@ npx ohos-cap sync
 ```ts
 export type WatchPositionCallback = (position: Position | null, err?: unknown) => void;
 
-export interface PositionOptions { enableHighAccuracy?: boolean; timeout?: number; maximumAge?: number; }
+export interface PositionOptions {
+  /** High accuracy GPS/GNSS priority (maps to LocatingPriority.PRIORITY_ACCURACY / NAVIGATION) */
+  enableHighAccuracy?: boolean;
+  /** Maximum time in milliseconds to wait for a single position fix (default: 10000) */
+  timeout?: number;
+  /** Maximum age in milliseconds of a cached position via geoLocationManager.getLastLocation() */
+  maximumAge?: number;
+  /** Minimum update interval in milliseconds for watchPosition (maps to ContinuousLocationRequest.interval) */
+  minimumUpdateInterval?: number;
+}
+
 export interface Position {
   timestamp: number;
   coords: {
     latitude: number;
     longitude: number;
     accuracy: number;
-    altitude?: number | null;
-    speed?: number | null;
-    heading?: number | null;
+    altitude: number | null;
+    altitudeAccuracy?: number | null;
+    speed: number | null;
+    heading: number | null;
   };
 }
 
-export interface PermissionStatus { location: string; coarseLocation: string; }
-export type WatchPositionCallback = (position: Position | null, err?: unknown) => void;
+export interface PermissionStatus {
+  location: string;
+  coarseLocation: string;
+}
+
+export interface ClearWatchOptions {
+  id: string;
+}
+
 export interface GeolocationPlugin {
+  /** Get the current GPS location of the device. */
   getCurrentPosition(options?: PositionOptions): Promise<Position>;
+  /** Set up a watch for location changes. */
   watchPosition(options: PositionOptions, callback: WatchPositionCallback): Promise<string>;
-  clearWatch(options: { id: string }): Promise<void>;
+  /** Clear a given watch by ID. */
+  clearWatch(options: ClearWatchOptions): Promise<void>;
+  /** Check location permissions. */
   checkPermissions(): Promise<PermissionStatus>;
-  requestPermissions(): Promise<PermissionStatus>;
+  /** Request location permissions. */
+  requestPermissions(permissions?: { permissions: ("location" | "coarseLocation")[] }): Promise<PermissionStatus>;
 }
 ```
 

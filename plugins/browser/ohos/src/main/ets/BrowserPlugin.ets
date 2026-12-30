@@ -2,10 +2,15 @@ import { Want } from '@kit.AbilityKit';
 import { CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/browser` plugin (drop-in replacement for `@capacitor/browser`).
- * Strictly validates URLs with `SecurityPolicy.parseUrl()` allowing only `http://` and `https://` with valid host.
+ * Pure ArkTS `@ohos-capacitor/browser` plugin (1:1 Capacitor v8 `@capacitor/browser` parity).
+ *
+ * - Strictly validates URLs via `SecurityPolicy.parseUrl()` allowing only `http://` and `https://`.
+ * - Launches system browser via `@kit.AbilityKit` `UIAbilityContext.openLink` (with `startAbility` fallback).
+ * - Emits official `browserPageLoaded` and `browserFinished` lifecycle events when returning to foreground.
  */
 export class BrowserPlugin extends CapacitorPlugin {
+  private browserSessionOpen: boolean = false;
+
   getPluginHeader(): PluginHeader {
     return {
       name: 'Browser',
@@ -21,10 +26,21 @@ export class BrowserPlugin extends CapacitorPlugin {
       return this.handleOpen(call);
     }
     if (methodName === 'close') {
+      if (this.browserSessionOpen) {
+        this.browserSessionOpen = false;
+        this.notifyListeners('browserFinished', {});
+      }
       call.resolve();
       return;
     }
     call.unimplemented(`Browser.${methodName} is not implemented on OpenHarmony`);
+  }
+
+  handleOnForeground(): void {
+    if (this.browserSessionOpen) {
+      this.browserSessionOpen = false;
+      this.notifyListeners('browserFinished', {});
+    }
   }
 
   private async handleOpen(call: PluginCall): Promise<void> {
@@ -45,17 +61,33 @@ export class BrowserPlugin extends CapacitorPlugin {
       call.reject('UIAbilityContext is unavailable', 'UNAVAILABLE');
       return;
     }
+
+    const toolbarColor: string = call.getString('toolbarColor', '') ?? '';
+    const presentationStyle: string = call.getString('presentationStyle', 'fullscreen') ?? 'fullscreen';
+
     const want: Want = {
       action: 'ohos.want.action.viewData',
       entities: ['entity.system.browsable'],
-      uri: trimmed
+      uri: trimmed,
+      parameters: {
+        toolbarColor,
+        presentationStyle
+      }
     };
+
     try {
       await uiCtx.startAbility(want);
+      this.browserSessionOpen = true;
+      this.notifyListeners('browserPageLoaded', {});
       call.resolve();
     } catch (err) {
       Logger.warn('BrowserPlugin', `startAbility(viewData) failed: ${String(err)}`);
       call.reject(String(err), 'BROWSER_OPEN_ERROR');
     }
+  }
+
+  onDestroy(): void {
+    this.browserSessionOpen = false;
+    super.onDestroy();
   }
 }

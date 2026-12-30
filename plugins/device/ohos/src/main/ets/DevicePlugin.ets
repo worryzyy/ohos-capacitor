@@ -2,16 +2,22 @@ import { preferences } from '@kit.ArkData';
 import { batteryInfo, deviceInfo } from '@kit.BasicServicesKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { i18n } from '@kit.LocalizationKit';
+import { hidebug } from '@kit.PerformanceAnalysisKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 const DEVICE_PREF_NAME: string = '__ohos_cap_device_id__';
 const DEVICE_ID_KEY: string = 'identifier';
 
 /**
- * Pure ArkTS `@ohos-capacitor/device` plugin (drop-in replacement for `@capacitor/device`).
+ * Pure ArkTS `@ohos-capacitor/device` plugin (1:1 Capacitor v8 `@capacitor/device` parity).
+ *
+ * Aligns with official HarmonyOS `@kit.BasicServicesKit` (`deviceInfo`, `batteryInfo`),
+ * `@kit.LocalizationKit` (`i18n`), `@kit.CryptoArchitectureKit`, and `@kit.PerformanceAnalysisKit`
+ * (`hidebug.getPss()` for real `memUsed` in bytes).
  */
 export class DevicePlugin extends CapacitorPlugin {
   private pendingIdPromise: Promise<string> | null = null;
+
   getPluginHeader(): PluginHeader {
     return {
       name: 'Device',
@@ -102,18 +108,41 @@ export class DevicePlugin extends CapacitorPlugin {
     }
   }
 
+  private static detectIsVirtual(model: string, marketName: string, productSeries: string): boolean {
+    const combined: string = `${model} ${marketName} ${productSeries}`.toLowerCase();
+    return combined.includes('emulator') || combined.includes('simulator') || combined.includes('generic');
+  }
+
+  private static queryMemUsedBytes(): number {
+    try {
+      // hidebug.getPss() returns PSS memory in KiB as bigint
+      const pssKb: bigint = hidebug.getPss();
+      return Number(pssKb) * 1024;
+    } catch {
+      return 0;
+    }
+  }
+
   private handleGetInfo(call: PluginCall): void {
     try {
       const devType: string = deviceInfo.deviceType || 'phone';
+      const marketName: string = deviceInfo.marketName || deviceInfo.productModel || 'OpenHarmony Device';
+      const model: string = deviceInfo.productModel || 'unknown';
+      const series: string = deviceInfo.productSeries || '';
+      const memUsed: number = DevicePlugin.queryMemUsedBytes();
+
       const res: Record<string, Object> = {};
-      res['name'] = deviceInfo.marketName || deviceInfo.productModel || 'OpenHarmony Device';
-      res['model'] = deviceInfo.productModel || 'unknown';
+      res['name'] = marketName;
+      res['model'] = model;
       res['platform'] = 'ohos';
       res['operatingSystem'] = 'ohos';
       res['osVersion'] = deviceInfo.osFullName || String(deviceInfo.sdkApiVersion);
       res['sdkApiVersion'] = deviceInfo.sdkApiVersion;
       res['manufacturer'] = deviceInfo.manufacture || deviceInfo.brand || 'OpenHarmony';
-      res['isVirtual'] = false;
+      res['isVirtual'] = DevicePlugin.detectIsVirtual(model, marketName, series);
+      if (memUsed > 0) {
+        res['memUsed'] = memUsed;
+      }
       res['webViewVersion'] = String(deviceInfo.sdkApiVersion);
       res['deviceType'] = devType;
       res['is2in1'] = devType === '2in1';

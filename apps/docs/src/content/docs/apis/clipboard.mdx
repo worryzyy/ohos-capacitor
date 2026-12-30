@@ -22,16 +22,57 @@ pnpm add @ohos-capacitor/clipboard
 npx ohos-cap sync
 ```
 
+## 方法（Methods）
 
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `write` | `write(options: WriteOptions): Promise<void>` | Write a string, URL, or base64 image to the system clipboard. |
+| `read` | `read(): Promise<ReadResult>` | Read data from the system clipboard. |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `WriteOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `string` | `string` | 否 | Plain text string to write to clipboard |
+| `image` | `string` | 否 | Image data URL or base64 string to write to clipboard as PixelMap |
+| `url` | `string` | 否 | URL string to write to clipboard |
+| `label` | `string` | 否 | Optional label for the clipboard entry |
+
+### `ReadResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `string` | 是 | Content value read from the system pasteboard |
+| `type` | `string` | 是 | MIME type of the clipboard content (e.g. text/plain, text/uri, image/png) |
 
 
 ## TypeScript 类型声明
 
 ```ts
-export interface WriteOptions { string?: string; url?: string; label?: string; }
-export interface ReadResult { value: string; type: string; }
+export interface WriteOptions {
+  /** Plain text string to write to clipboard */
+  string?: string;
+  /** Image data URL or base64 string to write to clipboard as PixelMap */
+  image?: string;
+  /** URL string to write to clipboard */
+  url?: string;
+  /** Optional label for the clipboard entry */
+  label?: string;
+}
+
+export interface ReadResult {
+  /** Content value read from the system pasteboard */
+  value: string;
+  /** MIME type of the clipboard content (e.g. text/plain, text/uri, image/png) */
+  type: string;
+}
+
 export interface ClipboardPlugin {
+  /** Write a string, URL, or base64 image to the system clipboard. */
   write(options: WriteOptions): Promise<void>;
+  /** Read data from the system clipboard. */
   read(): Promise<ReadResult>;
 }
 ```

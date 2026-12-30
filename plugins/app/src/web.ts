@@ -5,6 +5,7 @@ import type {
   AppState,
   BackButtonListenerEvent,
   PluginListenerHandle,
+  RestoredListenerEvent,
   URLOpenListenerEvent,
 } from "./definitions.js";
 
@@ -22,6 +23,7 @@ export class AppWeb implements AppPlugin {
   async minimizeApp(): Promise<void> {}
   async addListener(eventName: "appStateChange", listenerFunc: (state: AppState) => void): Promise<PluginListenerHandle>;
   async addListener(eventName: "appUrlOpen", listenerFunc: (event: URLOpenListenerEvent) => void): Promise<PluginListenerHandle>;
+  async addListener(eventName: "appRestoredResult", listenerFunc: (event: RestoredListenerEvent) => void): Promise<PluginListenerHandle>;
   async addListener(eventName: "backButton", listenerFunc: (event: BackButtonListenerEvent) => void): Promise<PluginListenerHandle>;
   async addListener(eventName: "pause" | "resume", listenerFunc: () => void): Promise<PluginListenerHandle>;
   async addListener(_eventName: string, _listenerFunc: (...args: never[]) => void): Promise<PluginListenerHandle> {
