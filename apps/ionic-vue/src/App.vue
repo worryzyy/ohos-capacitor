@@ -11,7 +11,7 @@
       </ion-toolbar>
     </ion-header>
 
-    <ion-content fullscreen>
+    <ion-content ref="contentRef" fullscreen>
       <ion-refresher slot="fixed" @ionRefresh="onRefresh">
         <ion-refresher-content pulling-text="下拉刷新原生设备状态" refreshing-spinner="crescent" />
       </ion-refresher>
@@ -203,25 +203,49 @@
       </div>
     </ion-content>
 
-    <ion-footer>
-      <ion-tab-bar>
-        <ion-tab-button :selected="activeTab === 'overview'" @click="switchTab('overview')">
+    <ion-footer class="ohos-tab-footer">
+      <nav class="ohos-tab-bar" role="tablist" aria-label="主导航">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'overview'"
+          :class="['ohos-tab-btn', { 'is-active': activeTab === 'overview' }]"
+          @click="switchTab('overview')"
+        >
           <ion-icon :icon="homeOutline" />
-          <ion-label>总览</ion-label>
-        </ion-tab-button>
-        <ion-tab-button :selected="activeTab === 'hardware'" @click="switchTab('hardware')">
+          <span>总览</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'hardware'"
+          :class="['ohos-tab-btn', { 'is-active': activeTab === 'hardware' }]"
+          @click="switchTab('hardware')"
+        >
           <ion-icon :icon="hardwareChipOutline" />
-          <ion-label>硬件</ion-label>
-        </ion-tab-button>
-        <ion-tab-button :selected="activeTab === 'storage'" @click="switchTab('storage')">
+          <span>硬件</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'storage'"
+          :class="['ohos-tab-btn', { 'is-active': activeTab === 'storage' }]"
+          @click="switchTab('storage')"
+        >
           <ion-icon :icon="folderOutline" />
-          <ion-label>存储</ion-label>
-        </ion-tab-button>
-        <ion-tab-button :selected="activeTab === 'system'" @click="switchTab('system')">
+          <span>存储</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'system'"
+          :class="['ohos-tab-btn', { 'is-active': activeTab === 'system' }]"
+          @click="switchTab('system')"
+        >
           <ion-icon :icon="desktopOutline" />
-          <ion-label>系统</ion-label>
-        </ion-tab-button>
-      </ion-tab-bar>
+          <span>系统</span>
+        </button>
+      </nav>
     </ion-footer>
 
     <!-- Native iOS/HarmonyOS Bottom Sheet Modal -->
@@ -262,8 +286,6 @@ import {
   IonModal,
   IonRefresher,
   IonRefresherContent,
-  IonTabBar,
-  IonTabButton,
   IonTitle,
   IonToast,
   IonToggle,
@@ -302,6 +324,7 @@ import { Share } from "@ohos-capacitor/share";
 import { SplashScreen } from "@ohos-capacitor/splash-screen";
 import { StatusBar, Style } from "@ohos-capacitor/status-bar";
 
+const contentRef = ref<{ $el?: { scrollToTop?: (duration?: number) => Promise<void> } } | null>(null);
 const activeTab = ref<"overview" | "hardware" | "storage" | "system">("overview");
 const isNative = ref(false);
 const darkMode = ref(true);
@@ -333,6 +356,7 @@ function recordResult(title: string, data: unknown): void {
 
 function switchTab(tab: "overview" | "hardware" | "storage" | "system"): void {
   activeTab.value = tab;
+  void contentRef.value?.$el?.scrollToTop?.(0);
   Haptics.selectionChanged().catch(() => {});
 }
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   IonApp,
   IonBadge,
@@ -16,8 +16,6 @@ import {
   IonModal,
   IonRefresher,
   IonRefresherContent,
-  IonTabBar,
-  IonTabButton,
   IonTitle,
   IonToast,
   IonToggle,
@@ -60,6 +58,7 @@ import { StatusBar, Style } from "@ohos-capacitor/status-bar";
 type TabKey = "overview" | "hardware" | "storage" | "system";
 
 export default function IonicReactApp(): React.ReactElement {
+  const contentRef = useRef<HTMLIonContentElement | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [isNative, setIsNative] = useState(false);
   const [darkMode, setDarkMode] = useState(true);
@@ -161,6 +160,7 @@ export default function IonicReactApp(): React.ReactElement {
 
   const switchTab = (tab: TabKey): void => {
     setActiveTab(tab);
+    void contentRef.current?.scrollToTop(0);
     Haptics.selectionChanged().catch(() => {});
   };
 
@@ -212,7 +212,7 @@ export default function IonicReactApp(): React.ReactElement {
         </IonToolbar>
       </IonHeader>
 
-      <IonContent fullscreen>
+      <IonContent ref={contentRef} fullscreen>
         <IonRefresher slot="fixed" onIonRefresh={(e) => void handleRefresh(e)}>
           <IonRefresherContent pullingText="下拉刷新原生设备状态" refreshingSpinner="crescent" />
         </IonRefresher>
@@ -509,25 +509,29 @@ export default function IonicReactApp(): React.ReactElement {
         )}
       </IonContent>
 
-      <IonFooter>
-        <IonTabBar>
-          <IonTabButton selected={activeTab === "overview"} onClick={() => switchTab("overview")}>
-            <IonIcon icon={homeOutline} />
-            <IonLabel>总览</IonLabel>
-          </IonTabButton>
-          <IonTabButton selected={activeTab === "hardware"} onClick={() => switchTab("hardware")}>
-            <IonIcon icon={hardwareChipOutline} />
-            <IonLabel>硬件</IonLabel>
-          </IonTabButton>
-          <IonTabButton selected={activeTab === "storage"} onClick={() => switchTab("storage")}>
-            <IonIcon icon={folderOutline} />
-            <IonLabel>存储</IonLabel>
-          </IonTabButton>
-          <IonTabButton selected={activeTab === "system"} onClick={() => switchTab("system")}>
-            <IonIcon icon={desktopOutline} />
-            <IonLabel>系统</IonLabel>
-          </IonTabButton>
-        </IonTabBar>
+      <IonFooter className="ohos-tab-footer">
+        <nav className="ohos-tab-bar" role="tablist" aria-label="主导航">
+          {(
+            [
+              { key: "overview", label: "总览", icon: homeOutline },
+              { key: "hardware", label: "硬件", icon: hardwareChipOutline },
+              { key: "storage", label: "存储", icon: folderOutline },
+              { key: "system", label: "系统", icon: desktopOutline },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === item.key}
+              className={`ohos-tab-btn${activeTab === item.key ? " is-active" : ""}`}
+              onClick={() => switchTab(item.key)}
+            >
+              <IonIcon icon={item.icon} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
       </IonFooter>
 
       <IonModal
