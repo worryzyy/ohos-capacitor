@@ -355,8 +355,8 @@ test("CapacitorBridge enforces ArkWeb scriptRules, portGeneration isolation, met
   });
   const bridge = new CapacitorBridge(fakeCtx, cfg);
 
-  // P0-2: Custom scheme rule ends with `://`, HTTP rule is canonical origin
-  assert.deepEqual(bridge.getDocumentStartScriptRules(), ["capacitor://", "http://192.168.1.10:5173"]);
+  // ArkWeb standard custom schemes use ['*'] in scriptRules while NativeBridgeScript enforces origin + nonce checks
+  assert.deepEqual(bridge.getDocumentStartScriptRules(), ["*"]);
 
   let savedResolve = null;
   bridge.registerPlugin({
@@ -396,7 +396,7 @@ test("CapacitorBridge enforces ArkWeb scriptRules, portGeneration isolation, met
   bridge.onPageEnd("capacitor://localhost/index.html");
   assert.equal(posted.length, 1);
   assert.equal(posted[0].name, bridge.getPortHandshakeToken());
-  assert.equal(posted[0].uri, "capacitor://localhost");
+  assert.equal(posted[0].uri, "*");
 
   const portGen1 = createdPorts[0][0];
 

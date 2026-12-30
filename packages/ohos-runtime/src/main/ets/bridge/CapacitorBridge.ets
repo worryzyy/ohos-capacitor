@@ -184,31 +184,14 @@ export class CapacitorBridge {
   }
 
   /**
-   * ArkWeb-compliant `ScriptItem.scriptRules`:
-   * - For non-http/https custom schemes (e.g. `capacitor`), ArkWeb requires scheme-only rules ending in `://`
-   *   (precise origin checks are additionally enforced inside NativeBridgeScript).
-   * - For http/https (`server.url` or http/https local scheme), exact origin rule `${origin}` is used.
+   * ArkWeb `ScriptItem.scriptRules`:
+   * Custom schemes registered with `isStandard: true` (e.g. `capacitor://localhost`) are not matched
+   * by bare `capacitor://` in ArkWeb's OriginMatcher on HarmonyOS 5+/7+. We therefore pass `['*']`
+   * to ArkWeb and enforce strict main-frame + `authorizedOrigins` + cryptographic nonce checks inside
+   * `NativeBridgeScript` (which exits immediately on any non-authorized origin or iframe).
    */
   getDocumentStartScriptRules(): Array<string> {
-    const rules: Array<string> = [];
-    if (this.config.scheme === 'http' || this.config.scheme === 'https') {
-      rules.push(this.config.getLocalUrl());
-    } else {
-      rules.push(`${this.config.scheme}://`);
-    }
-
-    if (this.config.serverUrl.length > 0) {
-      const parsed: ParsedUrl | null = SecurityPolicy.parseUrl(this.config.serverUrl);
-      if (parsed !== null) {
-        const rule: string = (parsed.scheme === 'http' || parsed.scheme === 'https')
-          ? parsed.origin
-          : `${parsed.scheme}://`;
-        if (!rules.includes(rule)) {
-          rules.push(rule);
-        }
-      }
-    }
-    return rules;
+    return ['*'];
   }
 
   attachController(controller: webview.WebviewController): void {
@@ -392,7 +375,14 @@ export class CapacitorBridge {
         }
       });
 
-      this.controller.postMessage(this.portHandshakeToken, [webSide], authorizedOrigin);
+      // Note: On HarmonyOS ArkWeb, custom standard schemes (`capacitor://localhost`) require `'*'`
+      // as targetOrigin in `postMessage`; origin & anti-hijack security is strictly enforced by our
+      // 128-bit cryptographic `portHandshakeToken` + main-frame & origin verification in NativeBridgeScript.
+      const postTargetOrigin: string =
+        (authorizedOrigin.startsWith('http://') || authorizedOrigin.startsWith('https://'))
+          ? authorizedOrigin
+          : '*';
+      this.controller.postMessage(this.portHandshakeToken, [webSide], postTargetOrigin);
       this.nativePort = nativeSide;
       this.activeAuthorizedOrigin = authorizedOrigin;
       Logger.info('CapacitorBridge', `Bound WebMessagePort (gen=${currentGen}) to ${authorizedOrigin}`);

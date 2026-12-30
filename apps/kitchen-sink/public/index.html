@@ -2,99 +2,253 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>OHOS Capacitor 8 Kitchen Sink</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>OHOS Capacitor 8</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="ion-shell">
-    <aside class="ion-sidebar">
-      <div class="brand">
-        <div class="brand-badge">CAP 8</div>
+  <div class="app-shell">
+    <!-- Tablet / 2in1 PC Side Rail (hidden on phone) -->
+    <aside class="side-rail">
+      <div class="rail-brand">
+        <div class="logo-mark">C8</div>
         <div>
-          <h1>OHOS Capacitor</h1>
-          <p class="subtitle">Phone · Foldable · Tablet · 2in1 PC</p>
+          <div class="brand-title">OHOS Capacitor</div>
+          <div class="brand-sub">Pure ArkTS · API 26</div>
         </div>
       </div>
-      <div class="telemetry-card">
-        <div class="row"><span>Platform</span><strong id="val-platform">detecting...</strong></div>
-        <div class="row"><span>Breakpoint</span><strong id="val-breakpoint">-</strong></div>
-        <div class="row"><span>Window (vp)</span><strong id="val-window">-</strong></div>
-        <div class="row"><span>Safe Area</span><strong id="val-safearea">0 / 0 / 0 / 0</strong></div>
-        <div class="row"><span>Network</span><strong id="val-network">-</strong></div>
-      </div>
-      <nav class="nav-list">
-        <button data-section="core" class="nav-btn active">Core &amp; Device</button>
-        <button data-section="storage" class="nav-btn">Storage &amp; FS</button>
-        <button data-section="ui" class="nav-btn">Bars, IME &amp; Splash</button>
-        <button data-section="pc" class="nav-btn">2in1 PC Window</button>
+      <nav class="rail-nav">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-icon">◉</span><span>总览与设备</span>
+        </button>
+        <button class="nav-item" data-tab="storage">
+          <span class="nav-icon">▤</span><span>存储与沙箱</span>
+        </button>
+        <button class="nav-item" data-tab="system">
+          <span class="nav-icon">◫</span><span>系统与交互</span>
+        </button>
+        <button class="nav-item" data-tab="window">
+          <span class="nav-icon">❐</span><span>多窗 / PC</span>
+        </button>
       </nav>
     </aside>
 
-    <main class="ion-content">
-      <header class="ion-header">
-        <h2>Capacitor 8 × OpenHarmony Kitchen Sink</h2>
-        <button id="btn-run-all" class="btn-primary">Run Smoke Diagnostics</button>
+    <!-- Main Scroll Area -->
+    <div class="main-col">
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <div class="logo-mark sm">C8</div>
+          <div>
+            <h1 class="top-title">OHOS Capacitor 8</h1>
+            <div class="top-sub" id="hdr-subtitle">正在握手原生桥...</div>
+          </div>
+        </div>
+        <span class="pill pill-pending" id="badge-platform">检测中</span>
       </header>
 
-      <section id="sec-core" class="panel active">
-        <h3>App, Device &amp; Network Plugins</h3>
-        <div class="action-grid">
-          <button id="btn-app-info" class="btn">App.getInfo()</button>
-          <button id="btn-app-state" class="btn">App.getState()</button>
-          <button id="btn-device-info" class="btn">Device.getInfo()</button>
-          <button id="btn-device-id" class="btn">Device.getId()</button>
-          <button id="btn-device-battery" class="btn">Device.getBatteryInfo()</button>
-          <button id="btn-device-lang" class="btn">Device.getLanguageTag()</button>
-          <button id="btn-net-status" class="btn">Network.getStatus()</button>
-        </div>
-      </section>
+      <main class="scroll-body">
+        <!-- TAB 1: Overview & Device -->
+        <section class="tab-page active" id="tab-overview">
+          <div class="hero-card">
+            <div class="hero-head">
+              <div>
+                <div class="hero-eyebrow">纯血 ArkTS · 零 C++ / OpenSSL</div>
+                <div class="hero-device" id="hero-model">读取设备信息...</div>
+                <div class="hero-os" id="hero-os">等待 ArkWeb MessagePort...</div>
+              </div>
+              <button class="btn-accent" id="btn-run-all">一键体检</button>
+            </div>
+            <div class="metrics-grid">
+              <div class="metric">
+                <span class="metric-label">设备形态 / 断点</span>
+                <strong class="metric-val" id="val-bp">--</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">窗口尺寸 (vp)</span>
+                <strong class="metric-val" id="val-win">--</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">电量状态</span>
+                <strong class="metric-val" id="val-battery">--</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">网络连接</span>
+                <strong class="metric-val" id="val-net">--</strong>
+              </div>
+              <div class="metric full">
+                <span class="metric-label">安全区 Insets (上 / 右 / 下 / 左)</span>
+                <strong class="metric-val" id="val-safe">0 / 0 / 0 / 0 vp</strong>
+              </div>
+            </div>
+          </div>
 
-      <section id="sec-storage" class="panel">
-        <h3>Preferences &amp; Sandboxed Filesystem</h3>
-        <div class="action-grid">
-          <button id="btn-pref-roundtrip" class="btn">Preferences Roundtrip</button>
-          <button id="btn-fs-roundtrip" class="btn">Filesystem Write/Read/Delete</button>
-          <button id="btn-fs-traversal" class="btn">Verify Sandbox Traversal Blocked</button>
-        </div>
-      </section>
+          <div class="card">
+            <div class="card-title">原生插件快速调用</div>
+            <div class="btn-grid">
+              <button class="tile-btn" id="btn-app-info">
+                <span class="tile-k">App</span>
+                <span class="tile-v">应用版本与包名</span>
+              </button>
+              <button class="tile-btn" id="btn-device-info">
+                <span class="tile-k">Device</span>
+                <span class="tile-v">型号与系统版本</span>
+              </button>
+              <button class="tile-btn" id="btn-device-id">
+                <span class="tile-k">Device ID</span>
+                <span class="tile-v">持久化安全 UUID</span>
+              </button>
+              <button class="tile-btn" id="btn-device-lang">
+                <span class="tile-k">Locale</span>
+                <span class="tile-v">系统语言与区域</span>
+              </button>
+              <button class="tile-btn" id="btn-net-status">
+                <span class="tile-k">Network</span>
+                <span class="tile-v">实时网络类型</span>
+              </button>
+              <button class="tile-btn" id="btn-app-state">
+                <span class="tile-k">Lifecycle</span>
+                <span class="tile-v">前后台运行状态</span>
+              </button>
+            </div>
+          </div>
+        </section>
 
-      <section id="sec-ui" class="panel">
-        <h3>StatusBar, Keyboard &amp; SplashScreen</h3>
-        <div class="action-grid">
-          <button id="btn-sb-dark" class="btn">StatusBar Dark</button>
-          <button id="btn-sb-light" class="btn">StatusBar Light</button>
-          <button id="btn-sb-info" class="btn">StatusBar.getInfo()</button>
-          <button id="btn-kb-mode" class="btn">Keyboard.getResizeMode()</button>
-          <button id="btn-splash-show" class="btn">SplashScreen.show(1200ms)</button>
-        </div>
-        <div class="input-row">
-          <input id="ime-input" type="text" placeholder="Tap to test single-source keyboard resize..." />
-          <button id="btn-kb-hide" class="btn">Keyboard.hide()</button>
-        </div>
-      </section>
+        <!-- TAB 2: Storage & Sandbox FS -->
+        <section class="tab-page" id="tab-storage">
+          <div class="card">
+            <div class="card-title">Preferences 键值持久化</div>
+            <div class="form-row">
+              <input id="pref-input" type="text" placeholder="输入要持久化的文本..." value="你好 OpenHarmony 7.0" />
+              <button class="btn-accent sm" id="btn-pref-save">保存</button>
+            </div>
+            <div class="btn-grid" style="margin-top:10px;">
+              <button class="tile-btn" id="btn-pref-read">
+                <span class="tile-k">读取</span>
+                <span class="tile-v">Preferences.get()</span>
+              </button>
+              <button class="tile-btn" id="btn-pref-keys">
+                <span class="tile-k">全部键</span>
+                <span class="tile-v">Preferences.keys()</span>
+              </button>
+            </div>
+          </div>
 
-      <section id="sec-pc" class="panel">
-        <h3>HarmonyOS 2in1 PC Window Control</h3>
-        <div class="action-grid">
-          <button id="btn-win-info" class="btn">OhosWindow.getWindowInfo()</button>
-          <button id="btn-win-title" class="btn">Set Title</button>
-          <button id="btn-win-max" class="btn">Maximize</button>
-          <button id="btn-win-recover" class="btn">Recover</button>
-          <button id="btn-win-decor-off" class="btn">Hide Decor</button>
-          <button id="btn-win-decor-on" class="btn">Show Decor</button>
-        </div>
-      </section>
+          <div class="card">
+            <div class="card-title">Filesystem 沙箱文件与安全校验</div>
+            <div class="btn-grid">
+              <button class="tile-btn" id="btn-fs-roundtrip">
+                <span class="tile-k">读写闭环</span>
+                <span class="tile-v">写入 → 读取 → 删除</span>
+              </button>
+              <button class="tile-btn danger" id="btn-fs-traversal">
+                <span class="tile-k">越权攻击测试</span>
+                <span class="tile-v">拦截 ../../etc/passwd</span>
+              </button>
+            </div>
+          </div>
+        </section>
 
-      <section class="console-box">
-        <div class="console-header">
-          <span>Live Bridge Telemetry</span>
-          <button id="btn-clear-log" class="btn-ghost">Clear</button>
-        </div>
-        <pre id="log-output">Ready. Waiting for Capacitor 8 ArkWeb MessagePort handshake...</pre>
-      </section>
-    </main>
+        <!-- TAB 3: System Bars, IME & Splash -->
+        <section class="tab-page" id="tab-system">
+          <div class="card">
+            <div class="card-title">StatusBar 状态栏控制</div>
+            <div class="btn-grid">
+              <button class="tile-btn" id="btn-sb-dark">
+                <span class="tile-k">浅色文字</span>
+                <span class="tile-v">Style.Dark</span>
+              </button>
+              <button class="tile-btn" id="btn-sb-light">
+                <span class="tile-k">深色文字</span>
+                <span class="tile-v">Style.Light</span>
+              </button>
+              <button class="tile-btn" id="btn-sb-info">
+                <span class="tile-k">状态查询</span>
+                <span class="tile-v">StatusBar.getInfo()</span>
+              </button>
+              <button class="tile-btn" id="btn-splash-show">
+                <span class="tile-k">原生开屏页</span>
+                <span class="tile-v">ArkUI Splash 1.2s</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Keyboard 软键盘单源避让测试</div>
+            <div class="form-row">
+              <input id="ime-input" type="text" placeholder="点击输入测试键盘避让..." />
+              <button class="btn-soft sm" id="btn-kb-hide">收起</button>
+            </div>
+            <div class="btn-grid" style="margin-top:10px;">
+              <button class="tile-btn" id="btn-kb-mode">
+                <span class="tile-k">避让模式</span>
+                <span class="tile-v">getResizeMode()</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: 2in1 PC & Multi-Window -->
+        <section class="tab-page" id="tab-window">
+          <div class="card">
+            <div class="card-title">OhosWindow 鸿蒙多窗 / 2in1 PC 控制</div>
+            <div class="btn-grid">
+              <button class="tile-btn" id="btn-win-info">
+                <span class="tile-k">窗口快照</span>
+                <span class="tile-v">vp 宽高与形态</span>
+              </button>
+              <button class="tile-btn" id="btn-win-title">
+                <span class="tile-k">窗口标题</span>
+                <span class="tile-v">setTitle()</span>
+              </button>
+              <button class="tile-btn" id="btn-win-max">
+                <span class="tile-k">最大化</span>
+                <span class="tile-v">PC 桌面窗口</span>
+              </button>
+              <button class="tile-btn" id="btn-win-recover">
+                <span class="tile-k">还原</span>
+                <span class="tile-v">恢复常规尺寸</span>
+              </button>
+              <button class="tile-btn" id="btn-win-decor-off">
+                <span class="tile-k">沉浸标题栏</span>
+                <span class="tile-v">隐藏原生 Decor</span>
+              </button>
+              <button class="tile-btn" id="btn-win-decor-on">
+                <span class="tile-k">显示标题栏</span>
+                <span class="tile-v">恢复原生 Decor</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Shared Native Bridge Console -->
+        <section class="console-card">
+          <div class="console-head">
+            <span class="console-title">原生桥实时返回日志</span>
+            <button class="btn-link" id="btn-clear-log">清空</button>
+          </div>
+          <pre id="log-output">正在连接原生 WebMessagePort...</pre>
+        </section>
+      </main>
+
+      <!-- Mobile Bottom Tab Bar -->
+      <nav class="bottom-tabs">
+        <button class="tab-btn active" data-tab="overview">
+          <span class="tab-icon">◉</span><span>总览</span>
+        </button>
+        <button class="tab-btn" data-tab="storage">
+          <span class="tab-icon">▤</span><span>存储</span>
+        </button>
+        <button class="tab-btn" data-tab="system">
+          <span class="tab-icon">◫</span><span>系统</span>
+        </button>
+        <button class="tab-btn" data-tab="window">
+          <span class="tab-icon">❐</span><span>多窗</span>
+        </button>
+      </nav>
+    </div>
   </div>
+
+  <div class="toast" id="toast"></div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

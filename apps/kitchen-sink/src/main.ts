@@ -10,69 +10,111 @@ import { StatusBar, Style } from "@ohos-capacitor/status-bar";
 
 function byId(id: string): HTMLElement {
   const el = document.getElementById(id);
-  if (!el) throw new Error(`Missing element #${id}`);
+  if (!el) throw new Error(`Missing #${id}`);
   return el;
 }
 
 const logEl = byId("log-output");
+const toastEl = byId("toast");
+let toastTimer: number | undefined;
+
+function showToast(msg: string): void {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  if (toastTimer !== undefined) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
 
 function appendLog(label: string, payload: unknown): void {
   const ts = new Date().toLocaleTimeString();
-  const formatted =
-    typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
+  const formatted = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
   logEl.textContent = `[${ts}] ${label}\n${formatted}\n\n${logEl.textContent ?? ""}`.slice(0, 12000);
 }
 
 async function runAction(label: string, fn: () => Promise<unknown>): Promise<void> {
   try {
     const res = await fn();
-    appendLog(`OK: ${label}`, res ?? "done");
+    appendLog(`✓ ${label}`, res ?? "ok");
+    showToast(`${label} 成功`);
   } catch (err) {
-    appendLog(`ERR: ${label}`, err instanceof Error ? err.message : String(err));
+    const msg = err instanceof Error ? err.message : String(err);
+    appendLog(`✕ ${label}`, msg);
+    showToast(`${label}: ${msg}`);
   }
 }
 
-function wireNavigation(): void {
-  const buttons = document.querySelectorAll<HTMLButtonElement>(".nav-btn");
-  buttons.forEach((btn) => {
+function wireTabs(): void {
+  const switchTab = (tab: string): void => {
+    document.querySelectorAll<HTMLElement>("[data-tab]").forEach((el) => {
+      el.classList.toggle("active", el.dataset["tab"] === tab);
+    });
+    document.querySelectorAll<HTMLElement>(".tab-page").forEach((page) => {
+      page.classList.toggle("active", page.id === `tab-${tab}`);
+    });
+  };
+  document.querySelectorAll<HTMLElement>("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.dataset["section"];
-      buttons.forEach((b) => b.classList.toggle("active", b === btn));
-      document.querySelectorAll<HTMLElement>(".panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `sec-${target}`);
-      });
+      const tab = btn.dataset["tab"];
+      if (tab) switchTab(tab);
     });
   });
 }
 
 function wireOneMultiEvents(): void {
   window.addEventListener("ohosWindowChange", (ev: Event) => {
-    const detail = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
-    byId("val-breakpoint").textContent = String(detail["breakpoint"] ?? "-");
-    byId("val-window").textContent = `${detail["widthVp"] ?? "?"} × ${detail["heightVp"] ?? "?"}`;
+    const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+    const devType = String(d["deviceType"] ?? "phone");
+    const bp = String(d["breakpoint"] ?? "-").toUpperCase();
+    byId("val-bp").textContent = `${devType} · ${bp}`;
+    byId("val-win").textContent = `${d["widthVp"] ?? "-"} × ${d["heightVp"] ?? "-"}`;
   });
 
   window.addEventListener("ohosSafeAreaChange", (ev: Event) => {
     const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
-    byId("val-safearea").textContent = `${d["top"] ?? 0} / ${d["right"] ?? 0} / ${d["bottom"] ?? 0} / ${d["left"] ?? 0}`;
+    byId("val-safe").textContent = `${d["top"] ?? 0} / ${d["right"] ?? 0} / ${d["bottom"] ?? 0} / ${d["left"] ?? 0} vp`;
   });
 }
 
-async function refreshTelemetry(): Promise<void> {
+async function refreshLiveDashboard(): Promise<void> {
   const cap = (globalThis as Record<string, unknown>)["Capacitor"] as
-    | { getPlatform?: () => string }
+    | { getPlatform?: () => string; isNativePlatform?: () => boolean }
     | undefined;
-  byId("val-platform").textContent = cap?.getPlatform ? cap.getPlatform() : "web";
+  const platform = cap?.getPlatform ? cap.getPlatform() : "web";
+  const isNative = cap?.isNativePlatform ? cap.isNativePlatform() : false;
+
+  const badge = byId("badge-platform");
+  badge.textContent = isNative ? `OHOS 原生` : "Web 回退";
+  badge.className = `pill ${isNative ? "pill-native" : "pill-web"}`;
+  byId("hdr-subtitle").textContent = isNative
+    ? `Capacitor 8 · ${platform} · WebMessagePort 已就绪`
+    : "未检测到原生桥，当前使用 Web 回退实现";
 
   try {
-    const net = await Network.getStatus();
-    byId("val-network").textContent = `${net.connected ? "online" : "offline"} (${net.connectionType})`;
-  } catch {
-    byId("val-network").textContent = "unavailable";
+    const [info, bat, net, winInfo] = await Promise.all([
+      Device.getInfo(),
+      Device.getBatteryInfo(),
+      Network.getStatus(),
+      OhosWindow.getWindowInfo(),
+    ]);
+    byId("hero-model").textContent = `${info.name ?? info.model} (${info.manufacturer})`;
+    byId("hero-os").textContent = `${info.osVersion} · API ${info.sdkApiVersion ?? "-"} · ${info.platform}`;
+    const pct = typeof bat.batteryLevel === "number" && bat.batteryLevel >= 0
+      ? `${Math.round(bat.batteryLevel * 100)}%${bat.isCharging ? " ⚡" : ""}`
+      : "--";
+    byId("val-battery").textContent = pct;
+    byId("val-net").textContent = net.connected ? `在线 (${net.connectionType})` : "离线";
+    if (winInfo.width > 0 && byId("val-win").textContent === "--") {
+      byId("val-win").textContent = `${winInfo.width} × ${winInfo.height}`;
+    }
+    if (byId("val-bp").textContent === "--") {
+      byId("val-bp").textContent = `${info.deviceType ?? winInfo.deviceType}`;
+    }
+  } catch (err) {
+    appendLog("初始化读取失败", err instanceof Error ? err.message : String(err));
   }
 }
 
-async function runSmokeDiagnostics(): Promise<void> {
+async function runSmokeDiagnostics(): Promise<Record<string, unknown>> {
   const summary: Record<string, unknown> = {};
   summary["app"] = await App.getInfo();
   summary["state"] = await App.getState();
@@ -81,7 +123,7 @@ async function runSmokeDiagnostics(): Promise<void> {
   summary["language"] = await Device.getLanguageTag();
   summary["network"] = await Network.getStatus();
 
-  await Preferences.set({ key: "smoke_key", value: "ohos-cap-8" });
+  await Preferences.set({ key: "smoke_key", value: "ohos-cap-8-ok" });
   summary["preferences"] = await Preferences.get({ key: "smoke_key" });
 
   await Filesystem.writeFile({
@@ -99,36 +141,40 @@ async function runSmokeDiagnostics(): Promise<void> {
   await Filesystem.deleteFile({ path: "smoke.txt", directory: Directory.Cache });
 
   summary["window"] = await OhosWindow.getWindowInfo();
-  appendLog("Smoke Diagnostics Summary", summary);
+  return summary;
 }
 
 function wireButtons(): void {
   byId("btn-clear-log").addEventListener("click", () => {
-    logEl.textContent = "";
+    logEl.textContent = "日志已清空";
   });
-  byId("btn-run-all").addEventListener("click", () => void runAction("Smoke Diagnostics", runSmokeDiagnostics));
+  byId("btn-run-all").addEventListener("click", () => void runAction("全插件一键体检", runSmokeDiagnostics));
   byId("btn-app-info").addEventListener("click", () => void runAction("App.getInfo", () => App.getInfo()));
   byId("btn-app-state").addEventListener("click", () => void runAction("App.getState", () => App.getState()));
   byId("btn-device-info").addEventListener("click", () => void runAction("Device.getInfo", () => Device.getInfo()));
   byId("btn-device-id").addEventListener("click", () => void runAction("Device.getId", () => Device.getId()));
-  byId("btn-device-battery").addEventListener("click", () => void runAction("Device.getBatteryInfo", () => Device.getBatteryInfo()));
   byId("btn-device-lang").addEventListener("click", () => void runAction("Device.getLanguageTag", () => Device.getLanguageTag()));
   byId("btn-net-status").addEventListener("click", () => void runAction("Network.getStatus", () => Network.getStatus()));
 
-  byId("btn-pref-roundtrip").addEventListener("click", () =>
-    void runAction("Preferences Roundtrip", async () => {
-      await Preferences.set({ key: "demo", value: `val-${Date.now()}` });
-      const got = await Preferences.get({ key: "demo" });
-      const keys = await Preferences.keys();
-      return { got, keys };
+  byId("btn-pref-save").addEventListener("click", () =>
+    void runAction("Preferences.set", async () => {
+      const val = (byId("pref-input") as HTMLInputElement).value;
+      await Preferences.set({ key: "user_note", value: val });
+      return { savedKey: "user_note", value: val };
     }),
+  );
+  byId("btn-pref-read").addEventListener("click", () =>
+    void runAction("Preferences.get", () => Preferences.get({ key: "user_note" })),
+  );
+  byId("btn-pref-keys").addEventListener("click", () =>
+    void runAction("Preferences.keys", () => Preferences.keys()),
   );
 
   byId("btn-fs-roundtrip").addEventListener("click", () =>
-    void runAction("Filesystem Roundtrip", async () => {
+    void runAction("Filesystem 读写闭环", async () => {
       const writeRes = await Filesystem.writeFile({
         path: "notes/hello.txt",
-        data: "Pure ArkTS Capacitor 8",
+        data: "Pure ArkTS Capacitor 8 on HarmonyOS",
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
         recursive: true,
@@ -144,18 +190,18 @@ function wireButtons(): void {
   );
 
   byId("btn-fs-traversal").addEventListener("click", () =>
-    void runAction("Filesystem Traversal Block Check", async () => {
+    void runAction("沙箱路径穿越拦截测试", async () => {
       try {
         await Filesystem.readFile({ path: "../../etc/passwd", directory: Directory.Data, encoding: Encoding.UTF8 });
         return { blocked: false };
       } catch (err) {
-        return { blocked: true, error: err instanceof Error ? err.message : String(err) };
+        return { blocked: true, reason: err instanceof Error ? err.message : String(err) };
       }
     }),
   );
 
-  byId("btn-sb-dark").addEventListener("click", () => void runAction("StatusBar Dark", () => StatusBar.setStyle({ style: Style.Dark })));
-  byId("btn-sb-light").addEventListener("click", () => void runAction("StatusBar Light", () => StatusBar.setStyle({ style: Style.Light })));
+  byId("btn-sb-dark").addEventListener("click", () => void runAction("StatusBar.setStyle(DARK)", () => StatusBar.setStyle({ style: Style.Dark })));
+  byId("btn-sb-light").addEventListener("click", () => void runAction("StatusBar.setStyle(LIGHT)", () => StatusBar.setStyle({ style: Style.Light })));
   byId("btn-sb-info").addEventListener("click", () => void runAction("StatusBar.getInfo", () => StatusBar.getInfo()));
   byId("btn-kb-mode").addEventListener("click", () => void runAction("Keyboard.getResizeMode", () => Keyboard.getResizeMode()));
   byId("btn-kb-hide").addEventListener("click", () => void runAction("Keyboard.hide", () => Keyboard.hide()));
@@ -178,18 +224,18 @@ function wireButtons(): void {
 }
 
 async function bootstrap(): Promise<void> {
-  wireNavigation();
+  wireTabs();
   wireOneMultiEvents();
   wireButtons();
-  await refreshTelemetry();
+  await refreshLiveDashboard();
   await Network.addListener("networkStatusChange", (status) => {
-    byId("val-network").textContent = `${status.connected ? "online" : "offline"} (${status.connectionType})`;
-    appendLog("Event: networkStatusChange", status);
+    byId("val-net").textContent = status.connected ? `在线 (${status.connectionType})` : "离线";
+    appendLog("事件: networkStatusChange", status);
   });
-  await App.addListener("appStateChange", (state) => appendLog("Event: appStateChange", state));
-  await Keyboard.addListener("keyboardDidShow", (info) => appendLog("Event: keyboardDidShow", info));
-  await OhosWindow.addListener("windowStateChange", (info) => appendLog("Event: windowStateChange", info));
-  appendLog("Bootstrap", "Kitchen Sink initialized and listening for native events.");
+  await App.addListener("appStateChange", (state) => appendLog("事件: appStateChange", state));
+  await Keyboard.addListener("keyboardDidShow", (info) => appendLog("事件: keyboardDidShow", info));
+  await OhosWindow.addListener("windowStateChange", (info) => appendLog("事件: windowStateChange", info));
+  appendLog("就绪", "Kitchen Sink 已连接原生桥，点击上方按钮即可实时调用纯 ArkTS 原生能力。");
 }
 
 void bootstrap();

@@ -104,6 +104,12 @@ export struct CapacitorWebView {
             this.host.oneMulti.syncStateToWeb();
           }
         })
+        .onConsole((event): boolean => {
+          if (this.host.bridge.config.webContentsDebuggingEnabled && event && event.message) {
+            Logger.info('WebConsole', event.message.getMessage());
+          }
+          return false;
+        })
         .onFullScreenEnter((event) => {
           this.fullScreenExitHandler = event.handler;
           this.host.oneMulti.orientationManager.request(
