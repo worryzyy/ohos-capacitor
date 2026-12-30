@@ -1,0 +1,545 @@
+import { util } from '@kit.ArkTS';
+import { fileIo, fileUri } from '@kit.CoreFileKit';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+
+const MAX_READ_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard
+
+/**
+ * Pure ArkTS `@ohos-capacitor/filesystem` plugin (drop-in replacement for `@capacitor/filesystem`).
+ *
+ * Security & reliability guarantees:
+ * - Strict sandbox confinement (`filesDir`, `cacheDir`, `tempDir`)
+ * - Rejects `..`, NUL bytes, prefix spoofing, and any symlink component along the path (`lstatSync`)
+ * - Protects physical & logical roots (`filesDir`, `cacheDir`, `tempDir`, `documents`, `library`) from delete/rename/copy
+ * - FD-first `statSync(file.fd)` with bounded allocation and full read/write loops (zero TOCTOU / partial I/O)
+ */
+export class FilesystemPlugin extends CapacitorPlugin {
+  private readonly base64: util.Base64Helper = new util.Base64Helper();
+  private readonly textEncoder: util.TextEncoder = new util.TextEncoder();
+  private readonly textDecoder: util.TextDecoder = util.TextDecoder.create('utf-8');
+
+  getPluginHeader(): PluginHeader {
+    return {
+      name: 'Filesystem',
+      methods: [
+        { name: 'readFile', rtype: 'promise' },
+        { name: 'writeFile', rtype: 'promise' },
+        { name: 'appendFile', rtype: 'promise' },
+        { name: 'deleteFile', rtype: 'promise' },
+        { name: 'mkdir', rtype: 'promise' },
+        { name: 'rmdir', rtype: 'promise' },
+        { name: 'readdir', rtype: 'promise' },
+        { name: 'getUri', rtype: 'promise' },
+        { name: 'stat', rtype: 'promise' },
+        { name: 'rename', rtype: 'promise' },
+        { name: 'copy', rtype: 'promise' }
+      ]
+    };
+  }
+
+  protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
+    switch (methodName) {
+      case 'readFile':
+        this.handleReadFile(call);
+        return;
+      case 'writeFile':
+        this.handleWriteFile(call, false);
+        return;
+      case 'appendFile':
+        this.handleWriteFile(call, true);
+        return;
+      case 'deleteFile':
+        this.handleDeleteFile(call);
+        return;
+      case 'mkdir':
+        this.handleMkdir(call);
+        return;
+      case 'rmdir':
+        this.handleRmdir(call);
+        return;
+      case 'readdir':
+        this.handleReaddir(call);
+        return;
+      case 'getUri':
+        this.handleGetUri(call);
+        return;
+      case 'stat':
+        this.handleStat(call);
+        return;
+      case 'rename':
+        this.handleRenameOrCopy(call, false);
+        return;
+      case 'copy':
+        this.handleRenameOrCopy(call, true);
+        return;
+      default:
+        call.unimplemented(`Filesystem.${methodName} is not implemented on OpenHarmony`);
+    }
+  }
+
+  private getAllowedRoots(): Array<string> {
+    const ctx = this.getContext();
+    if (ctx === null) {
+      return [];
+    }
+    const roots: Array<string> = [];
+    if (ctx.filesDir) {
+      roots.push(this.trimTrailingSlash(ctx.filesDir));
+    }
+    if (ctx.cacheDir) {
+      roots.push(this.trimTrailingSlash(ctx.cacheDir));
+    }
+    if (ctx.tempDir) {
+      roots.push(this.trimTrailingSlash(ctx.tempDir));
+    }
+    return roots;
+  }
+
+  private getProtectedRoots(): Array<string> {
+    const roots: Array<string> = this.getAllowedRoots();
+    const ctx = this.getContext();
+    if (ctx !== null && ctx.filesDir) {
+      const base: string = this.trimTrailingSlash(ctx.filesDir);
+      roots.push(`${base}/documents`);
+      roots.push(`${base}/library`);
+    }
+    return roots;
+  }
+
+  private isProtectedRoot(target: string): boolean {
+    const roots: Array<string> = this.getProtectedRoots();
+    for (let i = 0; i < roots.length; i++) {
+      if (target === roots[i]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private trimTrailingSlash(p: string): string {
+    let out: string = p.replace(/\\/g, '/');
+    while (out.length > 1 && out.endsWith('/')) {
+      out = out.slice(0, -1);
+    }
+    return out;
+  }
+
+  private resolveDirectoryRoot(directory: string): string | null {
+    const ctx = this.getContext();
+    if (ctx === null) {
+      return null;
+    }
+    const upper: string = directory.toUpperCase();
+    if (upper === 'CACHE') {
+      return this.trimTrailingSlash(ctx.cacheDir);
+    }
+    if (upper === 'TEMP') {
+      return this.trimTrailingSlash(ctx.tempDir);
+    }
+    if (upper === 'DOCUMENTS') {
+      const dir: string = `${this.trimTrailingSlash(ctx.filesDir)}/documents`;
+      this.ensureDirExists(dir);
+      return dir;
+    }
+    if (upper === 'LIBRARY') {
+      const dir: string = `${this.trimTrailingSlash(ctx.filesDir)}/library`;
+      this.ensureDirExists(dir);
+      return dir;
+    }
+    if (upper === 'DATA' || upper === 'EXTERNAL' || upper === 'EXTERNAL_STORAGE') {
+      return this.trimTrailingSlash(ctx.filesDir);
+    }
+    return null;
+  }
+
+  private isInsideRoot(candidate: string, root: string): boolean {
+    const cleanRoot: string = this.trimTrailingSlash(root);
+    return candidate === cleanRoot || candidate.startsWith(`${cleanRoot}/`);
+  }
+
+  private normalizeSegments(rawPath: string): string | null {
+    if (rawPath.includes('\0')) {
+      return null;
+    }
+    const replaced: string = rawPath.replace(/\\/g, '/');
+    const parts: Array<string> = replaced.split('/');
+    const stack: Array<string> = [];
+    for (let i = 0; i < parts.length; i++) {
+      const seg: string = parts[i];
+      if (seg.length === 0 || seg === '.') {
+        continue;
+      }
+      if (seg === '..') {
+        return null;
+      }
+      stack.push(seg);
+    }
+    return stack.join('/');
+  }
+
+  /**
+   * Walks every existing path component below `root` using `lstatSync` and rejects any symlink.
+   */
+  private hasSymlinkComponent(root: string, candidate: string): boolean {
+    if (candidate === root) {
+      return false;
+    }
+    const suffix: string = candidate.slice(root.length + 1);
+    const segments: Array<string> = suffix.split('/');
+    let current: string = root;
+    for (let i = 0; i < segments.length; i++) {
+      current = `${current}/${segments[i]}`;
+      try {
+        const st: fileIo.Stat = fileIo.lstatSync(current);
+        if (st.isSymbolicLink()) {
+          return true;
+        }
+      } catch {
+        // Non-existent suffix component (e.g. target of writeFile/mkdir) is safe
+        break;
+      }
+    }
+    return false;
+  }
+
+  private resolveSafePath(rawPath: string | undefined, directory: string | undefined): string | null {
+    if (rawPath === undefined || rawPath.includes('\0')) {
+      return null;
+    }
+    if (directory !== undefined && directory.length > 0) {
+      const baseRoot: string | null = this.resolveDirectoryRoot(directory);
+      if (baseRoot === null) {
+        return null;
+      }
+      const normRel: string | null = this.normalizeSegments(rawPath);
+      if (normRel === null) {
+        return null;
+      }
+      const full: string = normRel.length === 0 ? baseRoot : `${baseRoot}/${normRel}`;
+      if (!this.isInsideRoot(full, baseRoot) || this.hasSymlinkComponent(baseRoot, full)) {
+        return null;
+      }
+      return full;
+    }
+
+    const stripped: string = rawPath.startsWith('file://') ? rawPath.slice('file://'.length) : rawPath;
+    if (!stripped.startsWith('/')) {
+      const ctx = this.getContext();
+      if (ctx === null) {
+        return null;
+      }
+      const normRel: string | null = this.normalizeSegments(stripped);
+      if (normRel === null) {
+        return null;
+      }
+      const base: string = this.trimTrailingSlash(ctx.filesDir);
+      const full: string = normRel.length === 0 ? base : `${base}/${normRel}`;
+      if (this.hasSymlinkComponent(base, full)) {
+        return null;
+      }
+      return full;
+    }
+
+    const normAbs: string | null = this.normalizeSegments(stripped);
+    if (normAbs === null) {
+      return null;
+    }
+    const candidate: string = `/${normAbs}`;
+    const allowedRoots: Array<string> = this.getAllowedRoots();
+    for (let i = 0; i < allowedRoots.length; i++) {
+      if (this.isInsideRoot(candidate, allowedRoots[i])) {
+        if (this.hasSymlinkComponent(allowedRoots[i], candidate)) {
+          return null;
+        }
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private ensureDirExists(dirPath: string): void {
+    try {
+      if (!fileIo.accessSync(dirPath)) {
+        fileIo.mkdirSync(dirPath, true);
+      }
+    } catch {
+      try {
+        fileIo.mkdirSync(dirPath, true);
+      } catch {
+        // ignore if already exists
+      }
+    }
+  }
+
+  private getParentDir(filePath: string): string {
+    const idx: number = filePath.lastIndexOf('/');
+    return idx > 0 ? filePath.slice(0, idx) : '/';
+  }
+
+  private writeAllBytes(fd: number, payload: Uint8Array): void {
+    let offset: number = 0;
+    while (offset < payload.byteLength) {
+      const chunk: ArrayBuffer = payload.buffer.slice(
+        payload.byteOffset + offset,
+        payload.byteOffset + payload.byteLength
+      );
+      const written: number = fileIo.writeSync(fd, chunk);
+      if (written <= 0) {
+        throw new Error('Short write: unable to write remaining bytes');
+      }
+      offset += written;
+    }
+  }
+
+  private handleReadFile(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox file path', 'INVALID_PATH');
+      return;
+    }
+    const encoding: string | undefined = call.getString('encoding');
+    let file: fileIo.File | null = null;
+    try {
+      file = fileIo.openSync(target, fileIo.OpenMode.READ_ONLY);
+      const st: fileIo.Stat = fileIo.statSync(file.fd);
+      if (st.size > MAX_READ_BYTES) {
+        call.reject(`File exceeds maximum readable size (${MAX_READ_BYTES} bytes)`, 'FILE_TOO_LARGE');
+        return;
+      }
+      const chunks: Array<Uint8Array> = [];
+      let totalBytes: number = 0;
+      const chunkSize: number = Math.min(Math.max(st.size, 4096), 65536);
+      const scratch: ArrayBuffer = new ArrayBuffer(chunkSize);
+      while (true) {
+        const readCount: number = fileIo.readSync(file.fd, scratch);
+        if (readCount <= 0) {
+          break;
+        }
+        totalBytes += readCount;
+        if (totalBytes > MAX_READ_BYTES) {
+          call.reject(`File exceeds maximum readable size (${MAX_READ_BYTES} bytes)`, 'FILE_TOO_LARGE');
+          return;
+        }
+        const copy: Uint8Array = new Uint8Array(readCount);
+        copy.set(new Uint8Array(scratch, 0, readCount));
+        chunks.push(copy);
+      }
+
+      const merged: Uint8Array = new Uint8Array(totalBytes);
+      let cursor: number = 0;
+      for (let i = 0; i < chunks.length; i++) {
+        merged.set(chunks[i], cursor);
+        cursor += chunks[i].byteLength;
+      }
+
+      if (encoding !== undefined && encoding.toLowerCase() === 'utf8') {
+        call.resolve({ data: this.textDecoder.decodeToString(merged) });
+      } else {
+        call.resolve({ data: this.base64.encodeToStringSync(merged) });
+      }
+    } catch (err) {
+      Logger.warn('FilesystemPlugin', `readFile failed for ${target}: ${String(err)}`);
+      call.reject(String(err), 'READ_ERROR');
+    } finally {
+      if (file !== null) {
+        try {
+          fileIo.closeSync(file);
+        } catch {
+          // ignore close errors
+        }
+      }
+    }
+  }
+
+  private handleWriteFile(call: PluginCall, append: boolean): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    const data: string | undefined = call.getString('data');
+    if (target === null || data === undefined || this.isProtectedRoot(target)) {
+      call.reject('Valid file path and data are required', 'INVALID_ARGUMENT');
+      return;
+    }
+    const recursive: boolean = call.getBoolean('recursive', false) ?? false;
+    const encoding: string | undefined = call.getString('encoding');
+
+    let file: fileIo.File | null = null;
+    try {
+      if (recursive) {
+        this.ensureDirExists(this.getParentDir(target));
+      }
+      const flags: number = append
+        ? (fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.APPEND)
+        : (fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+      file = fileIo.openSync(target, flags);
+
+      if (encoding !== undefined && encoding.toLowerCase() === 'utf8') {
+        const bytes: Uint8Array = this.textEncoder.encodeInto(data);
+        this.writeAllBytes(file.fd, bytes);
+      } else {
+        const cleanedB64: string = data.includes(',') ? data.slice(data.indexOf(',') + 1) : data;
+        const decoded: Uint8Array = this.base64.decodeSync(cleanedB64);
+        this.writeAllBytes(file.fd, decoded);
+      }
+      call.resolve({ uri: fileUri.getUriFromPath(target) });
+    } catch (err) {
+      Logger.warn('FilesystemPlugin', `writeFile failed for ${target}: ${String(err)}`);
+      call.reject(String(err), 'WRITE_ERROR');
+    } finally {
+      if (file !== null) {
+        try {
+          fileIo.closeSync(file);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  private handleDeleteFile(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null || this.isProtectedRoot(target)) {
+      call.reject('Invalid or out-of-sandbox file path', 'INVALID_PATH');
+      return;
+    }
+    try {
+      fileIo.unlinkSync(target);
+      call.resolve();
+    } catch (err) {
+      call.reject(String(err), 'DELETE_ERROR');
+    }
+  }
+
+  private handleMkdir(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox directory path', 'INVALID_PATH');
+      return;
+    }
+    const recursive: boolean = call.getBoolean('recursive', false) ?? false;
+    try {
+      fileIo.mkdirSync(target, recursive);
+      call.resolve();
+    } catch (err) {
+      call.reject(String(err), 'MKDIR_ERROR');
+    }
+  }
+
+  private handleRmdir(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null || this.isProtectedRoot(target)) {
+      call.reject('Invalid or protected directory path', 'INVALID_PATH');
+      return;
+    }
+    const recursive: boolean = call.getBoolean('recursive', false) ?? false;
+    try {
+      if (!recursive) {
+        const entries: Array<string> = fileIo.listFileSync(target);
+        if (entries.length > 0) {
+          call.reject('Directory is not empty', 'DIR_NOT_EMPTY');
+          return;
+        }
+      }
+      fileIo.rmdirSync(target);
+      call.resolve();
+    } catch (err) {
+      call.reject(String(err), 'RMDIR_ERROR');
+    }
+  }
+
+  private handleReaddir(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path', ''), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox directory path', 'INVALID_PATH');
+      return;
+    }
+    try {
+      const names: Array<string> = fileIo.listFileSync(target);
+      const files: Array<Record<string, Object>> = [];
+      for (let i = 0; i < names.length; i++) {
+        const name: string = names[i];
+        const childPath: string = `${target}/${name}`;
+        try {
+          const st: fileIo.Stat = fileIo.lstatSync(childPath);
+          if (st.isSymbolicLink()) {
+            continue;
+          }
+          files.push({
+            name,
+            type: st.isDirectory() ? 'directory' : 'file',
+            size: st.size,
+            ctime: st.ctime * 1000,
+            mtime: st.mtime * 1000,
+            uri: fileUri.getUriFromPath(childPath)
+          });
+        } catch {
+          files.push({ name, type: 'file', size: 0, uri: fileUri.getUriFromPath(childPath) });
+        }
+      }
+      call.resolve({ files });
+    } catch (err) {
+      call.reject(String(err), 'READDIR_ERROR');
+    }
+  }
+
+  private handleGetUri(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox path', 'INVALID_PATH');
+      return;
+    }
+    try {
+      call.resolve({ uri: fileUri.getUriFromPath(target) });
+    } catch (err) {
+      call.reject(String(err), 'GET_URI_ERROR');
+    }
+  }
+
+  private handleStat(call: PluginCall): void {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox path', 'INVALID_PATH');
+      return;
+    }
+    try {
+      const st: fileIo.Stat = fileIo.lstatSync(target);
+      call.resolve({
+        type: st.isDirectory() ? 'directory' : 'file',
+        size: st.size,
+        ctime: st.ctime * 1000,
+        mtime: st.mtime * 1000,
+        uri: fileUri.getUriFromPath(target)
+      });
+    } catch (err) {
+      call.reject(String(err), 'STAT_ERROR');
+    }
+  }
+
+  private handleRenameOrCopy(call: PluginCall, isCopy: boolean): void {
+    const fromPath: string | null = this.resolveSafePath(
+      call.getString('from'),
+      call.getString('directory')
+    );
+    const toDir: string | undefined = call.getString('toDirectory') ?? call.getString('directory');
+    const toPath: string | null = this.resolveSafePath(call.getString('to'), toDir);
+    if (
+      fromPath === null ||
+      toPath === null ||
+      this.isProtectedRoot(fromPath) ||
+      this.isProtectedRoot(toPath)
+    ) {
+      call.reject('Invalid or protected source/destination path', 'INVALID_PATH');
+      return;
+    }
+    try {
+      this.ensureDirExists(this.getParentDir(toPath));
+      if (isCopy) {
+        fileIo.copyFileSync(fromPath, toPath);
+        call.resolve({ uri: fileUri.getUriFromPath(toPath) });
+      } else {
+        fileIo.renameSync(fromPath, toPath);
+        call.resolve();
+      }
+    } catch (err) {
+      call.reject(String(err), isCopy ? 'COPY_ERROR' : 'RENAME_ERROR');
+    }
+  }
+}

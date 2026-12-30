@@ -1,0 +1,51 @@
+import type { AppendFileOptions, CopyOptions, CopyResult, DeleteFileOptions, FilesystemPlugin, GetUriOptions, GetUriResult, MkdirOptions, ReaddirOptions, ReaddirResult, ReadFileOptions, ReadFileResult, RenameOptions, RmdirOptions, StatOptions, StatResult, WriteFileOptions, WriteFileResult } from "./definitions.js";
+
+export class FilesystemWeb implements FilesystemPlugin {
+  private readonly files = new Map<string, string>();
+  private key(p: string, dir?: string): string { return (dir ?? "DATA") + ":" + p; }
+  async readFile(options: ReadFileOptions): Promise<ReadFileResult> {
+    const val = this.files.get(this.key(options.path, options.directory));
+    if (val === undefined) throw new Error("File does not exist");
+    return { data: val };
+  }
+  async writeFile(options: WriteFileOptions): Promise<WriteFileResult> {
+    const k = this.key(options.path, options.directory);
+    this.files.set(k, options.data);
+    return { uri: "memory://" + k };
+  }
+  async appendFile(options: AppendFileOptions): Promise<void> {
+    const k = this.key(options.path, options.directory);
+    this.files.set(k, (this.files.get(k) ?? "") + options.data);
+  }
+  async deleteFile(options: DeleteFileOptions): Promise<void> {
+    this.files.delete(this.key(options.path, options.directory));
+  }
+  async mkdir(_options: MkdirOptions): Promise<void> {}
+  async rmdir(_options: RmdirOptions): Promise<void> {}
+  async readdir(_options: ReaddirOptions): Promise<ReaddirResult> { return { files: [] }; }
+  async getUri(options: GetUriOptions): Promise<GetUriResult> {
+    return { uri: "memory://" + this.key(options.path, options.directory) };
+  }
+  async stat(options: StatOptions): Promise<StatResult> {
+    const k = this.key(options.path, options.directory);
+    const val = this.files.get(k);
+    if (val === undefined) throw new Error("File does not exist");
+    return { type: "file", size: val.length, uri: "memory://" + k };
+  }
+  async rename(options: RenameOptions): Promise<void> {
+    const fromK = this.key(options.from, options.directory);
+    const toK = this.key(options.to, options.toDirectory ?? options.directory);
+    const val = this.files.get(fromK);
+    if (val === undefined) throw new Error("Source does not exist");
+    this.files.set(toK, val);
+    this.files.delete(fromK);
+  }
+  async copy(options: CopyOptions): Promise<CopyResult> {
+    const fromK = this.key(options.from, options.directory);
+    const toK = this.key(options.to, options.toDirectory ?? options.directory);
+    const val = this.files.get(fromK);
+    if (val === undefined) throw new Error("Source does not exist");
+    this.files.set(toK, val);
+    return { uri: "memory://" + toK };
+  }
+}

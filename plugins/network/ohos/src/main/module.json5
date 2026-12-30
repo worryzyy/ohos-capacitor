@@ -1,0 +1,11 @@
+{
+  "module": {
+    "name": "cap_network",
+    "type": "har",
+    "deviceTypes": [
+      "phone",
+      "tablet",
+      "2in1"
+    ]
+  }
+}

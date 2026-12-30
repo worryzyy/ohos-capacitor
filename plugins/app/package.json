@@ -1,0 +1,34 @@
+{
+  "name": "@ohos-capacitor/app",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 App lifecycle & deep-link plugin (replaces @capacitor/app).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/app",
+      "plugins": [
+        {
+          "name": "App",
+          "className": "AppPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/app"
+      ],
+      "permissions": []
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

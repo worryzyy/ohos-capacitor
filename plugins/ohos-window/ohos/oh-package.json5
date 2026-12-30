@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/ohos-window",
+  "version": "0.1.0",
+  "description": "Pure ArkTS HarmonyOS 2in1 PC & Multi-Window control plugin for ohos-capacitor.",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}
