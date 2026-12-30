@@ -64,6 +64,7 @@ export struct CapacitorWebView {
       })
         .width('100%')
         .height('100%')
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .databaseAccess(true)
@@ -212,5 +213,6 @@ export struct CapacitorWebView {
     }
     .width('100%')
     .height('100%')
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
   }
 }

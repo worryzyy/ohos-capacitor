@@ -120,6 +120,21 @@ export class OneMultiController {
     this.orientationManager.attachWindow(win);
     this.attached = true;
 
+    // Single-source edge-to-edge immersion on mobile/tablet: extend content behind transparent
+    // system bars so `--native-safe-*` CSS variables avoid double safe-area padding & white bars.
+    if (!OneMultiController.is2in1Device()) {
+      try {
+        const fsRes: Promise<void> | undefined = win.setWindowLayoutFullScreen(true);
+        if (fsRes !== undefined) {
+          fsRes.catch((err: Object) => {
+            Logger.warn('OneMultiController', `setWindowLayoutFullScreen(true) warning: ${String(err)}`);
+          });
+        }
+      } catch (err) {
+        Logger.warn('OneMultiController', `setWindowLayoutFullScreen(true) warning: ${String(err)}`);
+      }
+    }
+
     // Single-source keyboard avoidance: window RESIZE avoids Offset+Web double-shifting
     if (this.uiContext !== null && this.bridge.config.keyboardAvoidMode === 'resize') {
       try {

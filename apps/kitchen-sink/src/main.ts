@@ -227,6 +227,8 @@ async function bootstrap(): Promise<void> {
   wireTabs();
   wireOneMultiEvents();
   wireButtons();
+  // Match dark theme background with light status bar icons on HarmonyOS
+  StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   await refreshLiveDashboard();
   await Network.addListener("networkStatusChange", (status) => {
     byId("val-net").textContent = status.connected ? `在线 (${status.connectionType})` : "离线";
