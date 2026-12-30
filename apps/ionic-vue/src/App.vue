@@ -193,7 +193,7 @@
           <ion-item button detail @click="callPlugin('Toast.show', () => Toast.show({ text: '纯 ArkTS 原生 Toast！' }), false)">
             <ion-label>原生 Toast.show()</ion-label>
           </ion-item>
-          <ion-item button detail @click="callPlugin('BarcodeScanner.scanBarcode', () => BarcodeScanner.scanBarcode())">
+          <ion-item button detail @click="callPlugin('BarcodeScanner.scanBarcode', () => BarcodeScanner.scanBarcode({ hint: CapacitorBarcodeScannerTypeHintALLOption.ALL }))">
             <ion-label>Scan Kit 零权限扫码 (BarcodeScanner)</ion-label>
           </ion-item>
           <ion-item button detail @click="callPlugin('ScreenOrientation.orientation', () => ScreenOrientation.orientation())">
@@ -328,7 +328,7 @@ import {
   terminalOutline,
 } from "ionicons/icons";
 import { App } from "@ohos-capacitor/app";
-import { BarcodeScanner } from "@ohos-capacitor/barcode-scanner";
+import { BarcodeScanner, CapacitorBarcodeScannerTypeHintALLOption } from "@ohos-capacitor/barcode-scanner";
 import { Browser } from "@ohos-capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
 import { Clipboard } from "@ohos-capacitor/clipboard";

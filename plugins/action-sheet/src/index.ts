@@ -14,10 +14,13 @@ export interface ShowActionsOptions {
   title: string;
   message?: string;
   options: ActionSheetButton[];
+  /** If true, dismissing outside cancels and returns `{ index: -1, canceled: true }` (default: false). */
+  cancelable?: boolean;
 }
 
 export interface ShowActionsResult {
   index: number;
+  canceled: boolean;
 }
 
 export interface ActionSheetPlugin {
@@ -27,7 +30,7 @@ export interface ActionSheetPlugin {
 class ActionSheetWeb implements ActionSheetPlugin {
   async showActions(options: ShowActionsOptions): Promise<ShowActionsResult> {
     if (options.options.length === 0) throw new Error("No options provided");
-    return { index: 0 };
+    return { index: 0, canceled: false };
   }
 }
 

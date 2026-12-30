@@ -30,6 +30,7 @@ export const DEFAULT_CAPACITOR_OHOS_ALIASES: Readonly<Record<string, string>> = 
   "@capacitor/toast": "@ohos-capacitor/toast",
   "@capacitor/action-sheet": "@ohos-capacitor/action-sheet",
   "@capacitor/screen-orientation": "@ohos-capacitor/screen-orientation",
+  "@capacitor/privacy-screen": "@ohos-capacitor/privacy-screen",
   "@capacitor-community/privacy-screen": "@ohos-capacitor/privacy-screen",
   "@capacitor/app-launcher": "@ohos-capacitor/app-launcher",
   "@capacitor/local-notifications": "@ohos-capacitor/local-notifications",

@@ -1,3 +1,12 @@
+export interface DownloadZipOptions {
+  /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
+  url: string;
+  version: string;
+  /** Optional SHA-256 hex digest of the `.zip` archive */
+  checksum?: string;
+  sha256?: string;
+}
+
 export interface DownloadManifestOptions {
   /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` */
   url: string;
@@ -6,6 +15,7 @@ export interface DownloadManifestOptions {
 export interface DownloadManifestResult {
   version: string;
   fileCount: number;
+  reusedCount: number;
 }
 
 export interface SetBundleOptions {
@@ -31,6 +41,9 @@ export interface PluginListenerHandle {
 }
 
 export interface LiveUpdatePlugin {
+  /** Download & extract a `.zip` OTA bundle (`@capgo/capacitor-updater` compatible) */
+  download(options: DownloadZipOptions): Promise<{ version: string }>;
+  /** Differential manifest download reusing unchanged files via SHA-256 */
   downloadManifest(options: DownloadManifestOptions): Promise<DownloadManifestResult>;
   set(options: SetBundleOptions): Promise<{ version: string }>;
   reload(): Promise<void>;
@@ -47,6 +60,9 @@ export interface LiveUpdatePlugin {
 }
 
 class LiveUpdateWeb implements LiveUpdatePlugin {
+  async download(_options: DownloadZipOptions): Promise<{ version: string }> {
+    throw new Error("LiveUpdate.download requires native HarmonyOS runtime");
+  }
   async downloadManifest(_options: DownloadManifestOptions): Promise<DownloadManifestResult> {
     throw new Error("LiveUpdate.downloadManifest requires native HarmonyOS runtime");
   }

@@ -1,13 +1,22 @@
-import { common } from '@kit.AbilityKit';
+import { common, Want } from '@kit.AbilityKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { pushService } from '@kit.PushKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
+interface DeliveredPushInput {
+  id?: string;
+}
+
 /**
- * Pure ArkTS `@ohos-capacitor/push-notifications` plugin (Huawei Push Kit).
- * Emits standard Capacitor `registration` and `registrationError` events.
+ * 1:1 Pure ArkTS `@ohos-capacitor/push-notifications` plugin (official `@capacitor/push-notifications` v8 parity).
+ * - Full official method set (`register`, `unregister`, `getDeliveredNotifications`, `removeDeliveredNotifications`,
+ *   `removeAllDeliveredNotifications`, `createChannel`, `deleteChannel`, `listChannels`, `checkPermissions`, `requestPermissions`)
+ * - All 4 official events: `registration`, `registrationError`, `pushNotificationReceived`, `pushNotificationActionPerformed`
+ * - Listens for launch/new-want push click payloads (`handleOnNewWant`)
  */
 export class PushNotificationsPlugin extends CapacitorPlugin {
+  private readonly channelsMap: Map<string, Record<string, Object>> = new Map<string, Record<string, Object>>();
+
   getPluginHeader(): PluginHeader {
     return {
       name: 'PushNotifications',
@@ -15,11 +24,46 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
         { name: 'register', rtype: 'promise' },
         { name: 'unregister', rtype: 'promise' },
         { name: 'getDeliveredNotifications', rtype: 'promise' },
+        { name: 'removeDeliveredNotifications', rtype: 'promise' },
         { name: 'removeAllDeliveredNotifications', rtype: 'promise' },
+        { name: 'createChannel', rtype: 'promise' },
+        { name: 'deleteChannel', rtype: 'promise' },
+        { name: 'listChannels', rtype: 'promise' },
         { name: 'checkPermissions', rtype: 'promise' },
         { name: 'requestPermissions', rtype: 'promise' }
       ]
     };
+  }
+
+  protected onLoadInternal(): void {
+    const launchWant: Want | null = this.bridge !== null ? this.bridge.getLaunchWant() : null;
+    if (launchWant !== null) {
+      this.inspectPushWant(launchWant);
+    }
+  }
+
+  handleOnNewWant(want: Want): void {
+    this.inspectPushWant(want);
+  }
+
+  private inspectPushWant(want: Want): void {
+    const params: Record<string, Object> | undefined = want.parameters as Record<string, Object> | undefined;
+    if (params === undefined) {
+      return;
+    }
+    const pushData: Object | undefined = params['pushData'] ?? params['ohos.extra.param.key.pushMessage'] ?? params['data'];
+    if (pushData === undefined || params['__ohos_cap_local_notif_id'] !== undefined) {
+      return;
+    }
+    const notif: Record<string, Object> = {};
+    notif['id'] = typeof params['msgId'] === 'string' ? params['msgId'] as string : String(Date.now());
+    notif['title'] = typeof params['title'] === 'string' ? params['title'] as string : '';
+    notif['body'] = typeof params['body'] === 'string' ? params['body'] as string : '';
+    notif['data'] = pushData;
+    const ev: Record<string, Object> = {};
+    ev['actionId'] = 'tap';
+    ev['notification'] = notif;
+    this.notifyListeners('pushNotificationActionPerformed', ev, true);
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
@@ -32,14 +76,31 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     if (methodName === 'getDeliveredNotifications') {
       return this.handleGetDelivered(call);
     }
+    if (methodName === 'removeDeliveredNotifications') {
+      return this.handleRemoveDelivered(call);
+    }
     if (methodName === 'removeAllDeliveredNotifications') {
       return this.handleRemoveAll(call);
     }
-    if (methodName === 'checkPermissions') {
-      return this.handleCheckPermissions(call);
+    if (methodName === 'createChannel') {
+      this.handleCreateChannel(call);
+      return;
     }
-    if (methodName === 'requestPermissions') {
-      return this.handleRequestPermissions(call);
+    if (methodName === 'deleteChannel') {
+      const id: string = call.getString('id', '') ?? '';
+      if (id.length > 0) {
+        this.channelsMap.delete(id);
+      }
+      call.resolve();
+      return;
+    }
+    if (methodName === 'listChannels') {
+      const list: Array<Record<string, Object>> = [];
+      this.channelsMap.forEach((ch: Record<string, Object>) => list.push(ch));
+      const res: Record<string, Object> = {};
+      res['channels'] = list;
+      call.resolve(res);
+      return;
     }
     call.unimplemented(`PushNotifications.${methodName} is not implemented on OpenHarmony`);
   }
@@ -50,7 +111,7 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
       const ev: Record<string, Object> = {};
       ev['value'] = token;
       this.notifyListeners('registration', ev, true);
-      call.resolve(ev);
+      call.resolve();
     } catch (err) {
       const msg: string = String(err);
       Logger.warn('PushNotificationsPlugin', `pushService.getToken() failed: ${msg}`);
@@ -81,6 +142,8 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
         item['id'] = String(req.id ?? 0);
         item['title'] = req.content?.normal?.title ?? '';
         item['body'] = req.content?.normal?.text ?? '';
+        const emptyData: Record<string, Object> = {};
+        item['data'] = emptyData;
         list.push(item);
       }
       const res: Record<string, Object> = {};
@@ -93,6 +156,23 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     }
   }
 
+  private async handleRemoveDelivered(call: PluginCall): Promise<void> {
+    const rawList: Array<DeliveredPushInput> | undefined = call.getArray<DeliveredPushInput>('notifications');
+    if (rawList !== undefined) {
+      for (let i = 0; i < rawList.length; i++) {
+        const numId: number = Number(rawList[i]?.id);
+        if (!isNaN(numId)) {
+          try {
+            await notificationManager.cancel(Math.trunc(numId));
+          } catch {
+            // Ignore
+          }
+        }
+      }
+    }
+    call.resolve();
+  }
+
   private async handleRemoveAll(call: PluginCall): Promise<void> {
     try {
       await notificationManager.cancelAll();
@@ -100,6 +180,21 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     } catch (err) {
       call.reject(String(err), 'REMOVE_ALL_FAILED');
     }
+  }
+
+  private handleCreateChannel(call: PluginCall): void {
+    const id: string = call.getString('id', '') ?? '';
+    if (id.length === 0) {
+      call.reject('Channel id is required', 'INVALID_ARGUMENT');
+      return;
+    }
+    const ch: Record<string, Object> = {};
+    ch['id'] = id;
+    ch['name'] = call.getString('name', id) ?? id;
+    ch['description'] = call.getString('description', '') ?? '';
+    ch['importance'] = call.getInt('importance', 3) ?? 3;
+    this.channelsMap.set(id, ch);
+    call.resolve();
   }
 
   protected async handleCheckPermissions(call: PluginCall): Promise<void> {

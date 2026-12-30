@@ -2,7 +2,8 @@ import { promptAction } from '@kit.ArkUI';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
- * Pure ArkTS `@ohos-capacitor/toast` plugin (drop-in replacement for `@capacitor/toast`).
+ * 1:1 Pure ArkTS `@ohos-capacitor/toast` plugin (official `@capacitor/toast` v8 parity).
+ * Uses non-deprecated `uiContext.getPromptAction().showToast()` when a main window is attached.
  */
 export class ToastPlugin extends CapacitorPlugin {
   getPluginHeader(): PluginHeader {
@@ -27,11 +28,17 @@ export class ToastPlugin extends CapacitorPlugin {
     const position: string = call.getString('position', 'bottom') ?? 'bottom';
     const bottom: string = position === 'top' ? '80%' : (position === 'center' ? '45%' : '12%');
     try {
-      promptAction.showToast({
+      const win = this.getMainWindow();
+      const opts: promptAction.ShowToastOptions = {
         message: text,
         duration: durationMs,
         bottom
-      });
+      };
+      if (win !== null) {
+        win.getUIContext().getPromptAction().showToast(opts);
+      } else {
+        promptAction.showToast(opts);
+      }
       call.resolve();
     } catch (err) {
       Logger.warn('ToastPlugin', `showToast failed: ${String(err)}`);

@@ -29,6 +29,7 @@
         }
       ],
       "replaces": [
+        "@capacitor/privacy-screen",
         "@capacitor-community/privacy-screen"
       ],
       "permissions": [

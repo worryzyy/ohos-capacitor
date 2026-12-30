@@ -1,29 +1,46 @@
+export type HttpHeaders = Record<string, string>;
+export type HttpParams = Record<string, string | string[]>;
+
 export interface DownloadFileOptions {
   url: string;
   path: string;
   progress?: boolean;
-  connectTimeout?: number;
+  method?: string;
+  params?: HttpParams;
+  headers?: HttpHeaders;
   readTimeout?: number;
+  connectTimeout?: number;
+  disableRedirects?: boolean;
+  shouldEncodeUrlParams?: boolean;
 }
 
 export interface DownloadFileResult {
   path: string;
-  bytes: number;
+  blob?: Blob;
 }
 
 export interface UploadFileOptions {
   url: string;
   path: string;
+  blob?: Blob;
+  chunkedMode?: boolean;
   mimeType?: string;
+  fileKey?: string;
   progress?: boolean;
-  connectTimeout?: number;
+  method?: string;
+  params?: HttpParams;
+  headers?: HttpHeaders;
   readTimeout?: number;
+  connectTimeout?: number;
+  disableRedirects?: boolean;
+  shouldEncodeUrlParams?: boolean;
 }
 
 export interface UploadFileResult {
   bytesSent: number;
   responseCode: string;
-  response: string;
+  response?: string;
+  headers?: Record<string, string>;
 }
 
 export interface ProgressStatus {
@@ -32,6 +49,17 @@ export interface ProgressStatus {
   bytes: number;
   contentLength: number;
   lengthComputable: boolean;
+}
+
+export interface FileTransferError {
+  code: string;
+  message: string;
+  source: string;
+  target: string;
+  httpStatus?: number;
+  headers?: Record<string, string>;
+  body?: string;
+  exception?: string;
 }
 
 export interface PluginListenerHandle {

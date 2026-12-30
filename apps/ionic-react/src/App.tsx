@@ -42,7 +42,7 @@ import {
 import { ActionSheet, ActionSheetButtonStyle } from "@ohos-capacitor/action-sheet";
 import { App } from "@ohos-capacitor/app";
 import { AppLauncher } from "@ohos-capacitor/app-launcher";
-import { BarcodeScanner } from "@ohos-capacitor/barcode-scanner";
+import { BarcodeScanner, CapacitorBarcodeScannerTypeHintALLOption } from "@ohos-capacitor/barcode-scanner";
 import { Browser } from "@ohos-capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
 import { Clipboard } from "@ohos-capacitor/clipboard";
@@ -313,7 +313,7 @@ export default function IonicReactApp(): React.ReactElement {
                 <IonIcon icon={imagesOutline} slot="start" color="secondary" />
                 <IonLabel>从系统图库选图并预览</IonLabel>
               </IonItem>
-              <IonItem button detail onClick={() => void callPlugin("BarcodeScanner.scanBarcode", () => BarcodeScanner.scanBarcode())}>
+              <IonItem button detail onClick={() => void callPlugin("BarcodeScanner.scanBarcode", () => BarcodeScanner.scanBarcode({ hint: CapacitorBarcodeScannerTypeHintALLOption.ALL }))}>
                 <IonIcon icon={cameraOutline} slot="start" color="tertiary" />
                 <IonLabel>
                   <h3>Scan Kit 扫码 (BarcodeScanner)</h3>
@@ -322,6 +322,9 @@ export default function IonicReactApp(): React.ReactElement {
               </IonItem>
               <IonItem button detail onClick={() => void callPlugin("Dialog.confirm", () => Dialog.confirm({ title: "原生确认框", message: "这是纯 ArkTS promptAction.showDialog 弹窗！" }))}>
                 <IonLabel>原生 Dialog.confirm() 对话框</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Dialog.prompt", () => Dialog.prompt({ title: "原生输入框", message: "请输入你的鸿蒙昵称", inputPlaceholder: "输入内容...", inputText: "HarmonyOS" }))}>
+                <IonLabel>原生 Dialog.prompt() 输入弹窗</IonLabel>
               </IonItem>
               <IonItem button detail onClick={() => void callPlugin("Toast.show", () => Toast.show({ text: "来自鸿蒙原生 Toast 的消息！", duration: "short" }), false)}>
                 <IonLabel>原生 Toast.show() 轻提示</IonLabel>
