@@ -1,0 +1,73 @@
+---
+title: "Haptics 插件"
+description: "提供轻/中/重触觉冲击、通知反馈、选择反馈与自定义时长震动。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="haptics" />
+
+> **包名**：`@ohos-capacitor/haptics`（`v0.1.0`）  
+> **上游别名**：`@capacitor/haptics`  
+> **ArkTS 插件类**：`haptics`  
+> **底层鸿蒙 Kit**：`@kit.SensorServiceKit (vibrator)`  
+> **所需权限**：`ohos.permission.VIBRATE`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/haptics
+npx ohos-cap sync
+```
+
+
+
+## 枚举常量（Enums）
+
+### `ImpactStyle`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Heavy` | `"HEAVY"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum ImpactStyle { Heavy = "HEAVY", Medium = "MEDIUM", Light = "LIGHT" }
+export enum NotificationType { Success = "SUCCESS", Warning = "WARNING", Error = "ERROR" }
+export interface ImpactOptions { style: ImpactStyle | string; }
+export interface NotificationOptions { type: NotificationType | string; }
+export interface VibrateOptions { duration?: number; }
+export interface HapticsPlugin {
+  impact(options?: ImpactOptions): Promise<void>;
+  notification(options?: NotificationOptions): Promise<void>;
+  vibrate(options?: VibrateOptions): Promise<void>;
+  selectionStart(): Promise<void>;
+  selectionChanged(): Promise<void>;
+  selectionEnd(): Promise<void>;
+}
+
+export interface ImpactOptions { style: ImpactStyle | string; }
+export interface NotificationOptions { type: NotificationType | string; }
+export interface VibrateOptions { duration?: number; }
+export interface HapticsPlugin {
+  impact(options?: ImpactOptions): Promise<void>;
+  notification(options?: NotificationOptions): Promise<void>;
+  vibrate(options?: VibrateOptions): Promise<void>;
+  selectionStart(): Promise<void>;
+  selectionChanged(): Promise<void>;
+  selectionEnd(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/haptics/ohos/src/main/ets/HapticsPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/haptics.md)

@@ -1,0 +1,25 @@
+---
+title: 交互式鸿蒙组件实验室
+description: 一屏并排体验 ohos-capacitor 鸿蒙原生插件交互、React/Vue/TypeScript 高亮代码与完整 API 方法和参数文档。
+template: splash
+---
+
+import OhosPlaygroundIsland from '../../components/OhosPlaygroundIsland.tsx';
+import CopyForAiBar from '../../components/CopyForAiBar.tsx';
+
+<div class="not-content ohos-studio-page">
+  <header class="ohos-studio-header-compact">
+    <div>
+      <h1>组件实验室与 API 速查</h1>
+      <p>左侧查看高亮代码，右侧实时交互预览，下方查阅完整方法与参数文档。</p>
+    </div>
+    <div class="ohos-studio-links">
+      <a class="ch-btn ch-btn-outline" href="/plugins/overview/">全部 31 个插件</a>
+      <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">快速开始</a>
+    </div>
+  </header>
+
+  <OhosPlaygroundIsland client:load />
+
+  <CopyForAiBar client:load slug="playground" title="交互式鸿蒙组件实验室" />
+</div>

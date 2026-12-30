@@ -1,0 +1,28 @@
+{
+  "name": "@ohos-capacitor/docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Official Astro Starlight documentation & interactive HarmonyOS plugin playground for ohos-capacitor (SEO + GEO optimized).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/gen-content.mjs && astro dev --host 127.0.0.1 --port 4321",
+    "start": "pnpm run dev",
+    "build": "node scripts/gen-content.mjs && astro build && node scripts/gen-geo.mjs",
+    "preview": "astro preview --host 127.0.0.1 --port 4321",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@astrojs/react": "^4.2.1",
+    "@astrojs/sitemap": "^3.3.0",
+    "@astrojs/starlight": "^0.32.5",
+    "@ionic/core": "^8.4.3",
+    "astro": "^5.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1"
+  }
+}

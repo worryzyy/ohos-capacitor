@@ -1,0 +1,210 @@
+---
+title: "PushNotifications 插件"
+description: "推送令牌注册、前台接收与通知点击唤醒完整生命周期。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="push-notifications" />
+
+> **包名**：`@ohos-capacitor/push-notifications`（`v0.1.0`）  
+> **上游别名**：`@capacitor/push-notifications`  
+> **ArkTS 插件类**：`push-notifications`  
+> **底层鸿蒙 Kit**：`@kit.PushKit (pushService) + @kit.NotificationKit`  
+> **所需权限**：`ohos.permission.INTERNET`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/push-notifications
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `register` | `register(): Promise<void>` | 调用原生 register 方法 |
+| `unregister` | `unregister(): Promise<void>` | 调用原生 unregister 方法 |
+| `getDeliveredNotifications` | `getDeliveredNotifications(): Promise<DeliveredNotifications>` | 调用原生 getDeliveredNotifications 方法 |
+| `removeDeliveredNotifications` | `removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>` | 调用原生 removeDeliveredNotifications 方法 |
+| `removeAllDeliveredNotifications` | `removeAllDeliveredNotifications(): Promise<void>` | 调用原生 removeAllDeliveredNotifications 方法 |
+| `createChannel` | `createChannel(channel: Channel): Promise<void>` | 调用原生 createChannel 方法 |
+| `deleteChannel` | `deleteChannel(args: { id: string }): Promise<void>` | 调用原生 deleteChannel 方法 |
+| `listChannels` | `listChannels(): Promise<ListChannelsResult>` | 调用原生 listChannels 方法 |
+| `checkPermissions` | `checkPermissions(): Promise<PermissionStatus>` | 调用原生 checkPermissions 方法 |
+| `requestPermissions` | `requestPermissions(): Promise<PermissionStatus>` | 调用原生 requestPermissions 方法 |
+| `addListener` | `addListener(eventName: "registration", listenerFunc: (token: Token) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `addListener` | `addListener(eventName: "registrationError", listenerFunc: (error: RegistrationError) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `addListener` | `addListener(eventName: "pushNotificationReceived", listenerFunc: (notification: PushNotificationSchema) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `addListener` | `addListener(eventName: "pushNotificationActionPerformed", listenerFunc: (notification: ActionPerformed) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | 调用原生 removeAllListeners 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `PushNotificationSchema`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | 标题文本 |
+| `subtitle` | `string` | 否 | 配置或返回字段 |
+| `body` | `string` | 否 | 配置或返回字段 |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `tag` | `string` | 否 | 配置或返回字段 |
+| `badge` | `number` | 否 | 配置或返回字段 |
+| `notification` | `unknown` | 否 | 配置或返回字段 |
+| `data` | `unknown` | 是 | 写入或读取的数据内容 |
+| `click_action` | `string` | 否 | 配置或返回字段 |
+| `link` | `string` | 否 | 配置或返回字段 |
+| `group` | `string` | 否 | 存储分组名称 |
+| `groupSummary` | `boolean` | 否 | 配置或返回字段 |
+
+### `ActionPerformed`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `actionId` | `string` | 是 | 配置或返回字段 |
+| `inputValue` | `string` | 否 | 配置或返回字段 |
+| `notification` | `PushNotificationSchema` | 是 | 配置或返回字段 |
+
+### `Token`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `string` | 是 | 返回值或写入内容 |
+
+### `RegistrationError`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `error` | `string` | 是 | 配置或返回字段 |
+
+### `DeliveredNotifications`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `PushNotificationSchema[]` | 是 | 配置或返回字段 |
+
+### `Channel`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `name` | `string` | 是 | 配置或返回字段 |
+| `description` | `string` | 否 | 配置或返回字段 |
+| `sound` | `string` | 否 | 配置或返回字段 |
+| `importance` | `Importance` | 否 | 配置或返回字段 |
+| `visibility` | `Visibility` | 否 | 配置或返回字段 |
+| `lights` | `boolean` | 否 | 配置或返回字段 |
+| `lightColor` | `string` | 否 | 配置或返回字段 |
+| `vibration` | `boolean` | 否 | 配置或返回字段 |
+
+### `ListChannelsResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `channels` | `Channel[]` | 是 | 配置或返回字段 |
+
+### `PermissionStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `receive` | `PermissionState` | 是 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export type PermissionState = "prompt" | "prompt-with-rationale" | "granted" | "denied";
+
+export type Importance = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type Visibility = -1 | 0 | 1;
+
+export interface PushNotificationSchema {
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  id: string;
+  tag?: string;
+  badge?: number;
+  notification?: unknown;
+  data: unknown;
+  click_action?: string;
+  link?: string;
+  group?: string;
+  groupSummary?: boolean;
+}
+
+export interface ActionPerformed {
+  actionId: string;
+  inputValue?: string;
+  notification: PushNotificationSchema;
+}
+
+export interface Token {
+  value: string;
+}
+
+export interface RegistrationError {
+  error: string;
+}
+
+export interface DeliveredNotifications {
+  notifications: PushNotificationSchema[];
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  description?: string;
+  sound?: string;
+  importance?: Importance;
+  visibility?: Visibility;
+  lights?: boolean;
+  lightColor?: string;
+  vibration?: boolean;
+}
+
+export interface ListChannelsResult {
+  channels: Channel[];
+}
+
+export interface PermissionStatus {
+  receive: PermissionState;
+}
+
+export interface PluginListenerHandle {
+  remove(): Promise<void>;
+}
+
+export interface PushNotificationsPlugin {
+  register(): Promise<void>;
+  unregister(): Promise<void>;
+  getDeliveredNotifications(): Promise<DeliveredNotifications>;
+  removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>;
+  removeAllDeliveredNotifications(): Promise<void>;
+  createChannel(channel: Channel): Promise<void>;
+  deleteChannel(args: { id: string }): Promise<void>;
+  listChannels(): Promise<ListChannelsResult>;
+  checkPermissions(): Promise<PermissionStatus>;
+  requestPermissions(): Promise<PermissionStatus>;
+  addListener(eventName: "registration", listenerFunc: (token: Token) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "registrationError", listenerFunc: (error: RegistrationError) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "pushNotificationReceived", listenerFunc: (notification: PushNotificationSchema) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "pushNotificationActionPerformed", listenerFunc: (notification: ActionPerformed) => void): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/push-notifications/ohos/src/main/ets/PushNotificationsPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/push-notifications.md)

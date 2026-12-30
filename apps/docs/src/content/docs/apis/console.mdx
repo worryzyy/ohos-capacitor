@@ -1,0 +1,43 @@
+---
+title: "Console (内置核心插件)"
+description: "内置控制台日志桥接插件，将前端日志结构化转发至鸿蒙系统 hilog。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="console" />
+
+> **插件类型**：`@ohos-capacitor/runtime` 内置核心插件（随运行时自动注册）  
+> **上游协议对应**：`@capacitor/core (Console)`  
+> **底层鸿蒙 Kit**：`@kit.PerformanceAnalysisKit (hilog)`  
+> **所需权限**：`无需额外权限`
+
+## 概述
+
+内置控制台日志桥接插件，将前端日志结构化转发至鸿蒙系统 hilog。
+
+## 快速使用
+
+```ts
+console.info('[ohos-capacitor]', 'Bridge ready');
+```
+
+## 方法（Methods）
+
+| 方法签名 | 说明 |
+| :--- | :--- |
+| `log(options: { level: string; message: string }): Promise<void>` | 按级别写入鸿蒙 hilog |
+
+## 参数与配置（Options）
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `level` | `'debug' \| 'info' \| 'warn' \| 'error'` | 是 | 日志级别 |
+| `message` | `string` | 是 | 日志文本内容 |
+
+## 相关文档
+
+- [查看全部 31 个纯 ArkTS 插件总览](/plugins/overview/)
+- [前往交互式组件实验室](/playground/)

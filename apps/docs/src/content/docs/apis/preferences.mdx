@@ -1,0 +1,59 @@
+---
+title: "Preferences 插件"
+description: "轻量级本地键值持久化存储，支持分组切换与批量操作。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="preferences" />
+
+> **包名**：`@ohos-capacitor/preferences`（`v0.1.0`）  
+> **上游别名**：`@capacitor/preferences`  
+> **ArkTS 插件类**：`preferences`  
+> **底层鸿蒙 Kit**：`@kit.ArkData (preferences)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/preferences
+npx ohos-cap sync
+```
+
+
+
+
+## TypeScript 类型声明
+
+```ts
+export interface ConfigureOptions { group?: string; }
+export interface GetOptions { key: string; }
+export interface GetResult { value: string | null; }
+export interface SetOptions { key: string; value: string; }
+export interface RemoveOptions { key: string; }
+export interface KeysResult { keys: string[]; }
+export interface MigrateResult { migrated: string[]; existing: string[]; }
+
+export interface PreferencesPlugin {
+  configure(options: ConfigureOptions): Promise<void>;
+  get(options: GetOptions): Promise<GetResult>;
+  set(options: SetOptions): Promise<void>;
+  remove(options: RemoveOptions): Promise<void>;
+  clear(): Promise<void>;
+  keys(): Promise<KeysResult>;
+  migrate(): Promise<MigrateResult>;
+  removeOld(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/preferences/ohos/src/main/ets/PreferencesPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/preferences.md)

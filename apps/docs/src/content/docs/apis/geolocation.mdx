@@ -1,0 +1,79 @@
+---
+title: "Geolocation 插件"
+description: "单次定位、持续位置监听与权限检查申请。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="geolocation" />
+
+> **包名**：`@ohos-capacitor/geolocation`（`v0.1.0`）  
+> **上游别名**：`@capacitor/geolocation`  
+> **ArkTS 插件类**：`geolocation`  
+> **底层鸿蒙 Kit**：`@kit.LocationKit (geoLocationManager)`  
+> **所需权限**：`ohos.permission.APPROXIMATELY_LOCATION`、`ohos.permission.LOCATION`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/geolocation
+npx ohos-cap sync
+```
+
+
+## 参数与返回类型（Options / Props / Results）
+
+### `PositionOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `timestamp` | `number` | 是 | 配置或返回字段 |
+| `coords` | `{` | 是 | 配置或返回字段 |
+| `latitude` | `number` | 是 | 配置或返回字段 |
+| `longitude` | `number` | 是 | 配置或返回字段 |
+| `accuracy` | `number` | 是 | 配置或返回字段 |
+| `altitude` | `number \| null` | 否 | 配置或返回字段 |
+| `speed` | `number \| null` | 否 | 配置或返回字段 |
+| `heading` | `number \| null` | 否 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export type WatchPositionCallback = (position: Position | null, err?: unknown) => void;
+
+export interface PositionOptions { enableHighAccuracy?: boolean; timeout?: number; maximumAge?: number; }
+export interface Position {
+  timestamp: number;
+  coords: {
+    latitude: number;
+    longitude: number;
+    accuracy: number;
+    altitude?: number | null;
+    speed?: number | null;
+    heading?: number | null;
+  };
+}
+
+export interface PermissionStatus { location: string; coarseLocation: string; }
+export type WatchPositionCallback = (position: Position | null, err?: unknown) => void;
+export interface GeolocationPlugin {
+  getCurrentPosition(options?: PositionOptions): Promise<Position>;
+  watchPosition(options: PositionOptions, callback: WatchPositionCallback): Promise<string>;
+  clearWatch(options: { id: string }): Promise<void>;
+  checkPermissions(): Promise<PermissionStatus>;
+  requestPermissions(): Promise<PermissionStatus>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/geolocation/ohos/src/main/ets/GeolocationPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/geolocation.md)

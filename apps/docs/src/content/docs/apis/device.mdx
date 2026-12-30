@@ -1,0 +1,84 @@
+---
+title: "Device 插件"
+description: "获取设备型号、系统版本、电池电量、系统语言标签及持久化设备标识。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="device" />
+
+> **包名**：`@ohos-capacitor/device`（`v0.1.0`）  
+> **上游别名**：`@capacitor/device`  
+> **ArkTS 插件类**：`device`  
+> **底层鸿蒙 Kit**：`@kit.BasicServicesKit (deviceInfo / batteryInfo) + @kit.LocalizationKit (i18n)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/device
+npx ohos-cap sync
+```
+
+
+## 参数与返回类型（Options / Props / Results）
+
+### `DeviceId`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `name` | `string` | 否 | 配置或返回字段 |
+| `model` | `string` | 是 | 配置或返回字段 |
+| `platform` | `"ohos" \| "ios" \| "android" \| "web"` | 是 | 配置或返回字段 |
+| `operatingSystem` | `string` | 是 | 配置或返回字段 |
+| `osVersion` | `string` | 是 | 配置或返回字段 |
+| `sdkApiVersion` | `number` | 否 | 配置或返回字段 |
+| `manufacturer` | `string` | 是 | 配置或返回字段 |
+| `isVirtual` | `boolean` | 是 | 配置或返回字段 |
+| `webViewVersion` | `string` | 是 | 配置或返回字段 |
+| `deviceType` | `string` | 否 | 设备形态（phone / tablet / 2in1） |
+| `is2in1` | `boolean` | 否 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface DeviceId { identifier: string; }
+export interface DeviceInfo {
+  name?: string;
+  model: string;
+  platform: "ohos" | "ios" | "android" | "web";
+  operatingSystem: string;
+  osVersion: string;
+  sdkApiVersion?: number;
+  manufacturer: string;
+  isVirtual: boolean;
+  webViewVersion: string;
+  deviceType?: string;
+  is2in1?: boolean;
+}
+
+export interface BatteryInfo { batteryLevel?: number; isCharging?: boolean; }
+export interface GetLanguageCodeResult { value: string; }
+export interface LanguageTag { value: string; }
+
+export interface DevicePlugin {
+  getId(): Promise<DeviceId>;
+  getInfo(): Promise<DeviceInfo>;
+  getBatteryInfo(): Promise<BatteryInfo>;
+  getLanguageCode(): Promise<GetLanguageCodeResult>;
+  getLanguageTag(): Promise<LanguageTag>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/device/ohos/src/main/ets/DevicePlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/device.md)

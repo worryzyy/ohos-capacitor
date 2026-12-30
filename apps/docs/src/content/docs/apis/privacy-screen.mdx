@@ -1,0 +1,64 @@
+---
+title: "PrivacyScreen 插件"
+description: "系统级禁止截屏与录屏保护，兼容官方与社区双包名。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="privacy-screen" />
+
+> **包名**：`@ohos-capacitor/privacy-screen`（`v0.1.0`）  
+> **上游别名**：`@capacitor/privacy-screen（同时兼容 @capacitor-community/privacy-screen）`  
+> **ArkTS 插件类**：`privacy-screen`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (window.setWindowPrivacyMode)`  
+> **所需权限**：`ohos.permission.PRIVACY_WINDOW`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/privacy-screen
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `enable` | `enable(): Promise<void>` | 调用原生 enable 方法 |
+| `disable` | `disable(): Promise<void>` | 调用原生 disable 方法 |
+| `isEnabled` | `isEnabled(): Promise<IsEnabledResult>` | 调用原生 isEnabled 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `IsEnabledResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `boolean` | 是 | 返回值或写入内容 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface IsEnabledResult {
+  value: boolean;
+}
+
+export interface PrivacyScreenPlugin {
+  enable(): Promise<void>;
+  disable(): Promise<void>;
+  isEnabled(): Promise<IsEnabledResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/privacy-screen/ohos/src/main/ets/PrivacyScreenPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/privacy-screen.md)

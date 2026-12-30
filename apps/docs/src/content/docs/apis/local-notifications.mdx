@@ -1,0 +1,535 @@
+---
+title: "LocalNotifications 插件"
+description: "对齐 LocalNotifications v8.3：支持即时通知、定时提醒、通道管理与点击回调。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="local-notifications" />
+
+> **包名**：`@ohos-capacitor/local-notifications`（`v0.1.0`）  
+> **上游别名**：`@capacitor/local-notifications`  
+> **ArkTS 插件类**：`local-notifications`  
+> **底层鸿蒙 Kit**：`@kit.NotificationKit + @kit.BackgroundTasksKit (reminderAgentManager)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/local-notifications
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `schedule` | `schedule(options: ScheduleOptions): Promise<ScheduleResult>` | 调用原生 schedule 方法 |
+| `update` | `update(options: ScheduleOptions): Promise<ScheduleResult>` | 调用原生 update 方法 |
+| `getPending` | `getPending(): Promise<PendingResult>` | 调用原生 getPending 方法 |
+| `registerActionTypes` | `registerActionTypes(options: RegisterActionTypesOptions): Promise<void>` | 调用原生 registerActionTypes 方法 |
+| `cancel` | `cancel(options: CancelOptions): Promise<void>` | 调用原生 cancel 方法 |
+| `cancelAll` | `cancelAll(): Promise<void>` | 调用原生 cancelAll 方法 |
+| `areEnabled` | `areEnabled(): Promise<EnabledResult>` | 调用原生 areEnabled 方法 |
+| `getDeliveredNotifications` | `getDeliveredNotifications(): Promise<DeliveredNotifications>` | 调用原生 getDeliveredNotifications 方法 |
+| `removeDeliveredNotifications` | `removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>` | 调用原生 removeDeliveredNotifications 方法 |
+| `removeDeliveredNotificationsById` | `removeDeliveredNotificationsById(options: RemoveByIdsOptions): Promise<void>` | 调用原生 removeDeliveredNotificationsById 方法 |
+| `removeAllDeliveredNotifications` | `removeAllDeliveredNotifications(): Promise<void>` | 调用原生 removeAllDeliveredNotifications 方法 |
+| `getByIds` | `getByIds(options: GetByIdsOptions): Promise<GetNotificationsResult>` | 调用原生 getByIds 方法 |
+| `getAll` | `getAll(options?: GetAllOptions): Promise<GetNotificationsResult>` | 调用原生 getAll 方法 |
+| `createChannel` | `createChannel(channel: Channel): Promise<void>` | 调用原生 createChannel 方法 |
+| `deleteChannel` | `deleteChannel(args: { id: string }): Promise<void>` | 调用原生 deleteChannel 方法 |
+| `listChannels` | `listChannels(): Promise<ListChannelsResult>` | 调用原生 listChannels 方法 |
+| `checkPermissions` | `checkPermissions(): Promise<PermissionStatus>` | 调用原生 checkPermissions 方法 |
+| `requestPermissions` | `requestPermissions(): Promise<PermissionStatus>` | 调用原生 requestPermissions 方法 |
+| `changeExactNotificationSetting` | `changeExactNotificationSetting(): Promise<SettingsPermissionStatus>` | 调用原生 changeExactNotificationSetting 方法 |
+| `checkExactNotificationSetting` | `checkExactNotificationSetting(): Promise<SettingsPermissionStatus>` | 调用原生 checkExactNotificationSetting 方法 |
+| `addListener` | `addListener(eventName: "localNotificationReceived", listenerFunc: (notification: LocalNotificationSchema) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `addListener` | `addListener(eventName: "localNotificationActionPerformed", listenerFunc: (notificationAction: ActionPerformed) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | 调用原生 removeAllListeners 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ScheduleOn`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `year` | `number` | 否 | 配置或返回字段 |
+| `month` | `number` | 否 | 配置或返回字段 |
+| `day` | `number` | 否 | 配置或返回字段 |
+| `weekday` | `Weekday` | 否 | 配置或返回字段 |
+| `hour` | `number` | 否 | 配置或返回字段 |
+| `minute` | `number` | 否 | 配置或返回字段 |
+| `second` | `number` | 否 | 配置或返回字段 |
+
+### `Schedule`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `at` | `Date` | 否 | 配置或返回字段 |
+| `repeats` | `boolean` | 否 | 配置或返回字段 |
+| `allowWhileIdle` | `boolean` | 否 | 配置或返回字段 |
+| `on` | `ScheduleOn` | 否 | 配置或返回字段 |
+| `every` | `ScheduleEvery` | 否 | 配置或返回字段 |
+| `count` | `number` | 否 | 配置或返回字段 |
+
+### `Attachment`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+| `options` | `Record<string, string>` | 否 | 操作选项列表 |
+
+### `LocalNotificationSchema`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 是 | 标题文本 |
+| `body` | `string` | 是 | 配置或返回字段 |
+| `largeBody` | `string` | 否 | 配置或返回字段 |
+| `summaryText` | `string` | 否 | 配置或返回字段 |
+| `id` | `number` | 是 | 配置或返回字段 |
+| `schedule` | `Schedule` | 否 | 配置或返回字段 |
+| `sound` | `string` | 否 | 配置或返回字段 |
+| `smallIcon` | `string` | 否 | 配置或返回字段 |
+| `largeIcon` | `string` | 否 | 配置或返回字段 |
+| `iconColor` | `string` | 否 | 配置或返回字段 |
+| `attachments` | `Attachment[]` | 否 | 配置或返回字段 |
+| `actionTypeId` | `string` | 否 | 配置或返回字段 |
+| `extra` | `unknown` | 否 | 配置或返回字段 |
+| `threadIdentifier` | `string` | 否 | 配置或返回字段 |
+| `summaryArgument` | `string` | 否 | 配置或返回字段 |
+| `relevanceScore` | `number` | 否 | 配置或返回字段 |
+| `interruptionLevel` | `InterruptionLevel` | 否 | 配置或返回字段 |
+| `group` | `string` | 否 | 存储分组名称 |
+| `groupSummary` | `boolean` | 否 | 配置或返回字段 |
+| `channelId` | `string` | 否 | 配置或返回字段 |
+| `ongoing` | `boolean` | 否 | 配置或返回字段 |
+| `autoCancel` | `boolean` | 否 | 配置或返回字段 |
+| `inboxList` | `string[]` | 否 | 配置或返回字段 |
+| `silent` | `boolean` | 否 | 配置或返回字段 |
+| `badge` | `number` | 否 | 配置或返回字段 |
+| `foreground` | `boolean` | 否 | 配置或返回字段 |
+| `isExactNotification` | `boolean` | 否 | 配置或返回字段 |
+| `isExactMandatory` | `boolean` | 否 | 配置或返回字段 |
+
+### `LocalNotificationDescriptor`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `number` | 是 | 配置或返回字段 |
+
+### `ScheduleWarning`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `code` | `string` | 是 | 配置或返回字段 |
+| `message` | `string` | 是 | 主体提示或描述内容 |
+
+### `ScheduleOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `LocalNotificationSchema[]` | 是 | 配置或返回字段 |
+
+### `ScheduleResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `LocalNotificationDescriptor[]` | 是 | 配置或返回字段 |
+| `warning` | `ScheduleWarning` | 否 | 配置或返回字段 |
+
+### `PendingLocalNotificationSchema`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | 标题文本 |
+| `body` | `string` | 否 | 配置或返回字段 |
+| `id` | `number` | 是 | 配置或返回字段 |
+| `schedule` | `Schedule` | 否 | 配置或返回字段 |
+| `extra` | `unknown` | 否 | 配置或返回字段 |
+
+### `PendingResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `PendingLocalNotificationSchema[]` | 是 | 配置或返回字段 |
+
+### `Action`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `title` | `string` | 是 | 标题文本 |
+| `requiresAuthentication` | `boolean` | 否 | 配置或返回字段 |
+| `foreground` | `boolean` | 否 | 配置或返回字段 |
+| `destructive` | `boolean` | 否 | 配置或返回字段 |
+| `input` | `boolean` | 否 | 配置或返回字段 |
+| `inputButtonTitle` | `string` | 否 | 配置或返回字段 |
+| `inputPlaceholder` | `string` | 否 | 输入框占位提示文字 |
+
+### `ActionType`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `actions` | `Action[]` | 是 | 配置或返回字段 |
+
+### `RegisterActionTypesOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `types` | `ActionType[]` | 是 | 配置或返回字段 |
+
+### `CancelOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `LocalNotificationDescriptor[]` | 是 | 配置或返回字段 |
+
+### `EnabledResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `boolean` | 是 | 返回值或写入内容 |
+
+### `DeliveredNotificationSchema`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `number` | 是 | 配置或返回字段 |
+| `tag` | `string` | 否 | 配置或返回字段 |
+| `title` | `string` | 否 | 标题文本 |
+| `body` | `string` | 否 | 配置或返回字段 |
+| `group` | `string` | 否 | 存储分组名称 |
+| `groupSummary` | `boolean` | 否 | 配置或返回字段 |
+| `data` | `unknown` | 否 | 写入或读取的数据内容 |
+| `extra` | `unknown` | 否 | 配置或返回字段 |
+
+### `DeliveredNotifications`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `DeliveredNotificationSchema[]` | 是 | 配置或返回字段 |
+
+### `RemoveByIdsOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `ids` | `number[]` | 是 | 配置或返回字段 |
+
+### `GetByIdsOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `ids` | `number[]` | 是 | 配置或返回字段 |
+
+### `GetAllOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `state` | `NotificationState` | 否 | 配置或返回字段 |
+
+### `GetNotificationsResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `notifications` | `LocalNotificationSchema[]` | 是 | 配置或返回字段 |
+
+### `Channel`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `name` | `string` | 是 | 配置或返回字段 |
+| `description` | `string` | 否 | 配置或返回字段 |
+| `sound` | `string` | 否 | 配置或返回字段 |
+| `importance` | `Importance` | 否 | 配置或返回字段 |
+| `visibility` | `Visibility` | 否 | 配置或返回字段 |
+| `lights` | `boolean` | 否 | 配置或返回字段 |
+| `lightColor` | `string` | 否 | 配置或返回字段 |
+| `vibration` | `boolean` | 否 | 配置或返回字段 |
+
+### `ListChannelsResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `channels` | `Channel[]` | 是 | 配置或返回字段 |
+
+### `PermissionStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `display` | `PermissionState` | 是 | 配置或返回字段 |
+
+### `SettingsPermissionStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `exact_alarm` | `PermissionState` | 是 | 配置或返回字段 |
+
+### `ActionPerformed`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `actionId` | `string` | 是 | 配置或返回字段 |
+| `inputValue` | `string` | 否 | 配置或返回字段 |
+| `notification` | `LocalNotificationSchema` | 是 | 配置或返回字段 |
+
+## 枚举常量（Enums）
+
+### `Weekday`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Sunday` | `1` |
+| `Monday` | `2` |
+| `Tuesday` | `3` |
+| `Wednesday` | `4` |
+| `Thursday` | `5` |
+| `Friday` | `6` |
+| `Saturday` | `7` |
+
+## TypeScript 类型声明
+
+```ts
+export enum Weekday {
+  Sunday = 1,
+  Monday = 2,
+  Tuesday = 3,
+  Wednesday = 4,
+  Thursday = 5,
+  Friday = 6,
+  Saturday = 7,
+}
+
+export type PermissionState = "prompt" | "prompt-with-rationale" | "granted" | "denied";
+
+export type ScheduleEvery = "year" | "month" | "two-weeks" | "week" | "day" | "hour" | "minute" | "second";
+
+export type InterruptionLevel = "active" | "critical" | "passive" | "timeSensitive";
+
+export type NotificationState = "SCHEDULED" | "TRIGGERED";
+
+export type Importance = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type Visibility = -1 | 0 | 1;
+
+export interface ScheduleOn {
+  year?: number;
+  month?: number;
+  day?: number;
+  weekday?: Weekday;
+  hour?: number;
+  minute?: number;
+  second?: number;
+}
+
+export interface Schedule {
+  at?: Date;
+  repeats?: boolean;
+  allowWhileIdle?: boolean;
+  on?: ScheduleOn;
+  every?: ScheduleEvery;
+  count?: number;
+}
+
+export interface Attachment {
+  id: string;
+  url: string;
+  options?: Record<string, string>;
+}
+
+export interface LocalNotificationSchema {
+  title: string;
+  body: string;
+  largeBody?: string;
+  summaryText?: string;
+  id: number;
+  schedule?: Schedule;
+  sound?: string;
+  smallIcon?: string;
+  largeIcon?: string;
+  iconColor?: string;
+  attachments?: Attachment[];
+  actionTypeId?: string;
+  extra?: unknown;
+  threadIdentifier?: string;
+  summaryArgument?: string;
+  relevanceScore?: number;
+  interruptionLevel?: InterruptionLevel;
+  group?: string;
+  groupSummary?: boolean;
+  channelId?: string;
+  ongoing?: boolean;
+  autoCancel?: boolean;
+  inboxList?: string[];
+  silent?: boolean;
+  badge?: number;
+  foreground?: boolean;
+  isExactNotification?: boolean;
+  isExactMandatory?: boolean;
+}
+
+export interface LocalNotificationDescriptor {
+  id: number;
+}
+
+export interface ScheduleWarning {
+  code: string;
+  message: string;
+}
+
+export interface ScheduleOptions {
+  notifications: LocalNotificationSchema[];
+}
+
+export interface ScheduleResult {
+  notifications: LocalNotificationDescriptor[];
+  warning?: ScheduleWarning;
+}
+
+export interface PendingLocalNotificationSchema {
+  title?: string;
+  body?: string;
+  id: number;
+  schedule?: Schedule;
+  extra?: unknown;
+}
+
+export interface PendingResult {
+  notifications: PendingLocalNotificationSchema[];
+}
+
+export interface Action {
+  id: string;
+  title: string;
+  requiresAuthentication?: boolean;
+  foreground?: boolean;
+  destructive?: boolean;
+  input?: boolean;
+  inputButtonTitle?: string;
+  inputPlaceholder?: string;
+}
+
+export interface ActionType {
+  id: string;
+  actions: Action[];
+}
+
+export interface RegisterActionTypesOptions {
+  types: ActionType[];
+}
+
+export interface CancelOptions {
+  notifications: LocalNotificationDescriptor[];
+}
+
+export interface EnabledResult {
+  value: boolean;
+}
+
+export interface DeliveredNotificationSchema {
+  id: number;
+  tag?: string;
+  title?: string;
+  body?: string;
+  group?: string;
+  groupSummary?: boolean;
+  data?: unknown;
+  extra?: unknown;
+}
+
+export interface DeliveredNotifications {
+  notifications: DeliveredNotificationSchema[];
+}
+
+export interface RemoveByIdsOptions {
+  ids: number[];
+}
+
+export interface GetByIdsOptions {
+  ids: number[];
+}
+
+export interface GetAllOptions {
+  state?: NotificationState;
+}
+
+export interface GetNotificationsResult {
+  notifications: LocalNotificationSchema[];
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  description?: string;
+  sound?: string;
+  importance?: Importance;
+  visibility?: Visibility;
+  lights?: boolean;
+  lightColor?: string;
+  vibration?: boolean;
+}
+
+export interface ListChannelsResult {
+  channels: Channel[];
+}
+
+export interface PermissionStatus {
+  display: PermissionState;
+}
+
+export interface SettingsPermissionStatus {
+  exact_alarm: PermissionState;
+}
+
+export interface ActionPerformed {
+  actionId: string;
+  inputValue?: string;
+  notification: LocalNotificationSchema;
+}
+
+export interface PluginListenerHandle {
+  remove(): Promise<void>;
+}
+
+export interface LocalNotificationsPlugin {
+  schedule(options: ScheduleOptions): Promise<ScheduleResult>;
+  update(options: ScheduleOptions): Promise<ScheduleResult>;
+  getPending(): Promise<PendingResult>;
+  registerActionTypes(options: RegisterActionTypesOptions): Promise<void>;
+  cancel(options: CancelOptions): Promise<void>;
+  cancelAll(): Promise<void>;
+  areEnabled(): Promise<EnabledResult>;
+  getDeliveredNotifications(): Promise<DeliveredNotifications>;
+  removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>;
+  removeDeliveredNotificationsById(options: RemoveByIdsOptions): Promise<void>;
+  removeAllDeliveredNotifications(): Promise<void>;
+  getByIds(options: GetByIdsOptions): Promise<GetNotificationsResult>;
+  getAll(options?: GetAllOptions): Promise<GetNotificationsResult>;
+  createChannel(channel: Channel): Promise<void>;
+  deleteChannel(args: { id: string }): Promise<void>;
+  listChannels(): Promise<ListChannelsResult>;
+  checkPermissions(): Promise<PermissionStatus>;
+  requestPermissions(): Promise<PermissionStatus>;
+  changeExactNotificationSetting(): Promise<SettingsPermissionStatus>;
+  checkExactNotificationSetting(): Promise<SettingsPermissionStatus>;
+  addListener(eventName: "localNotificationReceived", listenerFunc: (notification: LocalNotificationSchema) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "localNotificationActionPerformed", listenerFunc: (notificationAction: ActionPerformed) => void): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/local-notifications/ohos/src/main/ets/LocalNotificationsPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/local-notifications.md)

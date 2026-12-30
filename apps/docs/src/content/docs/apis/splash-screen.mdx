@@ -1,0 +1,48 @@
+---
+title: "SplashScreen 插件"
+description: "控制启动闪屏展示时长、渐隐动画与手动隐藏。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="splash-screen" />
+
+> **包名**：`@ohos-capacitor/splash-screen`（`v0.1.0`）  
+> **上游别名**：`@capacitor/splash-screen`  
+> **ArkTS 插件类**：`splash-screen`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (启动页控制器)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/splash-screen
+npx ohos-cap sync
+```
+
+
+
+
+## TypeScript 类型声明
+
+```ts
+export interface ShowOptions { autoHide?: boolean; showDuration?: number; fadeInDuration?: number; fadeOutDuration?: number; }
+export interface HideOptions { fadeOutDuration?: number; }
+
+export interface SplashScreenPlugin {
+  show(options?: ShowOptions): Promise<void>;
+  hide(options?: HideOptions): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/splash-screen/ohos/src/main/ets/SplashScreenPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/splash-screen.md)

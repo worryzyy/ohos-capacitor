@@ -1,0 +1,47 @@
+---
+title: "WebView (内置核心插件)"
+description: "内置 WebView 托管路径控制器，支持运行时切换 LocalSchemeHandler 的静态资源根目录。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="webview" />
+
+> **插件类型**：`@ohos-capacitor/runtime` 内置核心插件（随运行时自动注册）  
+> **上游协议对应**：`@capacitor/core (WebView)`  
+> **底层鸿蒙 Kit**：`@kit.ArkWeb + LocalSchemeHandler`  
+> **所需权限**：`无需额外权限`
+
+## 概述
+
+内置 WebView 托管路径控制器，支持运行时切换 LocalSchemeHandler 的静态资源根目录。
+
+## 快速使用
+
+```ts
+import { WebView } from '@capacitor/core';
+
+const currentPath = await WebView.getServerBasePath();
+await WebView.setServerBasePath({ path: '/data/storage/el2/base/files/ota/2.4.0' });
+```
+
+## 方法（Methods）
+
+| 方法签名 | 说明 |
+| :--- | :--- |
+| `setServerBasePath(options: { path: string }): Promise<void>` | 切换本地静态资源托管根目录 |
+| `getServerBasePath(): Promise<{ path: string }>` | 获取当前生效的资源根目录 |
+| `persistServerBasePath(): Promise<void>` | 持久化当前路径供下次冷启动生效 |
+
+## 参数与配置（Options）
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `path` | `string` | 是 | 沙箱内合法静态资源目录路径 |
+
+## 相关文档
+
+- [查看全部 31 个纯 ArkTS 插件总览](/plugins/overview/)
+- [前往交互式组件实验室](/playground/)

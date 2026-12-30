@@ -1,0 +1,242 @@
+---
+const pluginGroups = [
+  {
+    title: '系统交互与界面',
+    items: [
+      { name: 'Dialog', detail: '原生弹窗与 TextInput 输入框', href: '/apis/dialog/' },
+      { name: 'ActionSheet', detail: '可滚动底部操作面板', href: '/apis/action-sheet/' },
+      { name: 'Toast', detail: '系统级轻量提示条', href: '/apis/toast/' },
+      { name: 'StatusBar', detail: '状态栏样式与安全区适配', href: '/apis/status-bar/' },
+    ],
+  },
+  {
+    title: '硬件与系统能力',
+    items: [
+      { name: 'BarcodeScanner', detail: '集成 Scan Kit 扫码识别', href: '/apis/barcode-scanner/' },
+      { name: 'Camera', detail: '系统拍照与相册选择器', href: '/apis/camera/' },
+      { name: 'Geolocation', detail: '单次与持续位置监听', href: '/apis/geolocation/' },
+      { name: 'Haptics', detail: '系统触觉震动反馈', href: '/apis/haptics/' },
+    ],
+  },
+  {
+    title: '传输、更新与桌面窗口',
+    items: [
+      { name: 'FileTransfer', detail: '流式文件下载与表单上传', href: '/apis/file-transfer/' },
+      { name: 'LiveUpdate', detail: '增量资源更新与启动回滚', href: '/apis/live-update/' },
+      { name: 'OhosWindow', detail: '2in1 桌面多窗与断点事件', href: '/apis/ohos-window/' },
+      { name: 'PrivacyScreen', detail: '防截屏与隐私窗口保护', href: '/apis/privacy-screen/' },
+    ],
+  },
+];
+---
+
+<div class="not-content cap-home">
+  <!-- 1. HERO -->
+  <section class="ch-hero">
+    <div class="ch-container ch-hero-grid">
+      <div class="ch-hero-copy">
+        <p class="ch-release-note">
+          <a href="/getting-started/overview/">Capacitor 8 · OpenHarmony / HarmonyOS →</a>
+        </p>
+        <h1 class="ch-h1">
+          用 Web 技术<br />构建原生鸿蒙应用
+        </h1>
+        <p class="ch-subtitle">
+          将现有的 React、Vue 或 Ionic 工程打包为原生 OpenHarmony / HarmonyOS 应用，一套代码适配手机、平板与 2in1 电脑。
+        </p>
+
+        <div class="ch-actions">
+          <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">开始使用</a>
+          <a class="ch-btn ch-btn-outline" href="/playground/">组件实验室</a>
+        </div>
+
+        <div class="ch-install-bar">
+          <span class="ch-install-label">CLI</span>
+          <code>pnpm add @ohos-capacitor/core</code>
+        </div>
+      </div>
+
+      <div class="ch-hero-media">
+        <div class="ch-hero-art">
+          <img
+            src="/img/hero-devices.jpg"
+            alt="ohos-capacitor 多端自适应应用展示（手机、平板与 2in1 电脑）"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. THREE-STEP WORKFLOW -->
+  <section class="ch-band ch-band-tinted">
+    <div class="ch-container">
+      <div class="ch-section-head">
+        <h2>三步接入现有前端工程</h2>
+        <p>保留现有的前端构建流程与标准 Capacitor 调用方式，快速输出鸿蒙应用包。</p>
+      </div>
+
+      <div class="ch-steps-grid">
+        <div class="ch-step">
+          <span class="ch-step-num">01</span>
+          <h3>初始化鸿蒙工程</h3>
+          <p>创建通用 Stage Model 工程目录，默认支持手机、平板与 2in1 设备。</p>
+          <pre><code>pnpm add @ohos-capacitor/core
+npx ohos-cap add</code></pre>
+        </div>
+
+        <div class="ch-step">
+          <span class="ch-step-num">02</span>
+          <h3>同步资源与自动链接</h3>
+          <p>自动同步前端产物、链接已安装的原生插件并合并所需权限声明。</p>
+          <pre><code>pnpm run build
+npx ohos-cap sync</code></pre>
+        </div>
+
+        <div class="ch-step">
+          <span class="ch-step-num">03</span>
+          <h3>构建与真机运行</h3>
+          <p>调用鸿蒙工具链完成构建与安装，支持开发期本地热重载调试。</p>
+          <pre><code>npx ohos-cap run
+npx ohos-cap live-reload</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. CORE CAPABILITIES -->
+  <section class="ch-band">
+    <div class="ch-container">
+      <div class="ch-section-head">
+        <span class="ch-kicker">核心特性</span>
+        <h2>原生 ArkTS 运行时与全场景适配</h2>
+        <p>基于 HarmonyOS Stage Model 与官方 ArkTS Kit 实现，与上游 Capacitor 8 协议保持一致。</p>
+      </div>
+
+      <div class="ch-pillars">
+        <div class="ch-pillar">
+          <h3>原生 ArkWeb 容器</h3>
+          <p>
+            使用 <code>WebSchemeHandler</code> 托管本地前端资源，通过 <code>WebMessagePort</code> 建立双向通信桥，内置文件选择器、权限桥接、下载管理与渲染异常恢复。
+          </p>
+        </div>
+
+        <div class="ch-pillar">
+          <h3>完整 CLI 构建引擎</h3>
+          <p>
+            通过 <code>ohos-cap</code> 统一驱动 <code>ohpm</code>、<code>hvigorw</code> 与 <code>hdc</code>，自动完成插件注册表生成、依赖安装与 <code>module.json5</code> 权限合并。
+          </p>
+        </div>
+
+        <div class="ch-pillar">
+          <h3>多端形态与安全区</h3>
+          <p>
+            一套工程覆盖手机、折叠屏、平板与 2in1 电脑，自动注入 <code>--native-safe-*</code> 安全区变量，并提供桌面窗口管理与响应式断点事件。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. NATIVE API CODE SHOWCASE -->
+  <section class="ch-band ch-band-tinted">
+    <div class="ch-container ch-split">
+      <div class="ch-split-text">
+        <span class="ch-kicker">统一开发体验</span>
+        <h2>使用熟悉的 Capacitor API 调用鸿蒙系统能力</h2>
+        <p>
+          前端代码无需为鸿蒙单独改写。直接引入标准插件即可调用 ArkUI 原生弹窗、华为 Scan Kit 扫码、文件沙箱存储、本地与推送通知以及桌面窗口控制。
+        </p>
+
+        <ul class="ch-feature-list">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>内置 5 个运行时核心插件与 26 个官方插件 HAR</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>提供 React 18 与 Vue 3（Ionic 8）双框架示例工程</span>
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>在线交互实验室可实时预览组件效果与桥接协议</span>
+          </li>
+        </ul>
+
+        <div class="ch-inline-links">
+          <a class="ch-text-link" href="/playground/">打开交互式组件实验室 →</a>
+          <a class="ch-text-link" href="/getting-started/architecture/">阅读架构文档 →</a>
+        </div>
+      </div>
+
+      <div class="ch-split-media">
+        <div class="ch-code-panel">
+          <div class="ch-code-caption">example.ts</div>
+          <pre class="ch-code-block"><code><span class="tk-kw">import</span> {'{'} Dialog {'}'} <span class="tk-kw">from</span> <span class="tk-str">'@capacitor/dialog'</span>;
+<span class="tk-kw">import</span> {'{'} BarcodeScanner {'}'} <span class="tk-kw">from</span> <span class="tk-str">'@capacitor/barcode-scanner'</span>;
+<span class="tk-kw">import</span> {'{'} OhosWindow {'}'} <span class="tk-kw">from</span> <span class="tk-str">'@ohos-capacitor/ohos-window'</span>;
+
+<span class="tk-cm">// 原生 ArkUI 输入框弹窗</span>
+<span class="tk-kw">const</span> {'{'} value {'}'} = <span class="tk-kw">await</span> Dialog.<span class="tk-fn">prompt</span>({'{'}
+  title: <span class="tk-str">'设备登记'</span>,
+  inputPlaceholder: <span class="tk-str">'请输入编号'</span>,
+{'}'});
+
+<span class="tk-cm">// 拉起系统 Scan Kit 扫码</span>
+<span class="tk-kw">const</span> scan = <span class="tk-kw">await</span> BarcodeScanner.<span class="tk-fn">scanBarcode</span>({'{'}
+  hint: <span class="tk-num">17</span>,
+{'}'});
+
+<span class="tk-cm">// 查询当前多端断点与窗口状态</span>
+<span class="tk-kw">const</span> metrics = <span class="tk-kw">await</span> OhosWindow.<span class="tk-fn">getWindowMetrics</span>();</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 31 PLUGINS DIRECTORY -->
+  <section class="ch-band">
+    <div class="ch-container">
+      <div class="ch-section-head ch-section-head-row">
+        <div>
+          <span class="ch-kicker">插件生态</span>
+          <h2>31 个纯 ArkTS 鸿蒙插件</h2>
+          <p>覆盖界面交互、硬件传感器、系统通知、文件传输、热更新与 2in1 桌面窗口。</p>
+        </div>
+        <a class="ch-btn ch-btn-outline" href="/plugins/overview/">浏览全部插件 →</a>
+      </div>
+
+      <div class="ch-plugin-groups">
+        {pluginGroups.map((group) => (
+          <div class="ch-plugin-col">
+            <h3>{group.title}</h3>
+            <ul>
+              {group.items.map((item) => (
+                <li>
+                  <a href={item.href}>
+                    <strong>{item.name}</strong>
+                    <span>{item.detail}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. FOOTER CTA -->
+  <section class="ch-footer-cta">
+    <div class="ch-container ch-footer-inner">
+      <div>
+        <h2>开始构建你的鸿蒙跨端应用</h2>
+        <p>完整文档同时提供 Markdown 与 llms.txt 索引，便于开发者阅读与 AI 工具检索。</p>
+      </div>
+      <div class="ch-footer-links">
+        <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">阅读快速开始</a>
+        <a class="ch-btn ch-btn-outline" href="/llms.txt">llms.txt</a>
+        <a class="ch-btn ch-btn-outline" href="/llms-full.txt">llms-full.txt</a>
+      </div>
+    </div>
+  </section>
+</div>

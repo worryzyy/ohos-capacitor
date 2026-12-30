@@ -1,0 +1,104 @@
+---
+title: "Filesystem 插件"
+description: "应用沙箱文件读写、目录管理、UTF-8/Base64 编解码与防路径穿越校验。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="filesystem" />
+
+> **包名**：`@ohos-capacitor/filesystem`（`v0.1.0`）  
+> **上游别名**：`@capacitor/filesystem`  
+> **ArkTS 插件类**：`filesystem`  
+> **底层鸿蒙 Kit**：`@kit.CoreFileKit (fileIo / fs)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/filesystem
+npx ohos-cap sync
+```
+
+
+
+## 枚举常量（Enums）
+
+### `Directory`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Documents` | `"DOCUMENTS"` |
+| `Data` | `"DATA"` |
+| `Library` | `"LIBRARY"` |
+| `Cache` | `"CACHE"` |
+| `External` | `"EXTERNAL"` |
+| `ExternalStorage` | `"EXTERNAL_STORAGE"` |
+
+### `Encoding`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `UTF8` | `"utf8"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum Directory {
+  Documents = "DOCUMENTS",
+  Data = "DATA",
+  Library = "LIBRARY",
+  Cache = "CACHE",
+  External = "EXTERNAL",
+  ExternalStorage = "EXTERNAL_STORAGE",
+}
+
+export enum Encoding {
+  UTF8 = "utf8",
+}
+
+export interface ReadFileOptions { path: string; directory?: Directory; encoding?: Encoding; }
+export interface ReadFileResult { data: string; }
+export interface WriteFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; recursive?: boolean; }
+export interface WriteFileResult { uri: string; }
+export interface AppendFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; }
+export interface DeleteFileOptions { path: string; directory?: Directory; }
+export interface MkdirOptions { path: string; directory?: Directory; recursive?: boolean; }
+export interface RmdirOptions { path: string; directory?: Directory; recursive?: boolean; }
+export interface ReaddirOptions { path: string; directory?: Directory; }
+export interface FileInfo { name: string; type: "file" | "directory"; size: number; ctime?: number; mtime?: number; uri: string; }
+export interface ReaddirResult { files: FileInfo[]; }
+export interface GetUriOptions { path: string; directory?: Directory; }
+export interface GetUriResult { uri: string; }
+export interface StatOptions { path: string; directory?: Directory; }
+export interface StatResult { type: "file" | "directory"; size: number; ctime?: number; mtime?: number; uri: string; }
+export interface RenameOptions { from: string; to: string; directory?: Directory; toDirectory?: Directory; }
+export interface CopyOptions { from: string; to: string; directory?: Directory; toDirectory?: Directory; }
+export interface CopyResult { uri: string; }
+
+export interface FilesystemPlugin {
+  readFile(options: ReadFileOptions): Promise<ReadFileResult>;
+  writeFile(options: WriteFileOptions): Promise<WriteFileResult>;
+  appendFile(options: AppendFileOptions): Promise<void>;
+  deleteFile(options: DeleteFileOptions): Promise<void>;
+  mkdir(options: MkdirOptions): Promise<void>;
+  rmdir(options: RmdirOptions): Promise<void>;
+  readdir(options: ReaddirOptions): Promise<ReaddirResult>;
+  getUri(options: GetUriOptions): Promise<GetUriResult>;
+  stat(options: StatOptions): Promise<StatResult>;
+  rename(options: RenameOptions): Promise<void>;
+  copy(options: CopyOptions): Promise<CopyResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/filesystem/ohos/src/main/ets/FilesystemPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/filesystem.md)

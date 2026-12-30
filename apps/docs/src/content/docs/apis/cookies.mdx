@@ -1,0 +1,56 @@
+---
+title: "CapacitorCookies (内置核心插件)"
+description: "内置原生 Cookie 管理器，桥接 ArkWeb WebCookieManager 实现 Cookie 读写与清理。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="cookies" />
+
+> **插件类型**：`@ohos-capacitor/runtime` 内置核心插件（随运行时自动注册）  
+> **上游协议对应**：`@capacitor/core (CapacitorCookies)`  
+> **底层鸿蒙 Kit**：`@kit.ArkWeb (webview.WebCookieManager)`  
+> **所需权限**：`无需额外权限`
+
+## 概述
+
+内置原生 Cookie 管理器，桥接 ArkWeb WebCookieManager 实现 Cookie 读写与清理。
+
+## 快速使用
+
+```ts
+import { CapacitorCookies } from '@capacitor/core';
+
+await CapacitorCookies.setCookie({
+  url: 'https://api.example.com',
+  key: 'session_id',
+  value: 'token_value',
+});
+```
+
+## 方法（Methods）
+
+| 方法签名 | 说明 |
+| :--- | :--- |
+| `getCookies(options?: GetCookieOptions): Promise<Record<string, string>>` | 读取指定 URL 下的 Cookie 键值表 |
+| `setCookie(options: SetCookieOptions): Promise<void>` | 写入指定 URL 的原生 Cookie |
+| `deleteCookie(options: DeleteCookieOptions): Promise<void>` | 删除单个 Cookie 键 |
+| `clearCookies(options: ClearCookieOptions): Promise<void>` | 清空指定 URL 下的全部 Cookie |
+| `clearAllCookies(): Promise<void>` | 清空应用 ArkWeb 全部 Cookie |
+
+## 参数与配置（Options）
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 否 | 目标 Cookie 域名 URL |
+| `key` | `string` | 是 | Cookie 键名（setCookie / deleteCookie） |
+| `value` | `string` | 是 | Cookie 值（setCookie） |
+| `path` | `string` | 否 | Cookie 生效路径，默认 / |
+| `expires` | `string` | 否 | 过期时间字符串 |
+
+## 相关文档
+
+- [查看全部 31 个纯 ArkTS 插件总览](/plugins/overview/)
+- [前往交互式组件实验室](/playground/)

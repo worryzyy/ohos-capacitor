@@ -1,0 +1,108 @@
+---
+title: "ActionSheet 插件"
+description: "对齐 Capacitor ActionSheet v8.1：支持副标题 message、可滚动多选项与点击蒙层 cancelable 返回。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="action-sheet" />
+
+> **包名**：`@ohos-capacitor/action-sheet`（`v0.1.0`）  
+> **上游别名**：`@capacitor/action-sheet`  
+> **ArkTS 插件类**：`action-sheet`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (ComponentContent 底部操作面板)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/action-sheet
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `showActions` | `showActions(options: ShowActionsOptions): Promise<ShowActionsResult>` | 调用原生 showActions 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ActionSheetButton`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 是 | 标题文本 |
+| `style` | `ActionSheetButtonStyle` | 否 | 外观风格枚举值 |
+| `icon` | `string` | 否 | 图标标识 |
+
+### `ShowActionsOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 是 | 标题文本 |
+| `message` | `string` | 否 | 主体提示或描述内容 |
+| `options` | `ActionSheetButton[]` | 是 | 操作选项列表 |
+| `cancelable` | `boolean` | 否 | If true, dismissing outside cancels and returns `{ index: -1, canceled: true }` (default: false). |
+
+### `ShowActionsResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `index` | `number` | 是 | 用户点击的选项索引（取消时为 -1） |
+| `canceled` | `boolean` | 是 | 用户是否取消操作 |
+
+## 枚举常量（Enums）
+
+### `ActionSheetButtonStyle`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Default` | `"DEFAULT"` |
+| `Destructive` | `"DESTRUCTIVE"` |
+| `Cancel` | `"CANCEL"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum ActionSheetButtonStyle {
+  Default = "DEFAULT",
+  Destructive = "DESTRUCTIVE",
+  Cancel = "CANCEL",
+}
+
+export interface ActionSheetButton {
+  title: string;
+  style?: ActionSheetButtonStyle;
+  icon?: string;
+}
+
+export interface ShowActionsOptions {
+  title: string;
+  message?: string;
+  options: ActionSheetButton[];
+  /** If true, dismissing outside cancels and returns `{ index: -1, canceled: true }` (default: false). */
+  cancelable?: boolean;
+}
+
+export interface ShowActionsResult {
+  index: number;
+  canceled: boolean;
+}
+
+export interface ActionSheetPlugin {
+  showActions(options: ShowActionsOptions): Promise<ShowActionsResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/action-sheet/ohos/src/main/ets/ActionSheetPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/action-sheet.md)

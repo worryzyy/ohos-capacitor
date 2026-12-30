@@ -1,0 +1,104 @@
+---
+title: "Camera 插件"
+description: "使用系统拍照与相册选择器实现零权限拍照、选图与图片格式返回。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="camera" />
+
+> **包名**：`@ohos-capacitor/camera`（`v0.1.0`）  
+> **上游别名**：`@capacitor/camera`  
+> **ArkTS 插件类**：`camera`  
+> **底层鸿蒙 Kit**：`@kit.CameraKit (cameraPicker) + @kit.MediaLibraryKit (PhotoViewPicker)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/camera
+npx ohos-cap sync
+```
+
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ImageOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `quality` | `number` | 否 | 配置或返回字段 |
+| `resultType` | `CameraResultType \| string` | 是 | 配置或返回字段 |
+| `source` | `CameraSource \| string` | 否 | 配置或返回字段 |
+| `direction` | `CameraDirection \| string` | 否 | 配置或返回字段 |
+
+### `Photo`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `base64String` | `string` | 否 | 配置或返回字段 |
+| `dataUrl` | `string` | 否 | 配置或返回字段 |
+| `path` | `string` | 否 | 沙箱内文件路径 |
+| `webPath` | `string` | 否 | 配置或返回字段 |
+| `format` | `string` | 是 | 识别到的条码格式 |
+| `saved` | `boolean` | 是 | 配置或返回字段 |
+
+## 枚举常量（Enums）
+
+### `CameraResultType`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Uri` | `"uri"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum CameraResultType { Uri = "uri", Base64 = "base64", DataUrl = "dataUrl" }
+export enum CameraSource { Prompt = "PROMPT", Camera = "CAMERA", Photos = "PHOTOS" }
+export enum CameraDirection { Rear = "REAR", Front = "FRONT" }
+export interface ImageOptions {
+  quality?: number;
+  resultType: CameraResultType | string;
+  source?: CameraSource | string;
+  direction?: CameraDirection | string;
+}
+
+export interface ImageOptions {
+  quality?: number;
+  resultType: CameraResultType | string;
+  source?: CameraSource | string;
+  direction?: CameraDirection | string;
+}
+
+export interface Photo {
+  base64String?: string;
+  dataUrl?: string;
+  path?: string;
+  webPath?: string;
+  format: string;
+  saved: boolean;
+}
+
+export interface GalleryPhoto { path?: string; webPath?: string; format: string; }
+export interface GalleryPhotos { photos: GalleryPhoto[]; }
+export interface CameraPermissionStatus { camera: string; photos: string; }
+export interface CameraPlugin {
+  getPhoto(options: ImageOptions): Promise<Photo>;
+  pickImages(options?: { limit?: number }): Promise<GalleryPhotos>;
+  checkPermissions(): Promise<CameraPermissionStatus>;
+  requestPermissions(): Promise<CameraPermissionStatus>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/camera/ohos/src/main/ets/CameraPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/camera.md)

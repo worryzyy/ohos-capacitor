@@ -1,0 +1,203 @@
+---
+title: "BarcodeScanner 插件"
+description: "映射全部 17 种 Html5QrcodeSupportedFormats + ALL(17) 至华为系统 Scan Kit，无需相机权限。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="barcode-scanner" />
+
+> **包名**：`@ohos-capacitor/barcode-scanner`（`v0.1.0`）  
+> **上游别名**：`@capacitor/barcode-scanner`  
+> **ArkTS 插件类**：`barcode-scanner`  
+> **底层鸿蒙 Kit**：`@kit.ScanKit (scanBarcode / scanCore.ScanType)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/barcode-scanner
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `scanBarcode` | `scanBarcode(options: CapacitorBarcodeScannerOptions): Promise<CapacitorBarcodeScannerScanResult>` | 调用原生 scanBarcode 方法 |
+| `isSupported` | `isSupported(): Promise<{ supported: boolean }>` | 调用原生 isSupported 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `CapacitorBarcodeScannerOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `hint` | `CapacitorBarcodeScannerTypeHint` | 是 | 期望识别的条码格式枚举（17 表示全部格式） |
+| `scanInstructions` | `string` | 否 | 扫码界面提示文案 |
+| `scanButton` | `boolean` | 否 | 是否显示手动扫码按钮 |
+| `scanText` | `string` | 否 | 配置或返回字段 |
+| `cameraDirection` | `CapacitorBarcodeScannerCameraDirection` | 否 | 摄像头方向（前置 / 后置） |
+| `scanOrientation` | `CapacitorBarcodeScannerScanOrientation` | 否 | 配置或返回字段 |
+| `cancelButtonAccessibilityLabel` | `string` | 否 | 配置或返回字段 |
+| `torchButtonOnAccessibilityLabel` | `string` | 否 | 配置或返回字段 |
+| `torchButtonOffAccessibilityLabel` | `string` | 否 | 配置或返回字段 |
+| `android` | `{` | 否 | 配置或返回字段 |
+| `scanningLibrary` | `CapacitorBarcodeScannerAndroidScanningLibrary` | 否 | 配置或返回字段 |
+| `web` | `{` | 否 | 配置或返回字段 |
+| `showCameraSelection` | `boolean` | 否 | 配置或返回字段 |
+| `scannerFPS` | `number` | 否 | 配置或返回字段 |
+| `enableMultiMode` | `boolean` | 否 | HarmonyOS extension: enable multi-barcode selection in Scan Kit UI. |
+| `enableAlbum` | `boolean` | 否 | HarmonyOS extension: allow scanning from system photo album (default: true). |
+
+### `CapacitorBarcodeScannerScanResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `ScanResult` | `string` | 是 | 识别到的条码字符串结果 |
+| `format` | `CapacitorBarcodeScannerTypeHint` | 是 | 识别到的条码格式 |
+
+## 枚举常量（Enums）
+
+### `Html5QrcodeSupportedFormats`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `QR_CODE` | `0` |
+| `AZTEC` | `1` |
+| `CODABAR` | `2` |
+| `CODE_39` | `3` |
+| `CODE_93` | `4` |
+| `CODE_128` | `5` |
+| `DATA_MATRIX` | `6` |
+| `MAXICODE` | `7` |
+| `ITF` | `8` |
+| `EAN_13` | `9` |
+| `EAN_8` | `10` |
+| `PDF_417` | `11` |
+| `RSS_14` | `12` |
+| `RSS_EXPANDED` | `13` |
+| `UPC_A` | `14` |
+| `UPC_E` | `15` |
+| `UPC_EAN_EXTENSION` | `16` |
+
+### `CapacitorBarcodeScannerTypeHintALLOption`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `ALL` | `17` |
+
+### `CapacitorBarcodeScannerCameraDirection`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `BACK` | `1` |
+| `FRONT` | `2` |
+
+### `CapacitorBarcodeScannerScanOrientation`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `PORTRAIT` | `1` |
+| `LANDSCAPE` | `2` |
+| `ADAPTIVE` | `3` |
+
+### `CapacitorBarcodeScannerAndroidScanningLibrary`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `ZXING` | `"zxing"` |
+| `MLKIT` | `"mlkit"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum Html5QrcodeSupportedFormats {
+  QR_CODE = 0,
+  AZTEC = 1,
+  CODABAR = 2,
+  CODE_39 = 3,
+  CODE_93 = 4,
+  CODE_128 = 5,
+  DATA_MATRIX = 6,
+  MAXICODE = 7,
+  ITF = 8,
+  EAN_13 = 9,
+  EAN_8 = 10,
+  PDF_417 = 11,
+  RSS_14 = 12,
+  RSS_EXPANDED = 13,
+  UPC_A = 14,
+  UPC_E = 15,
+  UPC_EAN_EXTENSION = 16,
+}
+
+export enum CapacitorBarcodeScannerTypeHintALLOption {
+  ALL = 17,
+}
+
+export enum CapacitorBarcodeScannerCameraDirection {
+  BACK = 1,
+  FRONT = 2,
+}
+
+export enum CapacitorBarcodeScannerScanOrientation {
+  PORTRAIT = 1,
+  LANDSCAPE = 2,
+  ADAPTIVE = 3,
+}
+
+export enum CapacitorBarcodeScannerAndroidScanningLibrary {
+  ZXING = "zxing",
+  MLKIT = "mlkit",
+}
+
+export type CapacitorBarcodeScannerTypeHint =
+  | Html5QrcodeSupportedFormats
+  | CapacitorBarcodeScannerTypeHintALLOption;
+
+export interface CapacitorBarcodeScannerOptions {
+  hint: CapacitorBarcodeScannerTypeHint;
+  scanInstructions?: string;
+  scanButton?: boolean;
+  scanText?: string;
+  cameraDirection?: CapacitorBarcodeScannerCameraDirection;
+  scanOrientation?: CapacitorBarcodeScannerScanOrientation;
+  cancelButtonAccessibilityLabel?: string;
+  torchButtonOnAccessibilityLabel?: string;
+  torchButtonOffAccessibilityLabel?: string;
+  android?: {
+    scanningLibrary?: CapacitorBarcodeScannerAndroidScanningLibrary;
+  };
+  web?: {
+    showCameraSelection?: boolean;
+    scannerFPS?: number;
+  };
+  /** HarmonyOS extension: enable multi-barcode selection in Scan Kit UI. */
+  enableMultiMode?: boolean;
+  /** HarmonyOS extension: allow scanning from system photo album (default: true). */
+  enableAlbum?: boolean;
+}
+
+export interface CapacitorBarcodeScannerScanResult {
+  ScanResult: string;
+  format: CapacitorBarcodeScannerTypeHint;
+}
+
+export interface BarcodeScannerPlugin {
+  scanBarcode(options: CapacitorBarcodeScannerOptions): Promise<CapacitorBarcodeScannerScanResult>;
+  isSupported(): Promise<{ supported: boolean }>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/barcode-scanner/ohos/src/main/ets/BarcodeScannerPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/barcode-scanner.md)

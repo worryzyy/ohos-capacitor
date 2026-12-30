@@ -1,0 +1,107 @@
+---
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import Search from '@astrojs/starlight/components/Search.astro';
+import SocialIcons from '@astrojs/starlight/components/SocialIcons.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+const currentPath = Astro.url.pathname;
+const navItems = [
+  { label: '快速开始', href: '/getting-started/overview/', match: '/getting-started/' },
+  { label: '深度指南', href: '/guides/one-multi/', match: '/guides/' },
+  { label: '31 个插件', href: '/plugins/overview/', match: '/plugins/' },
+  { label: '组件实验室', href: '/playground/', match: '/playground' },
+  { label: 'Ionic 组件', href: '/ionic-ui/', match: '/ionic-ui' },
+  { label: 'CLI 参考', href: '/cli/reference/', match: '/cli/' },
+];
+---
+
+<div class="ohos-header-bar sl-flex">
+  <div class="title-wrapper sl-flex">
+    <SiteTitle />
+  </div>
+
+  <nav class="ohos-top-nav" aria-label="主导航">
+    {navItems.map((item) => {
+      const isActive =
+        currentPath.startsWith(item.match) ||
+        (item.match === '/plugins/' && currentPath.startsWith('/apis/'));
+      return (
+        <a href={item.href} class:list={['ohos-nav-link', { 'is-active': isActive }]}>
+          {item.label}
+        </a>
+      );
+    })}
+  </nav>
+
+  <div class="ohos-header-right sl-flex">
+    <Search />
+    <div class="sl-hidden md:sl-flex right-group">
+      <div class="sl-flex social-icons">
+        <SocialIcons />
+      </div>
+      <ThemeSelect />
+    </div>
+  </div>
+</div>
+
+<style>
+  .ohos-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 100%;
+    width: 100%;
+  }
+  .title-wrapper {
+    flex-shrink: 0;
+    overflow: clip;
+    padding: 0.25rem;
+    margin: -0.25rem;
+  }
+  .ohos-top-nav {
+    display: none;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: 0.5rem;
+  }
+  .ohos-nav-link {
+    padding: 0.4rem 0.78rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+  .ohos-nav-link:hover {
+    color: var(--sl-color-text);
+    background: var(--sl-color-gray-6);
+  }
+  .ohos-nav-link.is-active {
+    color: var(--sl-color-accent);
+    background: rgba(10, 132, 255, 0.12);
+  }
+  .ohos-header-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-inline-start: auto;
+  }
+  .right-group,
+  .social-icons {
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .social-icons::after {
+    content: '';
+    height: 1.4rem;
+    border-inline-end: 1px solid var(--sl-color-gray-5);
+  }
+  @media (min-width: 64rem) {
+    .ohos-top-nav {
+      display: flex;
+    }
+  }
+</style>

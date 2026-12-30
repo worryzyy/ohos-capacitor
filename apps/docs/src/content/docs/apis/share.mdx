@@ -1,0 +1,48 @@
+---
+title: "Share 插件"
+description: "拉起系统原生分享面板，支持文本、链接与文件分享。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="share" />
+
+> **包名**：`@ohos-capacitor/share`（`v0.1.0`）  
+> **上游别名**：`@capacitor/share`  
+> **ArkTS 插件类**：`share`  
+> **底层鸿蒙 Kit**：`@kit.ShareKit (systemShare)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/share
+npx ohos-cap sync
+```
+
+
+
+
+## TypeScript 类型声明
+
+```ts
+export interface ShareOptions { title?: string; text?: string; url?: string; dialogTitle?: string; }
+export interface ShareResult { activityType?: string; }
+export interface CanShareResult { value: boolean; }
+export interface SharePlugin {
+  canShare(): Promise<CanShareResult>;
+  share(options: ShareOptions): Promise<ShareResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/share/ohos/src/main/ets/SharePlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/share.md)

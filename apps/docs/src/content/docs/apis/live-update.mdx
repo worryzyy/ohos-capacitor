@@ -1,0 +1,166 @@
+---
+title: "LiveUpdate 插件"
+description: "流式 .zip 资源包下载、SHA-256 差分文件复用与 notifyAppReady() 启动回滚守卫。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="live-update" />
+
+> **包名**：`@ohos-capacitor/live-update`（`v0.1.0`）  
+> **上游别名**：`@ohos-capacitor/live-update`  
+> **ArkTS 插件类**：`live-update`  
+> **底层鸿蒙 Kit**：`@kit.NetworkKit + @kit.BasicServicesKit (zlib) + @kit.CryptoArchitectureKit`  
+> **所需权限**：`ohos.permission.INTERNET`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/live-update
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `download` | `download(options: DownloadZipOptions): Promise<{ version: string }>` | Download & extract a `.zip` OTA bundle (`@capgo/capacitor-updater` compatible) |
+| `downloadManifest` | `downloadManifest(options: DownloadManifestOptions): Promise<DownloadManifestResult>` | Differential manifest download reusing unchanged files via SHA-256 |
+| `set` | `set(options: SetBundleOptions): Promise<{ version: string }>` | 调用原生 set 方法 |
+| `reload` | `reload(): Promise<void>` | 调用原生 reload 方法 |
+| `reset` | `reset(options?: ResetOptions): Promise<void>` | 调用原生 reset 方法 |
+| `current` | `current(): Promise<CurrentBundleResult>` | 调用原生 current 方法 |
+| `list` | `list(): Promise<ListBundlesResult>` | 调用原生 list 方法 |
+| `delete` | `delete(options: { version: string }): Promise<void>` | 调用原生 delete 方法 |
+| `notifyAppReady` | `notifyAppReady(): Promise<{ version: string }>` | 调用原生 notifyAppReady 方法 |
+| `addListener` | `addListener(eventName: "download", listenerFunc: (progress: { version: string; percent: number }) => void,): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | 调用原生 removeAllListeners 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `DownloadZipOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | HTTPS URL to `.zip` web bundle containing `index.html` at root |
+| `version` | `string` | 是 | 资源包版本号 |
+| `checksum` | `string` | 否 | Optional SHA-256 hex digest of the `.zip` archive |
+| `sha256` | `string` | 否 | SHA-256 校验值 |
+
+### `DownloadManifestOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` |
+
+### `DownloadManifestResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `version` | `string` | 是 | 资源包版本号 |
+| `fileCount` | `number` | 是 | 总文件数 |
+| `reusedCount` | `number` | 是 | 差分复用文件数 |
+
+### `SetBundleOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `version` | `string` | 是 | 资源包版本号 |
+| `reload` | `boolean` | 否 | 切换后是否立即重新加载 WebView |
+
+### `ResetOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `reload` | `boolean` | 否 | 切换后是否立即重新加载 WebView |
+
+### `CurrentBundleResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `version` | `string` | 是 | 资源包版本号 |
+| `basePath` | `string` | 是 | 当前激活目录路径 |
+
+### `ListBundlesResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `bundles` | `string[]` | 是 | 已下载版本列表 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface DownloadZipOptions {
+  /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
+  url: string;
+  version: string;
+  /** Optional SHA-256 hex digest of the `.zip` archive */
+  checksum?: string;
+  sha256?: string;
+}
+
+export interface DownloadManifestOptions {
+  /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` */
+  url: string;
+}
+
+export interface DownloadManifestResult {
+  version: string;
+  fileCount: number;
+  reusedCount: number;
+}
+
+export interface SetBundleOptions {
+  version: string;
+  reload?: boolean;
+}
+
+export interface ResetOptions {
+  reload?: boolean;
+}
+
+export interface CurrentBundleResult {
+  version: string;
+  basePath: string;
+}
+
+export interface ListBundlesResult {
+  bundles: string[];
+}
+
+export interface PluginListenerHandle {
+  remove(): Promise<void>;
+}
+
+export interface LiveUpdatePlugin {
+  /** Download & extract a `.zip` OTA bundle (`@capgo/capacitor-updater` compatible) */
+  download(options: DownloadZipOptions): Promise<{ version: string }>;
+  /** Differential manifest download reusing unchanged files via SHA-256 */
+  downloadManifest(options: DownloadManifestOptions): Promise<DownloadManifestResult>;
+  set(options: SetBundleOptions): Promise<{ version: string }>;
+  reload(): Promise<void>;
+  reset(options?: ResetOptions): Promise<void>;
+  current(): Promise<CurrentBundleResult>;
+  list(): Promise<ListBundlesResult>;
+  delete(options: { version: string }): Promise<void>;
+  notifyAppReady(): Promise<{ version: string }>;
+  addListener(
+    eventName: "download",
+    listenerFunc: (progress: { version: string; percent: number }) => void,
+  ): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/live-update/ohos/src/main/ets/LiveUpdatePlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/live-update.md)

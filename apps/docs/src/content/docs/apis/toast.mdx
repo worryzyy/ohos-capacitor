@@ -1,0 +1,64 @@
+---
+title: "Toast 插件"
+description: "调用鸿蒙原生 PromptAction 渲染系统轻量提示条。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="toast" />
+
+> **包名**：`@ohos-capacitor/toast`（`v0.1.0`）  
+> **上游别名**：`@capacitor/toast`  
+> **ArkTS 插件类**：`toast`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (uiContext.getPromptAction().showToast)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/toast
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `show` | `show(options: ShowOptions): Promise<void>` | 调用原生 show 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ShowOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `text` | `string` | 是 | 显示文本内容 |
+| `duration` | `"short" \| "long"` | 否 | 显示时长（short / long） |
+| `position` | `"top" \| "center" \| "bottom"` | 否 | 显示位置（top / center / bottom） |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface ShowOptions {
+  text: string;
+  duration?: "short" | "long";
+  position?: "top" | "center" | "bottom";
+}
+
+export interface ToastPlugin {
+  show(options: ShowOptions): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/toast/ohos/src/main/ets/ToastPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/toast.md)

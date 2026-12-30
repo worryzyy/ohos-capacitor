@@ -1,0 +1,3218 @@
+{
+  "http": {
+    "name": "CapacitorHttp",
+    "packageName": "@ohos-capacitor/runtime",
+    "upstream": "@capacitor/core (CapacitorHttp)",
+    "kit": "@kit.NetworkKit (http)",
+    "permissions": [
+      "ohos.permission.INTERNET"
+    ],
+    "methods": [
+      {
+        "name": "request",
+        "signature": "request(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起任意 HTTP 方法请求（GET/POST/PUT/PATCH/DELETE）"
+      },
+      {
+        "name": "get",
+        "signature": "get(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起原生 HTTP GET 请求"
+      },
+      {
+        "name": "post",
+        "signature": "post(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起原生 HTTP POST 请求"
+      },
+      {
+        "name": "put",
+        "signature": "put(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起原生 HTTP PUT 请求"
+      },
+      {
+        "name": "patch",
+        "signature": "patch(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起原生 HTTP PATCH 请求"
+      },
+      {
+        "name": "delete",
+        "signature": "delete(options: HttpOptions): Promise<HttpResponse>",
+        "description": "发起原生 HTTP DELETE 请求"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "CapacitorHttpOptions",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": true,
+            "description": "目标请求地址（HTTPS 或白名单内地址）"
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "required": false,
+            "description": "HTTP 方法，默认 GET"
+          },
+          {
+            "name": "headers",
+            "type": "Record<string, string>",
+            "required": false,
+            "description": "自定义请求头"
+          },
+          {
+            "name": "params",
+            "type": "Record<string, string>",
+            "required": false,
+            "description": "URL 查询参数"
+          },
+          {
+            "name": "data",
+            "type": "any",
+            "required": false,
+            "description": "请求体载荷"
+          },
+          {
+            "name": "connectTimeout",
+            "type": "number",
+            "required": false,
+            "description": "连接超时时间（毫秒）"
+          },
+          {
+            "name": "readTimeout",
+            "type": "number",
+            "required": false,
+            "description": "读取超时时间（毫秒）"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "cookies": {
+    "name": "CapacitorCookies",
+    "packageName": "@ohos-capacitor/runtime",
+    "upstream": "@capacitor/core (CapacitorCookies)",
+    "kit": "@kit.ArkWeb (webview.WebCookieManager)",
+    "permissions": [
+      "无需额外权限"
+    ],
+    "methods": [
+      {
+        "name": "getCookies",
+        "signature": "getCookies(options?: GetCookieOptions): Promise<Record<string, string>>",
+        "description": "读取指定 URL 下的 Cookie 键值表"
+      },
+      {
+        "name": "setCookie",
+        "signature": "setCookie(options: SetCookieOptions): Promise<void>",
+        "description": "写入指定 URL 的原生 Cookie"
+      },
+      {
+        "name": "deleteCookie",
+        "signature": "deleteCookie(options: DeleteCookieOptions): Promise<void>",
+        "description": "删除单个 Cookie 键"
+      },
+      {
+        "name": "clearCookies",
+        "signature": "clearCookies(options: ClearCookieOptions): Promise<void>",
+        "description": "清空指定 URL 下的全部 Cookie"
+      },
+      {
+        "name": "clearAllCookies",
+        "signature": "clearAllCookies(): Promise<void>",
+        "description": "清空应用 ArkWeb 全部 Cookie"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "CapacitorCookiesOptions",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": false,
+            "description": "目标 Cookie 域名 URL"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": true,
+            "description": "Cookie 键名（setCookie / deleteCookie）"
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "required": true,
+            "description": "Cookie 值（setCookie）"
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "required": false,
+            "description": "Cookie 生效路径，默认 /"
+          },
+          {
+            "name": "expires",
+            "type": "string",
+            "required": false,
+            "description": "过期时间字符串"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "system-bars": {
+    "name": "SystemBars",
+    "packageName": "@ohos-capacitor/runtime",
+    "upstream": "@capacitor/core (SystemBars)",
+    "kit": "@kit.ArkUI (window.Window)",
+    "permissions": [
+      "无需额外权限"
+    ],
+    "methods": [
+      {
+        "name": "setStyle",
+        "signature": "setStyle(options: SystemBarsStyleOptions): Promise<void>",
+        "description": "设置状态栏与导航条前景色风格"
+      },
+      {
+        "name": "show",
+        "signature": "show(options?: SystemBarsVisibilityOptions): Promise<void>",
+        "description": "显示系统栏"
+      },
+      {
+        "name": "hide",
+        "signature": "hide(options?: SystemBarsVisibilityOptions): Promise<void>",
+        "description": "隐藏系统栏进入沉浸全屏"
+      },
+      {
+        "name": "setAnimation",
+        "signature": "setAnimation(options: SystemBarsAnimationOptions): Promise<void>",
+        "description": "配置系统栏显隐动画"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "SystemBarsOptions",
+        "fields": [
+          {
+            "name": "style",
+            "type": "'LIGHT' | 'DARK' | 'DEFAULT'",
+            "required": true,
+            "description": "状态栏前景色风格"
+          },
+          {
+            "name": "bar",
+            "type": "'StatusBar' | 'NavigationBar'",
+            "required": false,
+            "description": "指定操作的系统栏类型"
+          },
+          {
+            "name": "animation",
+            "type": "'NONE' | 'FADE'",
+            "required": false,
+            "description": "系统栏显隐动画模式"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "webview": {
+    "name": "WebView",
+    "packageName": "@ohos-capacitor/runtime",
+    "upstream": "@capacitor/core (WebView)",
+    "kit": "@kit.ArkWeb + LocalSchemeHandler",
+    "permissions": [
+      "无需额外权限"
+    ],
+    "methods": [
+      {
+        "name": "setServerBasePath",
+        "signature": "setServerBasePath(options: { path: string }): Promise<void>",
+        "description": "切换本地静态资源托管根目录"
+      },
+      {
+        "name": "getServerBasePath",
+        "signature": "getServerBasePath(): Promise<{ path: string }>",
+        "description": "获取当前生效的资源根目录"
+      },
+      {
+        "name": "persistServerBasePath",
+        "signature": "persistServerBasePath(): Promise<void>",
+        "description": "持久化当前路径供下次冷启动生效"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "WebViewOptions",
+        "fields": [
+          {
+            "name": "path",
+            "type": "string",
+            "required": true,
+            "description": "沙箱内合法静态资源目录路径"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "console": {
+    "name": "Console",
+    "packageName": "@ohos-capacitor/runtime",
+    "upstream": "@capacitor/core (Console)",
+    "kit": "@kit.PerformanceAnalysisKit (hilog)",
+    "permissions": [
+      "无需额外权限"
+    ],
+    "methods": [
+      {
+        "name": "log",
+        "signature": "log(options: { level: string; message: string }): Promise<void>",
+        "description": "按级别写入鸿蒙 hilog"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ConsoleOptions",
+        "fields": [
+          {
+            "name": "level",
+            "type": "'debug' | 'info' | 'warn' | 'error'",
+            "required": true,
+            "description": "日志级别"
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "required": true,
+            "description": "日志文本内容"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "action-sheet": {
+    "name": "ActionSheet",
+    "packageName": "@ohos-capacitor/action-sheet",
+    "upstream": "@capacitor/action-sheet",
+    "kit": "@kit.ArkUI (ComponentContent 底部操作面板)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "showActions",
+        "signature": "showActions(options: ShowActionsOptions): Promise<ShowActionsResult>",
+        "description": "调用原生 showActions 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ActionSheetButton",
+        "fields": [
+          {
+            "name": "title",
+            "required": true,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "style",
+            "required": false,
+            "type": "ActionSheetButtonStyle",
+            "description": "外观风格枚举值"
+          },
+          {
+            "name": "icon",
+            "required": false,
+            "type": "string",
+            "description": "图标标识"
+          }
+        ]
+      },
+      {
+        "name": "ShowActionsOptions",
+        "fields": [
+          {
+            "name": "title",
+            "required": true,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "message",
+            "required": false,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          },
+          {
+            "name": "options",
+            "required": true,
+            "type": "ActionSheetButton[]",
+            "description": "操作选项列表"
+          },
+          {
+            "name": "cancelable",
+            "required": false,
+            "type": "boolean",
+            "description": "If true, dismissing outside cancels and returns `{ index: -1, canceled: true }` (default: false)."
+          }
+        ]
+      },
+      {
+        "name": "ShowActionsResult",
+        "fields": [
+          {
+            "name": "index",
+            "required": true,
+            "type": "number",
+            "description": "用户点击的选项索引（取消时为 -1）"
+          },
+          {
+            "name": "canceled",
+            "required": true,
+            "type": "boolean",
+            "description": "用户是否取消操作"
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "ActionSheetButtonStyle",
+        "members": [
+          {
+            "key": "Default",
+            "value": "\"DEFAULT\""
+          },
+          {
+            "key": "Destructive",
+            "value": "\"DESTRUCTIVE\""
+          },
+          {
+            "key": "Cancel",
+            "value": "\"CANCEL\""
+          }
+        ]
+      }
+    ]
+  },
+  "app": {
+    "name": "App",
+    "packageName": "@ohos-capacitor/app",
+    "upstream": "@capacitor/app",
+    "kit": "@kit.AbilityKit (UIAbility / bundleManager)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [
+      {
+        "name": "AppInfo",
+        "fields": [
+          {
+            "name": "name",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "build",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "version",
+            "required": true,
+            "type": "string",
+            "description": "资源包版本号"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "app-launcher": {
+    "name": "AppLauncher",
+    "packageName": "@ohos-capacitor/app-launcher",
+    "upstream": "@capacitor/app-launcher",
+    "kit": "@kit.AbilityKit (bundleManager.canOpenLink / openLink)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "canOpenUrl",
+        "signature": "canOpenUrl(options: CanOpenURLOptions): Promise<CanOpenURLResult>",
+        "description": "调用原生 canOpenUrl 方法"
+      },
+      {
+        "name": "openUrl",
+        "signature": "openUrl(options: OpenURLOptions): Promise<OpenURLResult>",
+        "description": "调用原生 openUrl 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "CanOpenURLOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          }
+        ]
+      },
+      {
+        "name": "CanOpenURLResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "boolean",
+            "description": "返回值或写入内容"
+          }
+        ]
+      },
+      {
+        "name": "OpenURLOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          }
+        ]
+      },
+      {
+        "name": "OpenURLResult",
+        "fields": [
+          {
+            "name": "completed",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "barcode-scanner": {
+    "name": "BarcodeScanner",
+    "packageName": "@ohos-capacitor/barcode-scanner",
+    "upstream": "@capacitor/barcode-scanner",
+    "kit": "@kit.ScanKit (scanBarcode / scanCore.ScanType)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "scanBarcode",
+        "signature": "scanBarcode(options: CapacitorBarcodeScannerOptions): Promise<CapacitorBarcodeScannerScanResult>",
+        "description": "调用原生 scanBarcode 方法"
+      },
+      {
+        "name": "isSupported",
+        "signature": "isSupported(): Promise<{ supported: boolean }>",
+        "description": "调用原生 isSupported 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "CapacitorBarcodeScannerOptions",
+        "fields": [
+          {
+            "name": "hint",
+            "required": true,
+            "type": "CapacitorBarcodeScannerTypeHint",
+            "description": "期望识别的条码格式枚举（17 表示全部格式）"
+          },
+          {
+            "name": "scanInstructions",
+            "required": false,
+            "type": "string",
+            "description": "扫码界面提示文案"
+          },
+          {
+            "name": "scanButton",
+            "required": false,
+            "type": "boolean",
+            "description": "是否显示手动扫码按钮"
+          },
+          {
+            "name": "scanText",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "cameraDirection",
+            "required": false,
+            "type": "CapacitorBarcodeScannerCameraDirection",
+            "description": "摄像头方向（前置 / 后置）"
+          },
+          {
+            "name": "scanOrientation",
+            "required": false,
+            "type": "CapacitorBarcodeScannerScanOrientation",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "cancelButtonAccessibilityLabel",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "torchButtonOnAccessibilityLabel",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "torchButtonOffAccessibilityLabel",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "android",
+            "required": false,
+            "type": "{",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "scanningLibrary",
+            "required": false,
+            "type": "CapacitorBarcodeScannerAndroidScanningLibrary",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "web",
+            "required": false,
+            "type": "{",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "showCameraSelection",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "scannerFPS",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "enableMultiMode",
+            "required": false,
+            "type": "boolean",
+            "description": "HarmonyOS extension: enable multi-barcode selection in Scan Kit UI."
+          },
+          {
+            "name": "enableAlbum",
+            "required": false,
+            "type": "boolean",
+            "description": "HarmonyOS extension: allow scanning from system photo album (default: true)."
+          }
+        ]
+      },
+      {
+        "name": "CapacitorBarcodeScannerScanResult",
+        "fields": [
+          {
+            "name": "ScanResult",
+            "required": true,
+            "type": "string",
+            "description": "识别到的条码字符串结果"
+          },
+          {
+            "name": "format",
+            "required": true,
+            "type": "CapacitorBarcodeScannerTypeHint",
+            "description": "识别到的条码格式"
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "Html5QrcodeSupportedFormats",
+        "members": [
+          {
+            "key": "QR_CODE",
+            "value": "0"
+          },
+          {
+            "key": "AZTEC",
+            "value": "1"
+          },
+          {
+            "key": "CODABAR",
+            "value": "2"
+          },
+          {
+            "key": "CODE_39",
+            "value": "3"
+          },
+          {
+            "key": "CODE_93",
+            "value": "4"
+          },
+          {
+            "key": "CODE_128",
+            "value": "5"
+          },
+          {
+            "key": "DATA_MATRIX",
+            "value": "6"
+          },
+          {
+            "key": "MAXICODE",
+            "value": "7"
+          },
+          {
+            "key": "ITF",
+            "value": "8"
+          },
+          {
+            "key": "EAN_13",
+            "value": "9"
+          },
+          {
+            "key": "EAN_8",
+            "value": "10"
+          },
+          {
+            "key": "PDF_417",
+            "value": "11"
+          },
+          {
+            "key": "RSS_14",
+            "value": "12"
+          },
+          {
+            "key": "RSS_EXPANDED",
+            "value": "13"
+          },
+          {
+            "key": "UPC_A",
+            "value": "14"
+          },
+          {
+            "key": "UPC_E",
+            "value": "15"
+          },
+          {
+            "key": "UPC_EAN_EXTENSION",
+            "value": "16"
+          }
+        ]
+      },
+      {
+        "name": "CapacitorBarcodeScannerTypeHintALLOption",
+        "members": [
+          {
+            "key": "ALL",
+            "value": "17"
+          }
+        ]
+      },
+      {
+        "name": "CapacitorBarcodeScannerCameraDirection",
+        "members": [
+          {
+            "key": "BACK",
+            "value": "1"
+          },
+          {
+            "key": "FRONT",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "name": "CapacitorBarcodeScannerScanOrientation",
+        "members": [
+          {
+            "key": "PORTRAIT",
+            "value": "1"
+          },
+          {
+            "key": "LANDSCAPE",
+            "value": "2"
+          },
+          {
+            "key": "ADAPTIVE",
+            "value": "3"
+          }
+        ]
+      },
+      {
+        "name": "CapacitorBarcodeScannerAndroidScanningLibrary",
+        "members": [
+          {
+            "key": "ZXING",
+            "value": "\"zxing\""
+          },
+          {
+            "key": "MLKIT",
+            "value": "\"mlkit\""
+          }
+        ]
+      }
+    ]
+  },
+  "browser": {
+    "name": "Browser",
+    "packageName": "@ohos-capacitor/browser",
+    "upstream": "@capacitor/browser",
+    "kit": "@kit.AbilityKit (UIAbilityContext.openLink)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "camera": {
+    "name": "Camera",
+    "packageName": "@ohos-capacitor/camera",
+    "upstream": "@capacitor/camera",
+    "kit": "@kit.CameraKit (cameraPicker) + @kit.MediaLibraryKit (PhotoViewPicker)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [
+      {
+        "name": "ImageOptions",
+        "fields": [
+          {
+            "name": "quality",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "resultType",
+            "required": true,
+            "type": "CameraResultType | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "source",
+            "required": false,
+            "type": "CameraSource | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "type": "CameraDirection | string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Photo",
+        "fields": [
+          {
+            "name": "base64String",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "dataUrl",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "path",
+            "required": false,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "webPath",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "format",
+            "required": true,
+            "type": "string",
+            "description": "识别到的条码格式"
+          },
+          {
+            "name": "saved",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "CameraResultType",
+        "members": [
+          {
+            "key": "Uri",
+            "value": "\"uri\""
+          }
+        ]
+      }
+    ]
+  },
+  "clipboard": {
+    "name": "Clipboard",
+    "packageName": "@ohos-capacitor/clipboard",
+    "upstream": "@capacitor/clipboard",
+    "kit": "@kit.BasicServicesKit (pasteboard)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "device": {
+    "name": "Device",
+    "packageName": "@ohos-capacitor/device",
+    "upstream": "@capacitor/device",
+    "kit": "@kit.BasicServicesKit (deviceInfo / batteryInfo) + @kit.LocalizationKit (i18n)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [
+      {
+        "name": "DeviceId",
+        "fields": [
+          {
+            "name": "name",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "model",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "platform",
+            "required": true,
+            "type": "\"ohos\" | \"ios\" | \"android\" | \"web\"",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "operatingSystem",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "osVersion",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "sdkApiVersion",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "manufacturer",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "isVirtual",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "webViewVersion",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "deviceType",
+            "required": false,
+            "type": "string",
+            "description": "设备形态（phone / tablet / 2in1）"
+          },
+          {
+            "name": "is2in1",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "dialog": {
+    "name": "Dialog",
+    "packageName": "@ohos-capacitor/dialog",
+    "upstream": "@capacitor/dialog",
+    "kit": "@kit.ArkUI (ComponentContent + TextInput / promptAction)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "alert",
+        "signature": "alert(options: AlertOptions): Promise<void>",
+        "description": "调用原生 alert 方法"
+      },
+      {
+        "name": "confirm",
+        "signature": "confirm(options: ConfirmOptions): Promise<ConfirmResult>",
+        "description": "调用原生 confirm 方法"
+      },
+      {
+        "name": "prompt",
+        "signature": "prompt(options: PromptOptions): Promise<PromptResult>",
+        "description": "调用原生 prompt 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "AlertOptions",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "message",
+            "required": true,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          },
+          {
+            "name": "buttonTitle",
+            "required": false,
+            "type": "string",
+            "description": "按钮文案"
+          }
+        ]
+      },
+      {
+        "name": "ConfirmOptions",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "message",
+            "required": true,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          },
+          {
+            "name": "okButtonTitle",
+            "required": false,
+            "type": "string",
+            "description": "确认按钮文案"
+          },
+          {
+            "name": "cancelButtonTitle",
+            "required": false,
+            "type": "string",
+            "description": "取消按钮文案"
+          }
+        ]
+      },
+      {
+        "name": "ConfirmResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "boolean",
+            "description": "返回值或写入内容"
+          }
+        ]
+      },
+      {
+        "name": "PromptOptions",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "message",
+            "required": true,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          },
+          {
+            "name": "okButtonTitle",
+            "required": false,
+            "type": "string",
+            "description": "确认按钮文案"
+          },
+          {
+            "name": "cancelButtonTitle",
+            "required": false,
+            "type": "string",
+            "description": "取消按钮文案"
+          },
+          {
+            "name": "inputPlaceholder",
+            "required": false,
+            "type": "string",
+            "description": "输入框占位提示文字"
+          },
+          {
+            "name": "inputText",
+            "required": false,
+            "type": "string",
+            "description": "输入框默认预填内容"
+          }
+        ]
+      },
+      {
+        "name": "PromptResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "string",
+            "description": "返回值或写入内容"
+          },
+          {
+            "name": "cancelled",
+            "required": true,
+            "type": "boolean",
+            "description": "用户是否取消操作"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "file-transfer": {
+    "name": "FileTransfer",
+    "packageName": "@ohos-capacitor/file-transfer",
+    "upstream": "@capacitor/file-transfer",
+    "kit": "@kit.NetworkKit (http.requestInStream) + @kit.CoreFileKit (fs)",
+    "permissions": [
+      "ohos.permission.INTERNET"
+    ],
+    "methods": [
+      {
+        "name": "downloadFile",
+        "signature": "downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult>",
+        "description": "调用原生 downloadFile 方法"
+      },
+      {
+        "name": "uploadFile",
+        "signature": "uploadFile(options: UploadFileOptions): Promise<UploadFileResult>",
+        "description": "调用原生 uploadFile 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"progress\", listenerFunc: (status: ProgressStatus) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "调用原生 removeAllListeners 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "DownloadFileOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          },
+          {
+            "name": "path",
+            "required": true,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "progress",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "method",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "params",
+            "required": false,
+            "type": "HttpParams",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "headers",
+            "required": false,
+            "type": "HttpHeaders",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "readTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "connectTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "disableRedirects",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "shouldEncodeUrlParams",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "DownloadFileResult",
+        "fields": [
+          {
+            "name": "path",
+            "required": true,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "blob",
+            "required": false,
+            "type": "Blob",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "UploadFileOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          },
+          {
+            "name": "path",
+            "required": true,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "blob",
+            "required": false,
+            "type": "Blob",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "chunkedMode",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "mimeType",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "fileKey",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "progress",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "method",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "params",
+            "required": false,
+            "type": "HttpParams",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "headers",
+            "required": false,
+            "type": "HttpHeaders",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "readTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "connectTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "disableRedirects",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "shouldEncodeUrlParams",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "UploadFileResult",
+        "fields": [
+          {
+            "name": "bytesSent",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "responseCode",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "response",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "headers",
+            "required": false,
+            "type": "Record<string, string>",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ProgressStatus",
+        "fields": [
+          {
+            "name": "type",
+            "required": true,
+            "type": "\"download\" | \"upload\"",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          },
+          {
+            "name": "bytes",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "contentLength",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "lengthComputable",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "FileTransferError",
+        "fields": [
+          {
+            "name": "code",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "message",
+            "required": true,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          },
+          {
+            "name": "source",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "target",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "httpStatus",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "headers",
+            "required": false,
+            "type": "Record<string, string>",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "body",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "exception",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "filesystem": {
+    "name": "Filesystem",
+    "packageName": "@ohos-capacitor/filesystem",
+    "upstream": "@capacitor/filesystem",
+    "kit": "@kit.CoreFileKit (fileIo / fs)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": [
+      {
+        "name": "Directory",
+        "members": [
+          {
+            "key": "Documents",
+            "value": "\"DOCUMENTS\""
+          },
+          {
+            "key": "Data",
+            "value": "\"DATA\""
+          },
+          {
+            "key": "Library",
+            "value": "\"LIBRARY\""
+          },
+          {
+            "key": "Cache",
+            "value": "\"CACHE\""
+          },
+          {
+            "key": "External",
+            "value": "\"EXTERNAL\""
+          },
+          {
+            "key": "ExternalStorage",
+            "value": "\"EXTERNAL_STORAGE\""
+          }
+        ]
+      },
+      {
+        "name": "Encoding",
+        "members": [
+          {
+            "key": "UTF8",
+            "value": "\"utf8\""
+          }
+        ]
+      }
+    ]
+  },
+  "geolocation": {
+    "name": "Geolocation",
+    "packageName": "@ohos-capacitor/geolocation",
+    "upstream": "@capacitor/geolocation",
+    "kit": "@kit.LocationKit (geoLocationManager)",
+    "permissions": [
+      "ohos.permission.APPROXIMATELY_LOCATION",
+      "ohos.permission.LOCATION"
+    ],
+    "methods": [],
+    "interfaces": [
+      {
+        "name": "PositionOptions",
+        "fields": [
+          {
+            "name": "timestamp",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "coords",
+            "required": true,
+            "type": "{",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "latitude",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "longitude",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "accuracy",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "altitude",
+            "required": false,
+            "type": "number | null",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "speed",
+            "required": false,
+            "type": "number | null",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "heading",
+            "required": false,
+            "type": "number | null",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "haptics": {
+    "name": "Haptics",
+    "packageName": "@ohos-capacitor/haptics",
+    "upstream": "@capacitor/haptics",
+    "kit": "@kit.SensorServiceKit (vibrator)",
+    "permissions": [
+      "ohos.permission.VIBRATE"
+    ],
+    "methods": [],
+    "interfaces": [],
+    "enums": [
+      {
+        "name": "ImpactStyle",
+        "members": [
+          {
+            "key": "Heavy",
+            "value": "\"HEAVY\""
+          }
+        ]
+      }
+    ]
+  },
+  "keyboard": {
+    "name": "Keyboard",
+    "packageName": "@ohos-capacitor/keyboard",
+    "upstream": "@capacitor/keyboard",
+    "kit": "@kit.ArkUI (keyboardHeightChange) + @kit.IMEKit",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "live-update": {
+    "name": "LiveUpdate",
+    "packageName": "@ohos-capacitor/live-update",
+    "upstream": "@ohos-capacitor/live-update",
+    "kit": "@kit.NetworkKit + @kit.BasicServicesKit (zlib) + @kit.CryptoArchitectureKit",
+    "permissions": [
+      "ohos.permission.INTERNET"
+    ],
+    "methods": [
+      {
+        "name": "download",
+        "signature": "download(options: DownloadZipOptions): Promise<{ version: string }>",
+        "description": "Download & extract a `.zip` OTA bundle (`@capgo/capacitor-updater` compatible)"
+      },
+      {
+        "name": "downloadManifest",
+        "signature": "downloadManifest(options: DownloadManifestOptions): Promise<DownloadManifestResult>",
+        "description": "Differential manifest download reusing unchanged files via SHA-256"
+      },
+      {
+        "name": "set",
+        "signature": "set(options: SetBundleOptions): Promise<{ version: string }>",
+        "description": "调用原生 set 方法"
+      },
+      {
+        "name": "reload",
+        "signature": "reload(): Promise<void>",
+        "description": "调用原生 reload 方法"
+      },
+      {
+        "name": "reset",
+        "signature": "reset(options?: ResetOptions): Promise<void>",
+        "description": "调用原生 reset 方法"
+      },
+      {
+        "name": "current",
+        "signature": "current(): Promise<CurrentBundleResult>",
+        "description": "调用原生 current 方法"
+      },
+      {
+        "name": "list",
+        "signature": "list(): Promise<ListBundlesResult>",
+        "description": "调用原生 list 方法"
+      },
+      {
+        "name": "delete",
+        "signature": "delete(options: { version: string }): Promise<void>",
+        "description": "调用原生 delete 方法"
+      },
+      {
+        "name": "notifyAppReady",
+        "signature": "notifyAppReady(): Promise<{ version: string }>",
+        "description": "调用原生 notifyAppReady 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"download\", listenerFunc: (progress: { version: string; percent: number }) => void,): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "调用原生 removeAllListeners 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "DownloadZipOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "HTTPS URL to `.zip` web bundle containing `index.html` at root"
+          },
+          {
+            "name": "version",
+            "required": true,
+            "type": "string",
+            "description": "资源包版本号"
+          },
+          {
+            "name": "checksum",
+            "required": false,
+            "type": "string",
+            "description": "Optional SHA-256 hex digest of the `.zip` archive"
+          },
+          {
+            "name": "sha256",
+            "required": false,
+            "type": "string",
+            "description": "SHA-256 校验值"
+          }
+        ]
+      },
+      {
+        "name": "DownloadManifestOptions",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }`"
+          }
+        ]
+      },
+      {
+        "name": "DownloadManifestResult",
+        "fields": [
+          {
+            "name": "version",
+            "required": true,
+            "type": "string",
+            "description": "资源包版本号"
+          },
+          {
+            "name": "fileCount",
+            "required": true,
+            "type": "number",
+            "description": "总文件数"
+          },
+          {
+            "name": "reusedCount",
+            "required": true,
+            "type": "number",
+            "description": "差分复用文件数"
+          }
+        ]
+      },
+      {
+        "name": "SetBundleOptions",
+        "fields": [
+          {
+            "name": "version",
+            "required": true,
+            "type": "string",
+            "description": "资源包版本号"
+          },
+          {
+            "name": "reload",
+            "required": false,
+            "type": "boolean",
+            "description": "切换后是否立即重新加载 WebView"
+          }
+        ]
+      },
+      {
+        "name": "ResetOptions",
+        "fields": [
+          {
+            "name": "reload",
+            "required": false,
+            "type": "boolean",
+            "description": "切换后是否立即重新加载 WebView"
+          }
+        ]
+      },
+      {
+        "name": "CurrentBundleResult",
+        "fields": [
+          {
+            "name": "version",
+            "required": true,
+            "type": "string",
+            "description": "资源包版本号"
+          },
+          {
+            "name": "basePath",
+            "required": true,
+            "type": "string",
+            "description": "当前激活目录路径"
+          }
+        ]
+      },
+      {
+        "name": "ListBundlesResult",
+        "fields": [
+          {
+            "name": "bundles",
+            "required": true,
+            "type": "string[]",
+            "description": "已下载版本列表"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "local-notifications": {
+    "name": "LocalNotifications",
+    "packageName": "@ohos-capacitor/local-notifications",
+    "upstream": "@capacitor/local-notifications",
+    "kit": "@kit.NotificationKit + @kit.BackgroundTasksKit (reminderAgentManager)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "schedule",
+        "signature": "schedule(options: ScheduleOptions): Promise<ScheduleResult>",
+        "description": "调用原生 schedule 方法"
+      },
+      {
+        "name": "update",
+        "signature": "update(options: ScheduleOptions): Promise<ScheduleResult>",
+        "description": "调用原生 update 方法"
+      },
+      {
+        "name": "getPending",
+        "signature": "getPending(): Promise<PendingResult>",
+        "description": "调用原生 getPending 方法"
+      },
+      {
+        "name": "registerActionTypes",
+        "signature": "registerActionTypes(options: RegisterActionTypesOptions): Promise<void>",
+        "description": "调用原生 registerActionTypes 方法"
+      },
+      {
+        "name": "cancel",
+        "signature": "cancel(options: CancelOptions): Promise<void>",
+        "description": "调用原生 cancel 方法"
+      },
+      {
+        "name": "cancelAll",
+        "signature": "cancelAll(): Promise<void>",
+        "description": "调用原生 cancelAll 方法"
+      },
+      {
+        "name": "areEnabled",
+        "signature": "areEnabled(): Promise<EnabledResult>",
+        "description": "调用原生 areEnabled 方法"
+      },
+      {
+        "name": "getDeliveredNotifications",
+        "signature": "getDeliveredNotifications(): Promise<DeliveredNotifications>",
+        "description": "调用原生 getDeliveredNotifications 方法"
+      },
+      {
+        "name": "removeDeliveredNotifications",
+        "signature": "removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>",
+        "description": "调用原生 removeDeliveredNotifications 方法"
+      },
+      {
+        "name": "removeDeliveredNotificationsById",
+        "signature": "removeDeliveredNotificationsById(options: RemoveByIdsOptions): Promise<void>",
+        "description": "调用原生 removeDeliveredNotificationsById 方法"
+      },
+      {
+        "name": "removeAllDeliveredNotifications",
+        "signature": "removeAllDeliveredNotifications(): Promise<void>",
+        "description": "调用原生 removeAllDeliveredNotifications 方法"
+      },
+      {
+        "name": "getByIds",
+        "signature": "getByIds(options: GetByIdsOptions): Promise<GetNotificationsResult>",
+        "description": "调用原生 getByIds 方法"
+      },
+      {
+        "name": "getAll",
+        "signature": "getAll(options?: GetAllOptions): Promise<GetNotificationsResult>",
+        "description": "调用原生 getAll 方法"
+      },
+      {
+        "name": "createChannel",
+        "signature": "createChannel(channel: Channel): Promise<void>",
+        "description": "调用原生 createChannel 方法"
+      },
+      {
+        "name": "deleteChannel",
+        "signature": "deleteChannel(args: { id: string }): Promise<void>",
+        "description": "调用原生 deleteChannel 方法"
+      },
+      {
+        "name": "listChannels",
+        "signature": "listChannels(): Promise<ListChannelsResult>",
+        "description": "调用原生 listChannels 方法"
+      },
+      {
+        "name": "checkPermissions",
+        "signature": "checkPermissions(): Promise<PermissionStatus>",
+        "description": "调用原生 checkPermissions 方法"
+      },
+      {
+        "name": "requestPermissions",
+        "signature": "requestPermissions(): Promise<PermissionStatus>",
+        "description": "调用原生 requestPermissions 方法"
+      },
+      {
+        "name": "changeExactNotificationSetting",
+        "signature": "changeExactNotificationSetting(): Promise<SettingsPermissionStatus>",
+        "description": "调用原生 changeExactNotificationSetting 方法"
+      },
+      {
+        "name": "checkExactNotificationSetting",
+        "signature": "checkExactNotificationSetting(): Promise<SettingsPermissionStatus>",
+        "description": "调用原生 checkExactNotificationSetting 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"localNotificationReceived\", listenerFunc: (notification: LocalNotificationSchema) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"localNotificationActionPerformed\", listenerFunc: (notificationAction: ActionPerformed) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "调用原生 removeAllListeners 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ScheduleOn",
+        "fields": [
+          {
+            "name": "year",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "month",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "day",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "weekday",
+            "required": false,
+            "type": "Weekday",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "hour",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "minute",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "second",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Schedule",
+        "fields": [
+          {
+            "name": "at",
+            "required": false,
+            "type": "Date",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "repeats",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "allowWhileIdle",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "on",
+            "required": false,
+            "type": "ScheduleOn",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "every",
+            "required": false,
+            "type": "ScheduleEvery",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "count",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Attachment",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          },
+          {
+            "name": "options",
+            "required": false,
+            "type": "Record<string, string>",
+            "description": "操作选项列表"
+          }
+        ]
+      },
+      {
+        "name": "LocalNotificationSchema",
+        "fields": [
+          {
+            "name": "title",
+            "required": true,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "body",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "largeBody",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "summaryText",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "id",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "schedule",
+            "required": false,
+            "type": "Schedule",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "sound",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "smallIcon",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "largeIcon",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "iconColor",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "attachments",
+            "required": false,
+            "type": "Attachment[]",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "actionTypeId",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "extra",
+            "required": false,
+            "type": "unknown",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "threadIdentifier",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "summaryArgument",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "relevanceScore",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "interruptionLevel",
+            "required": false,
+            "type": "InterruptionLevel",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "group",
+            "required": false,
+            "type": "string",
+            "description": "存储分组名称"
+          },
+          {
+            "name": "groupSummary",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "channelId",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "ongoing",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "autoCancel",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "inboxList",
+            "required": false,
+            "type": "string[]",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "silent",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "badge",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "foreground",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "isExactNotification",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "isExactMandatory",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "LocalNotificationDescriptor",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ScheduleWarning",
+        "fields": [
+          {
+            "name": "code",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "message",
+            "required": true,
+            "type": "string",
+            "description": "主体提示或描述内容"
+          }
+        ]
+      },
+      {
+        "name": "ScheduleOptions",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "LocalNotificationSchema[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ScheduleResult",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "LocalNotificationDescriptor[]",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "warning",
+            "required": false,
+            "type": "ScheduleWarning",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "PendingLocalNotificationSchema",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "body",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "id",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "schedule",
+            "required": false,
+            "type": "Schedule",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "extra",
+            "required": false,
+            "type": "unknown",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "PendingResult",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "PendingLocalNotificationSchema[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Action",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "title",
+            "required": true,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "requiresAuthentication",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "foreground",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "destructive",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "input",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "inputButtonTitle",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "inputPlaceholder",
+            "required": false,
+            "type": "string",
+            "description": "输入框占位提示文字"
+          }
+        ]
+      },
+      {
+        "name": "ActionType",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "actions",
+            "required": true,
+            "type": "Action[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "RegisterActionTypesOptions",
+        "fields": [
+          {
+            "name": "types",
+            "required": true,
+            "type": "ActionType[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "CancelOptions",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "LocalNotificationDescriptor[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "EnabledResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "boolean",
+            "description": "返回值或写入内容"
+          }
+        ]
+      },
+      {
+        "name": "DeliveredNotificationSchema",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "body",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "group",
+            "required": false,
+            "type": "string",
+            "description": "存储分组名称"
+          },
+          {
+            "name": "groupSummary",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "data",
+            "required": false,
+            "type": "unknown",
+            "description": "写入或读取的数据内容"
+          },
+          {
+            "name": "extra",
+            "required": false,
+            "type": "unknown",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "DeliveredNotifications",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "DeliveredNotificationSchema[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "RemoveByIdsOptions",
+        "fields": [
+          {
+            "name": "ids",
+            "required": true,
+            "type": "number[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "GetByIdsOptions",
+        "fields": [
+          {
+            "name": "ids",
+            "required": true,
+            "type": "number[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "GetAllOptions",
+        "fields": [
+          {
+            "name": "state",
+            "required": false,
+            "type": "NotificationState",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "GetNotificationsResult",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "LocalNotificationSchema[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Channel",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "description",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "sound",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "importance",
+            "required": false,
+            "type": "Importance",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "visibility",
+            "required": false,
+            "type": "Visibility",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "lights",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "lightColor",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "vibration",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ListChannelsResult",
+        "fields": [
+          {
+            "name": "channels",
+            "required": true,
+            "type": "Channel[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "PermissionStatus",
+        "fields": [
+          {
+            "name": "display",
+            "required": true,
+            "type": "PermissionState",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "SettingsPermissionStatus",
+        "fields": [
+          {
+            "name": "exact_alarm",
+            "required": true,
+            "type": "PermissionState",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ActionPerformed",
+        "fields": [
+          {
+            "name": "actionId",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "inputValue",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "notification",
+            "required": true,
+            "type": "LocalNotificationSchema",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": [
+      {
+        "name": "Weekday",
+        "members": [
+          {
+            "key": "Sunday",
+            "value": "1"
+          },
+          {
+            "key": "Monday",
+            "value": "2"
+          },
+          {
+            "key": "Tuesday",
+            "value": "3"
+          },
+          {
+            "key": "Wednesday",
+            "value": "4"
+          },
+          {
+            "key": "Thursday",
+            "value": "5"
+          },
+          {
+            "key": "Friday",
+            "value": "6"
+          },
+          {
+            "key": "Saturday",
+            "value": "7"
+          }
+        ]
+      }
+    ]
+  },
+  "network": {
+    "name": "Network",
+    "packageName": "@ohos-capacitor/network",
+    "upstream": "@capacitor/network",
+    "kit": "@kit.NetworkKit (connection)",
+    "permissions": [
+      "ohos.permission.GET_NETWORK_INFO"
+    ],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "ohos-window": {
+    "name": "OhosWindow",
+    "packageName": "@ohos-capacitor/ohos-window",
+    "upstream": "@ohos-capacitor/ohos-window",
+    "kit": "@kit.ArkUI (window.Window)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [
+      {
+        "name": "OhosWindowInfo",
+        "fields": [
+          {
+            "name": "width",
+            "required": true,
+            "type": "number",
+            "description": "窗口宽度（px / vp）"
+          },
+          {
+            "name": "height",
+            "required": true,
+            "type": "number",
+            "description": "窗口高度（px / vp）"
+          },
+          {
+            "name": "deviceType",
+            "required": true,
+            "type": "string",
+            "description": "设备形态（phone / tablet / 2in1）"
+          },
+          {
+            "name": "is2in1",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "decorVisible",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "fullScreen",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "windowStatus",
+            "required": true,
+            "type": "number",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "preferences": {
+    "name": "Preferences",
+    "packageName": "@ohos-capacitor/preferences",
+    "upstream": "@capacitor/preferences",
+    "kit": "@kit.ArkData (preferences)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "privacy-screen": {
+    "name": "PrivacyScreen",
+    "packageName": "@ohos-capacitor/privacy-screen",
+    "upstream": "@capacitor/privacy-screen（同时兼容 @capacitor-community/privacy-screen）",
+    "kit": "@kit.ArkUI (window.setWindowPrivacyMode)",
+    "permissions": [
+      "ohos.permission.PRIVACY_WINDOW"
+    ],
+    "methods": [
+      {
+        "name": "enable",
+        "signature": "enable(): Promise<void>",
+        "description": "调用原生 enable 方法"
+      },
+      {
+        "name": "disable",
+        "signature": "disable(): Promise<void>",
+        "description": "调用原生 disable 方法"
+      },
+      {
+        "name": "isEnabled",
+        "signature": "isEnabled(): Promise<IsEnabledResult>",
+        "description": "调用原生 isEnabled 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "IsEnabledResult",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "boolean",
+            "description": "返回值或写入内容"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "push-notifications": {
+    "name": "PushNotifications",
+    "packageName": "@ohos-capacitor/push-notifications",
+    "upstream": "@capacitor/push-notifications",
+    "kit": "@kit.PushKit (pushService) + @kit.NotificationKit",
+    "permissions": [
+      "ohos.permission.INTERNET"
+    ],
+    "methods": [
+      {
+        "name": "register",
+        "signature": "register(): Promise<void>",
+        "description": "调用原生 register 方法"
+      },
+      {
+        "name": "unregister",
+        "signature": "unregister(): Promise<void>",
+        "description": "调用原生 unregister 方法"
+      },
+      {
+        "name": "getDeliveredNotifications",
+        "signature": "getDeliveredNotifications(): Promise<DeliveredNotifications>",
+        "description": "调用原生 getDeliveredNotifications 方法"
+      },
+      {
+        "name": "removeDeliveredNotifications",
+        "signature": "removeDeliveredNotifications(delivered: DeliveredNotifications): Promise<void>",
+        "description": "调用原生 removeDeliveredNotifications 方法"
+      },
+      {
+        "name": "removeAllDeliveredNotifications",
+        "signature": "removeAllDeliveredNotifications(): Promise<void>",
+        "description": "调用原生 removeAllDeliveredNotifications 方法"
+      },
+      {
+        "name": "createChannel",
+        "signature": "createChannel(channel: Channel): Promise<void>",
+        "description": "调用原生 createChannel 方法"
+      },
+      {
+        "name": "deleteChannel",
+        "signature": "deleteChannel(args: { id: string }): Promise<void>",
+        "description": "调用原生 deleteChannel 方法"
+      },
+      {
+        "name": "listChannels",
+        "signature": "listChannels(): Promise<ListChannelsResult>",
+        "description": "调用原生 listChannels 方法"
+      },
+      {
+        "name": "checkPermissions",
+        "signature": "checkPermissions(): Promise<PermissionStatus>",
+        "description": "调用原生 checkPermissions 方法"
+      },
+      {
+        "name": "requestPermissions",
+        "signature": "requestPermissions(): Promise<PermissionStatus>",
+        "description": "调用原生 requestPermissions 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"registration\", listenerFunc: (token: Token) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"registrationError\", listenerFunc: (error: RegistrationError) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"pushNotificationReceived\", listenerFunc: (notification: PushNotificationSchema) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"pushNotificationActionPerformed\", listenerFunc: (notification: ActionPerformed) => void): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "调用原生 removeAllListeners 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "PushNotificationSchema",
+        "fields": [
+          {
+            "name": "title",
+            "required": false,
+            "type": "string",
+            "description": "标题文本"
+          },
+          {
+            "name": "subtitle",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "body",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "badge",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "notification",
+            "required": false,
+            "type": "unknown",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "data",
+            "required": true,
+            "type": "unknown",
+            "description": "写入或读取的数据内容"
+          },
+          {
+            "name": "click_action",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "link",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "group",
+            "required": false,
+            "type": "string",
+            "description": "存储分组名称"
+          },
+          {
+            "name": "groupSummary",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ActionPerformed",
+        "fields": [
+          {
+            "name": "actionId",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "inputValue",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "notification",
+            "required": true,
+            "type": "PushNotificationSchema",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Token",
+        "fields": [
+          {
+            "name": "value",
+            "required": true,
+            "type": "string",
+            "description": "返回值或写入内容"
+          }
+        ]
+      },
+      {
+        "name": "RegistrationError",
+        "fields": [
+          {
+            "name": "error",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "DeliveredNotifications",
+        "fields": [
+          {
+            "name": "notifications",
+            "required": true,
+            "type": "PushNotificationSchema[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "Channel",
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "description",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "sound",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "importance",
+            "required": false,
+            "type": "Importance",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "visibility",
+            "required": false,
+            "type": "Visibility",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "lights",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "lightColor",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "vibration",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ListChannelsResult",
+        "fields": [
+          {
+            "name": "channels",
+            "required": true,
+            "type": "Channel[]",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "PermissionStatus",
+        "fields": [
+          {
+            "name": "receive",
+            "required": true,
+            "type": "PermissionState",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "screen-orientation": {
+    "name": "ScreenOrientation",
+    "packageName": "@ohos-capacitor/screen-orientation",
+    "upstream": "@capacitor/screen-orientation",
+    "kit": "@kit.ArkUI (window.setPreferredOrientation)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "orientation",
+        "signature": "orientation(): Promise<ScreenOrientationResult>",
+        "description": "调用原生 orientation 方法"
+      },
+      {
+        "name": "lock",
+        "signature": "lock(options: OrientationLockOptions): Promise<void>",
+        "description": "调用原生 lock 方法"
+      },
+      {
+        "name": "unlock",
+        "signature": "unlock(): Promise<void>",
+        "description": "调用原生 unlock 方法"
+      },
+      {
+        "name": "addListener",
+        "signature": "addListener(eventName: \"screenOrientationChange\", listenerFunc: (orientation: ScreenOrientationResult) => void,): Promise<PluginListenerHandle>",
+        "description": "调用原生 addListener 方法"
+      },
+      {
+        "name": "removeAllListeners",
+        "signature": "removeAllListeners(): Promise<void>",
+        "description": "调用原生 removeAllListeners 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ScreenOrientationResult",
+        "fields": [
+          {
+            "name": "type",
+            "required": true,
+            "type": "OrientationLockType",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "OrientationLockOptions",
+        "fields": [
+          {
+            "name": "orientation",
+            "required": true,
+            "type": "OrientationLockType",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  },
+  "share": {
+    "name": "Share",
+    "packageName": "@ohos-capacitor/share",
+    "upstream": "@capacitor/share",
+    "kit": "@kit.ShareKit (systemShare)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "splash-screen": {
+    "name": "SplashScreen",
+    "packageName": "@ohos-capacitor/splash-screen",
+    "upstream": "@capacitor/splash-screen",
+    "kit": "@kit.ArkUI (启动页控制器)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": []
+  },
+  "status-bar": {
+    "name": "StatusBar",
+    "packageName": "@ohos-capacitor/status-bar",
+    "upstream": "@capacitor/status-bar",
+    "kit": "@kit.ArkUI (window.setWindowSystemBarProperties)",
+    "permissions": [],
+    "methods": [],
+    "interfaces": [],
+    "enums": [
+      {
+        "name": "Style",
+        "members": [
+          {
+            "key": "Dark",
+            "value": "\"DARK\""
+          },
+          {
+            "key": "Light",
+            "value": "\"LIGHT\""
+          },
+          {
+            "key": "Default",
+            "value": "\"DEFAULT\""
+          }
+        ]
+      }
+    ]
+  },
+  "toast": {
+    "name": "Toast",
+    "packageName": "@ohos-capacitor/toast",
+    "upstream": "@capacitor/toast",
+    "kit": "@kit.ArkUI (uiContext.getPromptAction().showToast)",
+    "permissions": [],
+    "methods": [
+      {
+        "name": "show",
+        "signature": "show(options: ShowOptions): Promise<void>",
+        "description": "调用原生 show 方法"
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "ShowOptions",
+        "fields": [
+          {
+            "name": "text",
+            "required": true,
+            "type": "string",
+            "description": "显示文本内容"
+          },
+          {
+            "name": "duration",
+            "required": false,
+            "type": "\"short\" | \"long\"",
+            "description": "显示时长（short / long）"
+          },
+          {
+            "name": "position",
+            "required": false,
+            "type": "\"top\" | \"center\" | \"bottom\"",
+            "description": "显示位置（top / center / bottom）"
+          }
+        ]
+      }
+    ],
+    "enums": []
+  }
+}

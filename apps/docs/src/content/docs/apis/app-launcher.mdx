@@ -1,0 +1,92 @@
+---
+title: "AppLauncher 插件"
+description: "检查并拉起第三方鸿蒙应用或深度链接。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="app-launcher" />
+
+> **包名**：`@ohos-capacitor/app-launcher`（`v0.1.0`）  
+> **上游别名**：`@capacitor/app-launcher`  
+> **ArkTS 插件类**：`app-launcher`  
+> **底层鸿蒙 Kit**：`@kit.AbilityKit (bundleManager.canOpenLink / openLink)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/app-launcher
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `canOpenUrl` | `canOpenUrl(options: CanOpenURLOptions): Promise<CanOpenURLResult>` | 调用原生 canOpenUrl 方法 |
+| `openUrl` | `openUrl(options: OpenURLOptions): Promise<OpenURLResult>` | 调用原生 openUrl 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `CanOpenURLOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+
+### `CanOpenURLResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `boolean` | 是 | 返回值或写入内容 |
+
+### `OpenURLOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+
+### `OpenURLResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `completed` | `boolean` | 是 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface CanOpenURLOptions {
+  url: string;
+}
+
+export interface CanOpenURLResult {
+  value: boolean;
+}
+
+export interface OpenURLOptions {
+  url: string;
+}
+
+export interface OpenURLResult {
+  completed: boolean;
+}
+
+export interface AppLauncherPlugin {
+  canOpenUrl(options: CanOpenURLOptions): Promise<CanOpenURLResult>;
+  openUrl(options: OpenURLOptions): Promise<OpenURLResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/app-launcher/ohos/src/main/ets/AppLauncherPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/app-launcher.md)

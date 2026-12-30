@@ -1,0 +1,25 @@
+---
+title: Ionic 8 鸿蒙组件展厅
+description: 在鸿蒙 ArkWeb 环境中直接运行真实 @ionic/core（MIT 开源）Web Components：实时预览 Button、Action Sheet、Sheet Modal、Alert、List、Accordion、Segment、Range、Searchbar 等 16 类常用组件及 Props/Events 文档。
+template: splash
+---
+
+import IonicShowcaseIsland from '../../components/IonicShowcaseIsland.tsx';
+import CopyForAiBar from '../../components/CopyForAiBar.tsx';
+
+<div class="not-content ohos-studio-page">
+  <header class="ohos-studio-header-compact">
+    <div>
+      <h1>Ionic 8 组件展厅（真实 @ionic/core 运行态）</h1>
+      <p>右侧手机框内通过隔离沙箱运行真实 <code>@ionic/core</code> Web Components，支持切换 React / Vue / HTML 代码与 iOS / MD 双风格。</p>
+    </div>
+    <div class="ohos-studio-links">
+      <a class="ch-btn ch-btn-outline" href="/playground/">Capacitor 原生插件实验室</a>
+      <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">快速开始</a>
+    </div>
+  </header>
+
+  <IonicShowcaseIsland client:load />
+
+  <CopyForAiBar client:load slug="ionic-ui" title="Ionic 8 鸿蒙组件展厅" />
+</div>

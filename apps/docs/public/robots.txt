@@ -1,0 +1,29 @@
+# SEO + GEO friendly robots.txt — explicitly allows search engines & AI retrieval agents
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+Sitemap: https://worryzyy.github.io/sitemap-index.xml
+# AI / LLM full knowledge endpoints
+# https://worryzyy.github.io/llms.txt
+# https://worryzyy.github.io/llms-full.txt

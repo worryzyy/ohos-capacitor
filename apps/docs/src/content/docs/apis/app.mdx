@@ -1,0 +1,76 @@
+---
+title: "App 插件"
+description: "提供应用信息查询、前后台状态、启动链接、退出/最小化与物理返回键 backButton 事件。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="app" />
+
+> **包名**：`@ohos-capacitor/app`（`v0.1.0`）  
+> **上游别名**：`@capacitor/app`  
+> **ArkTS 插件类**：`app`  
+> **底层鸿蒙 Kit**：`@kit.AbilityKit (UIAbility / bundleManager)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/app
+npx ohos-cap sync
+```
+
+
+## 参数与返回类型（Options / Props / Results）
+
+### `AppInfo`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `name` | `string` | 是 | 配置或返回字段 |
+| `id` | `string` | 是 | 配置或返回字段 |
+| `build` | `string` | 是 | 配置或返回字段 |
+| `version` | `string` | 是 | 资源包版本号 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface AppInfo {
+  name: string;
+  id: string;
+  build: string;
+  version: string;
+}
+
+export interface AppState { isActive: boolean; }
+export interface AppLaunchUrl { url?: string; }
+export interface URLOpenListenerEvent { url: string; }
+export interface BackButtonListenerEvent { canGoBack: boolean; }
+export interface PluginListenerHandle { remove: () => Promise<void>; }
+
+export interface AppPlugin {
+  exitApp(): Promise<void>;
+  getInfo(): Promise<AppInfo>;
+  getState(): Promise<AppState>;
+  getLaunchUrl(): Promise<AppLaunchUrl>;
+  minimizeApp(): Promise<void>;
+  addListener(eventName: "appStateChange", listenerFunc: (state: AppState) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "appUrlOpen", listenerFunc: (event: URLOpenListenerEvent) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "backButton", listenerFunc: (event: BackButtonListenerEvent) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "pause" | "resume", listenerFunc: () => void): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/app/ohos/src/main/ets/AppPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/app.md)

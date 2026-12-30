@@ -1,0 +1,66 @@
+---
+title: "StatusBar 插件"
+description: "控制状态栏图标深浅色、背景色、显隐与叠加模式。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="status-bar" />
+
+> **包名**：`@ohos-capacitor/status-bar`（`v0.1.0`）  
+> **上游别名**：`@capacitor/status-bar`  
+> **ArkTS 插件类**：`status-bar`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (window.setWindowSystemBarProperties)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/status-bar
+npx ohos-cap sync
+```
+
+
+
+## 枚举常量（Enums）
+
+### `Style`
+
+| 枚举项 | 值 |
+| :--- | :--- |
+| `Dark` | `"DARK"` |
+| `Light` | `"LIGHT"` |
+| `Default` | `"DEFAULT"` |
+
+## TypeScript 类型声明
+
+```ts
+export enum Style {
+  Dark = "DARK",
+  Light = "LIGHT",
+  Default = "DEFAULT",
+}
+
+export interface StatusBarInfo { visible: boolean; style: string; color?: string; overlays?: boolean; }
+
+export interface StatusBarPlugin {
+  setStyle(options: { style: Style | string }): Promise<void>;
+  setBackgroundColor(options: { color: string }): Promise<void>;
+  show(): Promise<void>;
+  hide(): Promise<void>;
+  getInfo(): Promise<StatusBarInfo>;
+  setOverlaysWebView(options: { overlay: boolean }): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/status-bar/ohos/src/main/ets/StatusBarPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/status-bar.md)

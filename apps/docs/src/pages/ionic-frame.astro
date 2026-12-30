@@ -1,0 +1,387 @@
+---
+// Isolated iframe host rendering 100% real @ionic/core Web Components (MIT licensed).
+// Keeping @ionic/core CSS inside this iframe prevents Ionic's global viewport rules
+// from affecting Starlight's documentation layout.
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ionic 8 Live Preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        font-family: "HarmonyOS Sans SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      .demo-wrap {
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+      }
+      .demo-wrap.align-top {
+        justify-content: flex-start;
+      }
+      .demo-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+      }
+      .demo-result {
+        text-align: center;
+        font-size: 12px;
+        color: var(--ion-color-medium);
+        margin-top: 6px;
+      }
+      .tabs-stage {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .tabs-view {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+        gap: 6px;
+      }
+      .tabs-view h3 {
+        margin: 0;
+        font-size: 17px;
+      }
+      .tabs-view p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ion-color-medium);
+      }
+    </style>
+  </head>
+  <body>
+    <ion-app>
+      <ion-content id="root-content" class="ion-padding"></ion-content>
+    </ion-app>
+
+    <script>
+      import '@ionic/core/css/core.css';
+      import '@ionic/core/css/normalize.css';
+      import '@ionic/core/css/structure.css';
+      import '@ionic/core/css/typography.css';
+      import '@ionic/core/css/padding.css';
+      import '@ionic/core/css/palettes/dark.class.css';
+
+      import { initialize } from '@ionic/core/components';
+      import { defineCustomElement as defApp } from '@ionic/core/components/ion-app.js';
+      import { defineCustomElement as defContent } from '@ionic/core/components/ion-content.js';
+      import { defineCustomElement as defButton } from '@ionic/core/components/ion-button.js';
+      import { defineCustomElement as defCard } from '@ionic/core/components/ion-card.js';
+      import { defineCustomElement as defCardHeader } from '@ionic/core/components/ion-card-header.js';
+      import { defineCustomElement as defCardTitle } from '@ionic/core/components/ion-card-title.js';
+      import { defineCustomElement as defCardSubtitle } from '@ionic/core/components/ion-card-subtitle.js';
+      import { defineCustomElement as defCardContent } from '@ionic/core/components/ion-card-content.js';
+      import { defineCustomElement as defSegment } from '@ionic/core/components/ion-segment.js';
+      import { defineCustomElement as defSegmentButton } from '@ionic/core/components/ion-segment-button.js';
+      import { defineCustomElement as defLabel } from '@ionic/core/components/ion-label.js';
+      import { defineCustomElement as defTabBar } from '@ionic/core/components/ion-tab-bar.js';
+      import { defineCustomElement as defTabButton } from '@ionic/core/components/ion-tab-button.js';
+      import { defineCustomElement as defActionSheet } from '@ionic/core/components/ion-action-sheet.js';
+      import { defineCustomElement as defAlert } from '@ionic/core/components/ion-alert.js';
+      import { defineCustomElement as defModal } from '@ionic/core/components/ion-modal.js';
+      import { defineCustomElement as defToast } from '@ionic/core/components/ion-toast.js';
+      import { defineCustomElement as defList } from '@ionic/core/components/ion-list.js';
+      import { defineCustomElement as defItem } from '@ionic/core/components/ion-item.js';
+      import { defineCustomElement as defNote } from '@ionic/core/components/ion-note.js';
+      import { defineCustomElement as defAccordionGroup } from '@ionic/core/components/ion-accordion-group.js';
+      import { defineCustomElement as defAccordion } from '@ionic/core/components/ion-accordion.js';
+      import { defineCustomElement as defChip } from '@ionic/core/components/ion-chip.js';
+      import { defineCustomElement as defBadge } from '@ionic/core/components/ion-badge.js';
+      import { defineCustomElement as defProgressBar } from '@ionic/core/components/ion-progress-bar.js';
+      import { defineCustomElement as defSpinner } from '@ionic/core/components/ion-spinner.js';
+      import { defineCustomElement as defInput } from '@ionic/core/components/ion-input.js';
+      import { defineCustomElement as defToggle } from '@ionic/core/components/ion-toggle.js';
+      import { defineCustomElement as defCheckbox } from '@ionic/core/components/ion-checkbox.js';
+      import { defineCustomElement as defRange } from '@ionic/core/components/ion-range.js';
+      import { defineCustomElement as defSearchbar } from '@ionic/core/components/ion-searchbar.js';
+      import { defineCustomElement as defBackdrop } from '@ionic/core/components/ion-backdrop.js';
+      import { defineCustomElement as defRipple } from '@ionic/core/components/ion-ripple-effect.js';
+
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode') === 'md' ? 'md' : 'ios';
+      const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+      const comp = params.get('component') || 'button';
+
+      if (theme === 'dark') {
+        document.documentElement.classList.add('ion-palette-dark');
+      }
+
+      initialize({ mode });
+      [
+        defApp, defContent, defButton, defCard, defCardHeader, defCardTitle, defCardSubtitle,
+        defCardContent, defSegment, defSegmentButton, defLabel, defTabBar, defTabButton,
+        defActionSheet, defAlert, defModal, defToast, defList, defItem, defNote,
+        defAccordionGroup, defAccordion, defChip, defBadge, defProgressBar, defSpinner,
+        defInput, defToggle, defCheckbox, defRange, defSearchbar, defBackdrop, defRipple,
+      ].forEach((fn) => fn());
+
+      const root = document.getElementById('root-content');
+      if (root) {
+        if (comp === 'button') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <ion-button expand="block">主要操作</ion-button>
+              <ion-button expand="block" fill="outline">次要轮廓</ion-button>
+              <ion-button expand="block" shape="round" color="success">胶囊圆角</ion-button>
+              <ion-button expand="block" fill="clear" color="danger">清除缓存</ion-button>
+            </div>`;
+        } else if (comp === 'card') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <ion-card style="margin:0">
+                <ion-card-header>
+                  <ion-card-subtitle>HARMONYOS · API 26</ion-card-subtitle>
+                  <ion-card-title>多端统一卡片</ion-card-title>
+                </ion-card-header>
+                <ion-card-content>
+                  一套 Ionic 8 组件直接运行在鸿蒙手机、折叠屏、平板与 2in1 电脑。
+                </ion-card-content>
+                <ion-button fill="clear">查看详情</ion-button>
+              </ion-card>
+            </div>`;
+        } else if (comp === 'segment') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top">
+              <ion-segment id="seg" value="all">
+                <ion-segment-button value="all"><ion-label>全部</ion-label></ion-segment-button>
+                <ion-segment-button value="phone"><ion-label>手机</ion-label></ion-segment-button>
+                <ion-segment-button value="pc"><ion-label>2in1</ion-label></ion-segment-button>
+              </ion-segment>
+              <p class="demo-result" id="seg-out">当前筛选：全部设备</p>
+            </div>`;
+          const seg = document.getElementById('seg');
+          const out = document.getElementById('seg-out');
+          const labels = { all: '全部设备', phone: '鸿蒙手机', pc: '2in1 桌面电脑' };
+          seg?.addEventListener('ionChange', (e) => {
+            const v = e.detail?.value || 'all';
+            if (out) out.textContent = `当前筛选：${labels[v] || v}`;
+          });
+        } else if (comp === 'tabs') {
+          root.classList.remove('ion-padding');
+          root.innerHTML = `
+            <div class="tabs-stage">
+              <div class="tabs-view">
+                <h3 id="tab-title">首页视图</h3>
+                <p id="tab-desc">SPA 状态切换零重载，底部绑定 --native-safe-bottom</p>
+              </div>
+              <ion-tab-bar id="demo-tabs">
+                <ion-tab-button tab="home" selected><ion-label>首页</ion-label></ion-tab-button>
+                <ion-tab-button tab="plugins"><ion-label>插件</ion-label></ion-tab-button>
+                <ion-tab-button tab="me"><ion-label>我的</ion-label></ion-tab-button>
+              </ion-tab-bar>
+            </div>`;
+          const bar = document.getElementById('demo-tabs');
+          const tTitle = document.getElementById('tab-title');
+          const tDesc = document.getElementById('tab-desc');
+          const map = {
+            home: ['首页视图', 'SPA 状态切换零重载，底部绑定 --native-safe-bottom'],
+            plugins: ['插件管理', '31 个纯 ArkTS 原生插件实时就绪'],
+            me: ['个人中心', '当前运行环境：HarmonyOS ArkWeb'],
+          };
+          bar?.querySelectorAll('ion-tab-button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              bar.querySelectorAll('ion-tab-button').forEach((b) => b.removeAttribute('selected'));
+              btn.setAttribute('selected', '');
+              const k = btn.getAttribute('tab') || 'home';
+              if (tTitle) tTitle.textContent = map[k][0];
+              if (tDesc) tDesc.textContent = map[k][1];
+            });
+          });
+        } else if (comp === 'action-sheet') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top" style="padding-top:48px">
+              <ion-button id="btn-sheet" expand="block">打开 Action Sheet</ion-button>
+              <p class="demo-result" id="sheet-out"></p>
+              <ion-action-sheet id="el-sheet" header="操作选项"></ion-action-sheet>
+            </div>`;
+          const sheet = document.getElementById('el-sheet');
+          const out = document.getElementById('sheet-out');
+          if (sheet) {
+            sheet.buttons = [
+              { text: '删除', role: 'destructive', data: { action: 'delete' } },
+              { text: '分享给好友', data: { action: 'share' } },
+              { text: '取消', role: 'cancel', data: { action: 'cancel' } },
+            ];
+            sheet.addEventListener('didDismiss', (e) => {
+              if (out) out.textContent = `关闭回调：role=${e.detail?.role || 'selected'}`;
+            });
+          }
+          document.getElementById('btn-sheet')?.addEventListener('click', () => {
+            sheet?.present();
+          });
+          setTimeout(() => sheet?.present(), 180);
+        } else if (comp === 'alert') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <ion-button id="btn-alert" expand="block">弹出 Alert 确认框</ion-button>
+              <p class="demo-result" id="alert-out"></p>
+              <ion-alert id="el-alert" header="确认同步配置" message="将覆盖当前工作区的本地缓存配置。"></ion-alert>
+            </div>`;
+          const el = document.getElementById('el-alert');
+          const out = document.getElementById('alert-out');
+          if (el) {
+            el.buttons = [
+              { text: '取消', role: 'cancel' },
+              { text: '确认', role: 'confirm' },
+            ];
+            el.addEventListener('didDismiss', (e) => {
+              if (out) out.textContent = `点击结果：${e.detail?.role || 'ok'}`;
+            });
+          }
+          document.getElementById('btn-alert')?.addEventListener('click', () => el?.present());
+          setTimeout(() => el?.present(), 180);
+        } else if (comp === 'modal') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top" style="padding-top:48px">
+              <ion-button id="btn-modal" expand="block">打开半屏 Sheet Modal</ion-button>
+              <ion-modal id="el-modal" initial-breakpoint="0.55">
+                <ion-content class="ion-padding">
+                  <h3 style="margin-top:8px">可拖拽半屏抽屉</h3>
+                  <p style="font-size:13px;color:var(--ion-color-medium)">
+                    按住顶部手柄可上下拖拽调整高度，或向下滑关闭。
+                  </p>
+                  <ion-button id="close-modal" expand="block" fill="outline">关闭抽屉</ion-button>
+                </ion-content>
+              </ion-modal>
+            </div>`;
+          const modal = document.getElementById('el-modal');
+          if (modal) {
+            modal.breakpoints = [0, 0.55, 0.85];
+          }
+          document.getElementById('btn-modal')?.addEventListener('click', () => modal?.present());
+          document.getElementById('close-modal')?.addEventListener('click', () => modal?.dismiss());
+          setTimeout(() => modal?.present(), 180);
+        } else if (comp === 'toast') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <ion-button id="btn-toast" expand="block">显示底部 Toast</ion-button>
+              <ion-toast id="el-toast" message="已同步至鸿蒙设备" duration="2200" position="bottom"></ion-toast>
+            </div>`;
+          const el = document.getElementById('el-toast');
+          document.getElementById('btn-toast')?.addEventListener('click', () => el?.present());
+          setTimeout(() => el?.present(), 180);
+        } else if (comp === 'list') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top">
+              <ion-list inset="true" style="margin:0">
+                <ion-item button detail="true"><ion-label>通用与网络</ion-label><ion-note slot="end">Wi-Fi</ion-note></ion-item>
+                <ion-item button detail="true"><ion-label>隐私与防截屏</ion-label><ion-note slot="end">已开启</ion-note></ion-item>
+                <ion-item button detail="true"><ion-label>OTA 热更新</ion-label><ion-note slot="end">v2.4.0</ion-note></ion-item>
+                <ion-item button detail="true"><ion-label>关于本机</ion-label><ion-note slot="end">API 26</ion-note></ion-item>
+              </ion-list>
+            </div>`;
+        } else if (comp === 'accordion') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top">
+              <ion-accordion-group value="first">
+                <ion-accordion value="first">
+                  <ion-item slot="header" color="light"><ion-label>纯 ArkTS 运行时</ion-label></ion-item>
+                  <div class="ion-padding" slot="content" style="font-size:13px">
+                    基于 ArkWeb WebSchemeHandler 与 WebMessagePort 实现双向通信。
+                  </div>
+                </ion-accordion>
+                <ion-accordion value="second">
+                  <ion-item slot="header" color="light"><ion-label>一多全端部署</ion-label></ion-item>
+                  <div class="ion-padding" slot="content" style="font-size:13px">
+                    单一工程同时覆盖手机、折叠屏、平板与 2in1 电脑。
+                  </div>
+                </ion-accordion>
+              </ion-accordion-group>
+            </div>`;
+        } else if (comp === 'chip') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <div class="demo-row">
+                <ion-chip color="primary"><ion-label>HarmonyOS</ion-label></ion-chip>
+                <ion-chip outline="true" color="success"><ion-label>API 26</ion-label></ion-chip>
+                <ion-chip color="tertiary"><ion-label>2in1 PC</ion-label></ion-chip>
+              </div>
+              <div class="demo-row" style="margin-top:12px">
+                <ion-badge color="primary">31 插件</ion-badge>
+                <ion-badge color="success">已验证</ion-badge>
+                <ion-badge color="danger">NEW</ion-badge>
+              </div>
+            </div>`;
+        } else if (comp === 'progress') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <p class="demo-result" style="margin:0;text-align:left">下载进度：68%</p>
+              <ion-progress-bar value="0.68"></ion-progress-bar>
+              <p class="demo-result" style="margin:12px 0 0;text-align:left">校验资源包中...</p>
+              <ion-progress-bar type="indeterminate" color="secondary"></ion-progress-bar>
+              <div class="demo-row" style="margin-top:18px;gap:18px">
+                <ion-spinner name="crescent" color="primary"></ion-spinner>
+                <ion-spinner name="dots" color="secondary"></ion-spinner>
+                <ion-spinner name="lines"></ion-spinner>
+              </div>
+            </div>`;
+        } else if (comp === 'input') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top" style="gap:14px">
+              <ion-input label="应用名称" label-placement="floating" fill="outline" placeholder="输入鸿蒙应用名称" clear-input="true"></ion-input>
+              <ion-input label="包名" label-placement="stacked" fill="outline" value="com.example.ohosapp" helper-text="反向域名格式，与 AppScope 一致"></ion-input>
+            </div>`;
+        } else if (comp === 'toggle') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top">
+              <ion-list inset="true" style="margin:0">
+                <ion-item><ion-toggle checked="true">开启防截屏保护</ion-toggle></ion-item>
+                <ion-item><ion-toggle>仅 Wi-Fi 下载 OTA</ion-toggle></ion-item>
+                <ion-item><ion-checkbox checked="true">记住本次设备授权</ion-checkbox></ion-item>
+              </ion-list>
+            </div>`;
+        } else if (comp === 'range') {
+          root.innerHTML = `
+            <div class="demo-wrap">
+              <ion-range id="rg" label="字体缩放" min="50" max="200" step="10" value="100" pin="true" ticks="true" snaps="true"></ion-range>
+              <p class="demo-result" id="rg-out">当前缩放：100%</p>
+            </div>`;
+          const rg = document.getElementById('rg');
+          const out = document.getElementById('rg-out');
+          rg?.addEventListener('ionInput', (e) => {
+            if (out) out.textContent = `当前缩放：${e.detail?.value}%`;
+          });
+        } else if (comp === 'searchbar') {
+          root.innerHTML = `
+            <div class="demo-wrap align-top">
+              <ion-searchbar id="sb" placeholder="搜索插件或文档..." animated="true" show-clear-button="focus"></ion-searchbar>
+              <ion-list inset="true" id="sb-list" style="margin:4px 0 0">
+                <ion-item><ion-label>Dialog 原生弹窗</ion-label></ion-item>
+                <ion-item><ion-label>BarcodeScanner 扫码</ion-label></ion-item>
+                <ion-item><ion-label>LiveUpdate 热更新</ion-label></ion-item>
+                <ion-item><ion-label>OhosWindow 2in1 窗口</ion-label></ion-item>
+              </ion-list>
+            </div>`;
+          const sb = document.getElementById('sb');
+          const items = Array.from(document.querySelectorAll('#sb-list ion-item'));
+          sb?.addEventListener('ionInput', (e) => {
+            const q = String(e.detail?.value || '').toLowerCase();
+            items.forEach((el) => {
+              const match = (el.textContent || '').toLowerCase().includes(q);
+              el.style.display = match ? '' : 'none';
+            });
+          });
+        }
+      }
+    </script>
+  </body>
+</html>

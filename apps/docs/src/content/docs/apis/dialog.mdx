@@ -1,0 +1,126 @@
+---
+title: "Dialog 插件"
+description: "提供原生 alert、confirm 与基于 ArkUI TextInput 的 prompt 输入弹窗。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="dialog" />
+
+> **包名**：`@ohos-capacitor/dialog`（`v0.1.0`）  
+> **上游别名**：`@capacitor/dialog`  
+> **ArkTS 插件类**：`dialog`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (ComponentContent + TextInput / promptAction)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/dialog
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `alert` | `alert(options: AlertOptions): Promise<void>` | 调用原生 alert 方法 |
+| `confirm` | `confirm(options: ConfirmOptions): Promise<ConfirmResult>` | 调用原生 confirm 方法 |
+| `prompt` | `prompt(options: PromptOptions): Promise<PromptResult>` | 调用原生 prompt 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `AlertOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | 标题文本 |
+| `message` | `string` | 是 | 主体提示或描述内容 |
+| `buttonTitle` | `string` | 否 | 按钮文案 |
+
+### `ConfirmOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | 标题文本 |
+| `message` | `string` | 是 | 主体提示或描述内容 |
+| `okButtonTitle` | `string` | 否 | 确认按钮文案 |
+| `cancelButtonTitle` | `string` | 否 | 取消按钮文案 |
+
+### `ConfirmResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `boolean` | 是 | 返回值或写入内容 |
+
+### `PromptOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `title` | `string` | 否 | 标题文本 |
+| `message` | `string` | 是 | 主体提示或描述内容 |
+| `okButtonTitle` | `string` | 否 | 确认按钮文案 |
+| `cancelButtonTitle` | `string` | 否 | 取消按钮文案 |
+| `inputPlaceholder` | `string` | 否 | 输入框占位提示文字 |
+| `inputText` | `string` | 否 | 输入框默认预填内容 |
+
+### `PromptResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `value` | `string` | 是 | 返回值或写入内容 |
+| `cancelled` | `boolean` | 是 | 用户是否取消操作 |
+
+
+## TypeScript 类型声明
+
+```ts
+export interface AlertOptions {
+  title?: string;
+  message: string;
+  buttonTitle?: string;
+}
+
+export interface ConfirmOptions {
+  title?: string;
+  message: string;
+  okButtonTitle?: string;
+  cancelButtonTitle?: string;
+}
+
+export interface ConfirmResult {
+  value: boolean;
+}
+
+export interface PromptOptions {
+  title?: string;
+  message: string;
+  okButtonTitle?: string;
+  cancelButtonTitle?: string;
+  inputPlaceholder?: string;
+  inputText?: string;
+}
+
+export interface PromptResult {
+  value: string;
+  cancelled: boolean;
+}
+
+export interface DialogPlugin {
+  alert(options: AlertOptions): Promise<void>;
+  confirm(options: ConfirmOptions): Promise<ConfirmResult>;
+  prompt(options: PromptOptions): Promise<PromptResult>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/dialog/ohos/src/main/ets/DialogPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/dialog.md)

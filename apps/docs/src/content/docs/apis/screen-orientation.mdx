@@ -1,0 +1,95 @@
+---
+title: "ScreenOrientation 插件"
+description: "查询屏幕方向、锁定竖屏/横屏、解锁自适应及旋转事件监听。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="screen-orientation" />
+
+> **包名**：`@ohos-capacitor/screen-orientation`（`v0.1.0`）  
+> **上游别名**：`@capacitor/screen-orientation`  
+> **ArkTS 插件类**：`screen-orientation`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (window.setPreferredOrientation)`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/screen-orientation
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `orientation` | `orientation(): Promise<ScreenOrientationResult>` | 调用原生 orientation 方法 |
+| `lock` | `lock(options: OrientationLockOptions): Promise<void>` | 调用原生 lock 方法 |
+| `unlock` | `unlock(): Promise<void>` | 调用原生 unlock 方法 |
+| `addListener` | `addListener(eventName: "screenOrientationChange", listenerFunc: (orientation: ScreenOrientationResult) => void,): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | 调用原生 removeAllListeners 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `ScreenOrientationResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `type` | `OrientationLockType` | 是 | 配置或返回字段 |
+
+### `OrientationLockOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `orientation` | `OrientationLockType` | 是 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export type OrientationLockType =
+  | "any"
+  | "natural"
+  | "landscape"
+  | "portrait"
+  | "portrait-primary"
+  | "portrait-secondary"
+  | "landscape-primary"
+  | "landscape-secondary";
+
+export interface ScreenOrientationResult {
+  type: OrientationLockType;
+}
+
+export interface OrientationLockOptions {
+  orientation: OrientationLockType;
+}
+
+export interface PluginListenerHandle {
+  remove(): Promise<void>;
+}
+
+export interface ScreenOrientationPlugin {
+  orientation(): Promise<ScreenOrientationResult>;
+  lock(options: OrientationLockOptions): Promise<void>;
+  unlock(): Promise<void>;
+  addListener(
+    eventName: "screenOrientationChange",
+    listenerFunc: (orientation: ScreenOrientationResult) => void,
+  ): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/screen-orientation/ohos/src/main/ets/ScreenOrientationPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/screen-orientation.md)

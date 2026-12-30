@@ -7,6 +7,7 @@ oh_modules/
 dist/
 build/
 build-ts/
+.astro/
 .hvigor/
 .cxx/
 *.hap

@@ -1,0 +1,198 @@
+---
+title: "FileTransfer 插件"
+description: "流式落盘下载、multipart/form-data 上传、节流进度事件与标准错误码。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="file-transfer" />
+
+> **包名**：`@ohos-capacitor/file-transfer`（`v0.1.0`）  
+> **上游别名**：`@capacitor/file-transfer`  
+> **ArkTS 插件类**：`file-transfer`  
+> **底层鸿蒙 Kit**：`@kit.NetworkKit (http.requestInStream) + @kit.CoreFileKit (fs)`  
+> **所需权限**：`ohos.permission.INTERNET`
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/file-transfer
+npx ohos-cap sync
+```
+
+## 方法（Methods）
+
+| 方法 | 签名 | 说明 |
+| :--- | :--- | :--- |
+| `downloadFile` | `downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult>` | 调用原生 downloadFile 方法 |
+| `uploadFile` | `uploadFile(options: UploadFileOptions): Promise<UploadFileResult>` | 调用原生 uploadFile 方法 |
+| `addListener` | `addListener(eventName: "progress", listenerFunc: (status: ProgressStatus) => void): Promise<PluginListenerHandle>` | 调用原生 addListener 方法 |
+| `removeAllListeners` | `removeAllListeners(): Promise<void>` | 调用原生 removeAllListeners 方法 |
+
+## 参数与返回类型（Options / Props / Results）
+
+### `DownloadFileOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+| `path` | `string` | 是 | 沙箱内文件路径 |
+| `progress` | `boolean` | 否 | 配置或返回字段 |
+| `method` | `string` | 否 | 配置或返回字段 |
+| `params` | `HttpParams` | 否 | 配置或返回字段 |
+| `headers` | `HttpHeaders` | 否 | 配置或返回字段 |
+| `readTimeout` | `number` | 否 | 配置或返回字段 |
+| `connectTimeout` | `number` | 否 | 配置或返回字段 |
+| `disableRedirects` | `boolean` | 否 | 配置或返回字段 |
+| `shouldEncodeUrlParams` | `boolean` | 否 | 配置或返回字段 |
+
+### `DownloadFileResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `path` | `string` | 是 | 沙箱内文件路径 |
+| `blob` | `Blob` | 否 | 配置或返回字段 |
+
+### `UploadFileOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+| `path` | `string` | 是 | 沙箱内文件路径 |
+| `blob` | `Blob` | 否 | 配置或返回字段 |
+| `chunkedMode` | `boolean` | 否 | 配置或返回字段 |
+| `mimeType` | `string` | 否 | 配置或返回字段 |
+| `fileKey` | `string` | 否 | 配置或返回字段 |
+| `progress` | `boolean` | 否 | 配置或返回字段 |
+| `method` | `string` | 否 | 配置或返回字段 |
+| `params` | `HttpParams` | 否 | 配置或返回字段 |
+| `headers` | `HttpHeaders` | 否 | 配置或返回字段 |
+| `readTimeout` | `number` | 否 | 配置或返回字段 |
+| `connectTimeout` | `number` | 否 | 配置或返回字段 |
+| `disableRedirects` | `boolean` | 否 | 配置或返回字段 |
+| `shouldEncodeUrlParams` | `boolean` | 否 | 配置或返回字段 |
+
+### `UploadFileResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `bytesSent` | `number` | 是 | 配置或返回字段 |
+| `responseCode` | `string` | 是 | 配置或返回字段 |
+| `response` | `string` | 否 | 配置或返回字段 |
+| `headers` | `Record<string, string>` | 否 | 配置或返回字段 |
+
+### `ProgressStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `type` | `"download" \| "upload"` | 是 | 配置或返回字段 |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+| `bytes` | `number` | 是 | 配置或返回字段 |
+| `contentLength` | `number` | 是 | 配置或返回字段 |
+| `lengthComputable` | `boolean` | 是 | 配置或返回字段 |
+
+### `FileTransferError`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `code` | `string` | 是 | 配置或返回字段 |
+| `message` | `string` | 是 | 主体提示或描述内容 |
+| `source` | `string` | 是 | 配置或返回字段 |
+| `target` | `string` | 是 | 配置或返回字段 |
+| `httpStatus` | `number` | 否 | 配置或返回字段 |
+| `headers` | `Record<string, string>` | 否 | 配置或返回字段 |
+| `body` | `string` | 否 | 配置或返回字段 |
+| `exception` | `string` | 否 | 配置或返回字段 |
+
+
+## TypeScript 类型声明
+
+```ts
+export type HttpHeaders = Record<string, string>;
+
+export type HttpParams = Record<string, string | string[]>;
+
+export interface DownloadFileOptions {
+  url: string;
+  path: string;
+  progress?: boolean;
+  method?: string;
+  params?: HttpParams;
+  headers?: HttpHeaders;
+  readTimeout?: number;
+  connectTimeout?: number;
+  disableRedirects?: boolean;
+  shouldEncodeUrlParams?: boolean;
+}
+
+export interface DownloadFileResult {
+  path: string;
+  blob?: Blob;
+}
+
+export interface UploadFileOptions {
+  url: string;
+  path: string;
+  blob?: Blob;
+  chunkedMode?: boolean;
+  mimeType?: string;
+  fileKey?: string;
+  progress?: boolean;
+  method?: string;
+  params?: HttpParams;
+  headers?: HttpHeaders;
+  readTimeout?: number;
+  connectTimeout?: number;
+  disableRedirects?: boolean;
+  shouldEncodeUrlParams?: boolean;
+}
+
+export interface UploadFileResult {
+  bytesSent: number;
+  responseCode: string;
+  response?: string;
+  headers?: Record<string, string>;
+}
+
+export interface ProgressStatus {
+  type: "download" | "upload";
+  url: string;
+  bytes: number;
+  contentLength: number;
+  lengthComputable: boolean;
+}
+
+export interface FileTransferError {
+  code: string;
+  message: string;
+  source: string;
+  target: string;
+  httpStatus?: number;
+  headers?: Record<string, string>;
+  body?: string;
+  exception?: string;
+}
+
+export interface PluginListenerHandle {
+  remove(): Promise<void>;
+}
+
+export interface FileTransferPlugin {
+  downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult>;
+  uploadFile(options: UploadFileOptions): Promise<UploadFileResult>;
+  addListener(eventName: "progress", listenerFunc: (status: ProgressStatus) => void): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/file-transfer/ohos/src/main/ets/FileTransferPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/file-transfer.md)

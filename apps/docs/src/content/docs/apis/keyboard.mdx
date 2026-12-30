@@ -1,0 +1,56 @@
+---
+title: "Keyboard 插件"
+description: "监听软键盘显隐高度变化并支持主动收起键盘。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="keyboard" />
+
+> **包名**：`@ohos-capacitor/keyboard`（`v0.1.0`）  
+> **上游别名**：`@capacitor/keyboard`  
+> **ArkTS 插件类**：`keyboard`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (keyboardHeightChange) + @kit.IMEKit`  
+> **所需权限**：无需额外系统权限
+
+## 安装与同步
+
+```bash
+pnpm add @ohos-capacitor/keyboard
+npx ohos-cap sync
+```
+
+
+
+
+## TypeScript 类型声明
+
+```ts
+export interface KeyboardInfo { keyboardHeight: number; }
+export interface PluginListenerHandle { remove: () => Promise<void>; }
+
+export interface KeyboardPlugin {
+  show(): Promise<void>;
+  hide(): Promise<void>;
+  setAccessoryBarVisible(options: { isVisible: boolean }): Promise<void>;
+  setScroll(options: { isDisabled: boolean }): Promise<void>;
+  setStyle(options: { style: "DARK" | "LIGHT" | "DEFAULT" }): Promise<void>;
+  setResizeMode(options: { mode: "body" | "ionic" | "native" | "none" }): Promise<void>;
+  getResizeMode(): Promise<{ mode: string }>;
+  addListener(eventName: "keyboardWillShow" | "keyboardDidShow", listenerFunc: (info: KeyboardInfo) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "keyboardWillHide" | "keyboardDidHide", listenerFunc: () => void): Promise<PluginListenerHandle>;
+  removeAllListeners(): Promise<void>;
+}
+```
+
+## 鸿蒙原生源码
+
+- `plugins/keyboard/ohos/src/main/ets/KeyboardPlugin.ets`
+
+## 相关链接
+
+- [全部 31 个插件总览](/plugins/overview/)
+- [交互式组件实验室](/playground/)
+- [纯净 Markdown 镜像](/apis/keyboard.md)

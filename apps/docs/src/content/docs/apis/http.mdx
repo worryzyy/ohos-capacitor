@@ -1,0 +1,59 @@
+---
+title: "CapacitorHttp (内置核心插件)"
+description: "内置原生 HTTP 客户端，通过 @kit.NetworkKit 发起请求，支持 JSON、FormData、查询参数、超时控制与二进制响应。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="http" />
+
+> **插件类型**：`@ohos-capacitor/runtime` 内置核心插件（随运行时自动注册）  
+> **上游协议对应**：`@capacitor/core (CapacitorHttp)`  
+> **底层鸿蒙 Kit**：`@kit.NetworkKit (http)`  
+> **所需权限**：`ohos.permission.INTERNET`
+
+## 概述
+
+内置原生 HTTP 客户端，通过 @kit.NetworkKit 发起请求，支持 JSON、FormData、查询参数、超时控制与二进制响应。
+
+## 快速使用
+
+```ts
+import { CapacitorHttp } from '@capacitor/core';
+
+const response = await CapacitorHttp.get({
+  url: 'https://api.example.com/v1/status',
+  headers: { Accept: 'application/json' },
+});
+console.log(response.status, response.data);
+```
+
+## 方法（Methods）
+
+| 方法签名 | 说明 |
+| :--- | :--- |
+| `request(options: HttpOptions): Promise<HttpResponse>` | 发起任意 HTTP 方法请求（GET/POST/PUT/PATCH/DELETE） |
+| `get(options: HttpOptions): Promise<HttpResponse>` | 发起原生 HTTP GET 请求 |
+| `post(options: HttpOptions): Promise<HttpResponse>` | 发起原生 HTTP POST 请求 |
+| `put(options: HttpOptions): Promise<HttpResponse>` | 发起原生 HTTP PUT 请求 |
+| `patch(options: HttpOptions): Promise<HttpResponse>` | 发起原生 HTTP PATCH 请求 |
+| `delete(options: HttpOptions): Promise<HttpResponse>` | 发起原生 HTTP DELETE 请求 |
+
+## 参数与配置（Options）
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 目标请求地址（HTTPS 或白名单内地址） |
+| `method` | `string` | 否 | HTTP 方法，默认 GET |
+| `headers` | `Record<string, string>` | 否 | 自定义请求头 |
+| `params` | `Record<string, string>` | 否 | URL 查询参数 |
+| `data` | `any` | 否 | 请求体载荷 |
+| `connectTimeout` | `number` | 否 | 连接超时时间（毫秒） |
+| `readTimeout` | `number` | 否 | 读取超时时间（毫秒） |
+
+## 相关文档
+
+- [查看全部 31 个纯 ArkTS 插件总览](/plugins/overview/)
+- [前往交互式组件实验室](/playground/)

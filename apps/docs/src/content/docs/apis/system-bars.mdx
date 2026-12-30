@@ -1,0 +1,50 @@
+---
+title: "SystemBars (内置核心插件)"
+description: "Capacitor 8 内置系统栏控制插件，支持控制状态栏与导航条显隐、风格与安全区 Insets。"
+---
+
+import InlineOhosPreview from '../../../components/InlineOhosPreview.tsx';
+
+## 交互预览与代码
+
+<InlineOhosPreview client:load plugin="system-bars" />
+
+> **插件类型**：`@ohos-capacitor/runtime` 内置核心插件（随运行时自动注册）  
+> **上游协议对应**：`@capacitor/core (SystemBars)`  
+> **底层鸿蒙 Kit**：`@kit.ArkUI (window.Window)`  
+> **所需权限**：`无需额外权限`
+
+## 概述
+
+Capacitor 8 内置系统栏控制插件，支持控制状态栏与导航条显隐、风格与安全区 Insets。
+
+## 快速使用
+
+```ts
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
+
+await SystemBars.setStyle({ style: SystemBarsStyle.Dark });
+await SystemBars.show();
+```
+
+## 方法（Methods）
+
+| 方法签名 | 说明 |
+| :--- | :--- |
+| `setStyle(options: SystemBarsStyleOptions): Promise<void>` | 设置状态栏与导航条前景色风格 |
+| `show(options?: SystemBarsVisibilityOptions): Promise<void>` | 显示系统栏 |
+| `hide(options?: SystemBarsVisibilityOptions): Promise<void>` | 隐藏系统栏进入沉浸全屏 |
+| `setAnimation(options: SystemBarsAnimationOptions): Promise<void>` | 配置系统栏显隐动画 |
+
+## 参数与配置（Options）
+
+| 参数名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `style` | `'LIGHT' \| 'DARK' \| 'DEFAULT'` | 是 | 状态栏前景色风格 |
+| `bar` | `'StatusBar' \| 'NavigationBar'` | 否 | 指定操作的系统栏类型 |
+| `animation` | `'NONE' \| 'FADE'` | 否 | 系统栏显隐动画模式 |
+
+## 相关文档
+
+- [查看全部 31 个纯 ArkTS 插件总览](/plugins/overview/)
+- [前往交互式组件实验室](/playground/)
