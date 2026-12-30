@@ -22,15 +22,9 @@ Legacy hybrid OpenHarmony ports carry heavy Cordova/C++ baggage (custom local TC
 ## Included Pure ArkTS Plugins
 
 - **5 Built-in Capacitor 8 Core Plugins** (`@ohos-capacitor/runtime`): `CapacitorHttp`, `CapacitorCookies`, `SystemBars`, `WebView`, `Console`
-- **8 Tier 1 Drop-in Official Plugins**:
-  - `@ohos-capacitor/app` (replaces `@capacitor/app`)
-  - `@ohos-capacitor/device` (replaces `@capacitor/device`)
-  - `@ohos-capacitor/preferences` (replaces `@capacitor/preferences`)
-  - `@ohos-capacitor/filesystem` (replaces `@capacitor/filesystem`, strict sandbox & symlink guard)
-  - `@ohos-capacitor/network` (replaces `@capacitor/network`)
-  - `@ohos-capacitor/keyboard` (replaces `@capacitor/keyboard`)
-  - `@ohos-capacitor/status-bar` (replaces `@capacitor/status-bar`)
-  - `@ohos-capacitor/splash-screen` (replaces `@capacitor/splash-screen`, drives native ArkUI splash overlay)
+- **14 Tier 1 + Tier 2 Drop-in Official Plugins** (auto-aliased from `@capacitor/*`):
+  - **Tier 1 Core**: `@ohos-capacitor/app`, `@ohos-capacitor/device`, `@ohos-capacitor/preferences`, `@ohos-capacitor/filesystem`, `@ohos-capacitor/network`, `@ohos-capacitor/keyboard`, `@ohos-capacitor/status-bar`, `@ohos-capacitor/splash-screen`
+  - **Tier 2 Hardware & System**: `@ohos-capacitor/clipboard`, `@ohos-capacitor/haptics`, `@ohos-capacitor/browser`, `@ohos-capacitor/share`, `@ohos-capacitor/geolocation`, `@ohos-capacitor/camera` (HarmonyOS zero-permission privacy-first system camera & photo pickers)
 - **HarmonyOS 2in1 PC & Multi-Window Superpower**:
   - `@ohos-capacitor/ohos-window` (`getWindowInfo`, `setTitle`, `setDecorVisible`, `maximize`, `minimize`, `recover`, `resize`, `setFullScreen`, `windowStateChange`)
 
@@ -57,8 +51,11 @@ ohos-capacitor/
 │   ├── ohos-runtime/    # @ohos-capacitor/runtime — pure ArkTS HAR (WebSchemeHandler, Bridge, Plugins, One-Multi)
 │   ├── cli/             # @ohos-capacitor/cli (`ohos-cap` / `cap-ohos`) — add/copy/update/sync/build/run/doctor
 │   └── templates/       # @ohos-capacitor/templates — Universal OpenHarmony Stage Model templates
-├── plugins/             # 9 Pure ArkTS official Capacitor 8 & HarmonyOS 2in1 PC plugins
-├── apps/kitchen-sink/   # Multi-device Kitchen Sink app verified with real OpenHarmony API 26 hvigorw HAP build
+├── plugins/             # 15 Pure ArkTS official Capacitor 8 & HarmonyOS 2in1 PC plugins
+├── apps/
+│   ├── ionic-vue/       # Ionic 8 + Vue 3 native-feel showcase app (all 15 plugins, real API 26 HAP verified)
+│   ├── ionic-react/     # Ionic 8 + React 18 native-feel showcase app (all 15 plugins, real API 26 HAP verified)
+│   └── kitchen-sink/    # Zero-dependency smoke verification app
 ├── docs/                # Architecture & engineering specifications
 └── scripts/             # Repository maintenance utilities
 ```

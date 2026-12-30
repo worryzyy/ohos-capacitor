@@ -18,15 +18,9 @@
 ## 内置与官方纯 ArkTS 插件矩阵
 
 - **5 大 Capacitor 8 内置核心插件**（`@ohos-capacitor/runtime`）：`CapacitorHttp`、`CapacitorCookies`、`SystemBars`、`WebView`、`Console`
-- **8 个 Tier 1 官方 Drop-in 插件**（自动映射替换 `@capacitor/*`）：
-  - `@ohos-capacitor/app`（替代 `@capacitor/app`）
-  - `@ohos-capacitor/device`（替代 `@capacitor/device`）
-  - `@ohos-capacitor/preferences`（替代 `@capacitor/preferences`）
-  - `@ohos-capacitor/filesystem`（替代 `@capacitor/filesystem`，严格沙箱与符号链接拦截）
-  - `@ohos-capacitor/network`（替代 `@capacitor/network`）
-  - `@ohos-capacitor/keyboard`（替代 `@capacitor/keyboard`）
-  - `@ohos-capacitor/status-bar`（替代 `@capacitor/status-bar`）
-  - `@ohos-capacitor/splash-screen`（替代 `@capacitor/splash-screen`，驱动原生 ArkUI 遮罩层）
+- **14 个 Tier 1 + Tier 2 官方 Drop-in 插件**（自动映射替换 `@capacitor/*`）：
+  - **Tier 1 基础能力**：`@ohos-capacitor/app`、`@ohos-capacitor/device`、`@ohos-capacitor/preferences`、`@ohos-capacitor/filesystem`、`@ohos-capacitor/network`、`@ohos-capacitor/keyboard`、`@ohos-capacitor/status-bar`、`@ohos-capacitor/splash-screen`
+  - **Tier 2 硬件与系统能力**：`@ohos-capacitor/clipboard`、`@ohos-capacitor/haptics`、`@ohos-capacitor/browser`、`@ohos-capacitor/share`、`@ohos-capacitor/geolocation`、`@ohos-capacitor/camera`（基于鸿蒙隐私优先零权限系统相机/图库选择器）
 - **鸿蒙 2in1 PC / 多窗口专属增强插件**：
   - `@ohos-capacitor/ohos-window`（窗口信息、标题设置、标题栏显隐、最大化/最小化/还原、vp 缩放、全屏与窗口状态事件）
 
@@ -53,8 +47,11 @@ ohos-capacitor/
 │   ├── ohos-runtime/    # @ohos-capacitor/runtime — 纯 ArkTS 核心运行时 HAR
 │   ├── cli/             # @ohos-capacitor/cli（ohos-cap / cap-ohos）— 完整构建/同步/运行引擎
 │   └── templates/       # @ohos-capacitor/templates — Universal 一多 Stage Model 工程模板
-├── plugins/             # 9 个纯 ArkTS 官方插件与鸿蒙 2in1 PC 增强插件
-├── apps/kitchen-sink/   # 多端 Kitchen Sink 验证应用（已通过本机 API 26 hvigorw 真实 HAP 编译验证）
+├── plugins/             # 15 个纯 ArkTS 官方插件与鸿蒙 2in1 PC 增强插件
+├── apps/
+│   ├── ionic-vue/       # Ionic 8 + Vue 3 原生手感完整案例（集成全部 15 插件，已通过 API 26 实测）
+│   ├── ionic-react/     # Ionic 8 + React 18 原生手感完整案例（集成全部 15 插件，已通过 API 26 实测）
+│   └── kitchen-sink/    # 零依赖端到端冒烟验证应用
 ├── docs/                # 架构与接口规范文档
 └── scripts/             # 仓库维护与双远端同步脚本
 ```

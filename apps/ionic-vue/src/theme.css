@@ -1,0 +1,86 @@
+/* Bridge HarmonyOS single-source safe-area variables directly into Ionic 8 */
+:root {
+  --ion-safe-area-top: var(--native-safe-top, 0px);
+  --ion-safe-area-right: var(--native-safe-right, 0px);
+  --ion-safe-area-bottom: var(--native-safe-bottom, 0px);
+  --ion-safe-area-left: var(--native-safe-left, 0px);
+  --ion-font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, system-ui, sans-serif;
+  --ion-color-primary: #0a84ff;
+  --ion-color-primary-rgb: 10, 132, 255;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #0974e0;
+  --ion-color-primary-tint: #2390ff;
+}
+
+.ion-palette-dark {
+  --ion-background-color: #090d16;
+  --ion-background-color-rgb: 9, 13, 22;
+  --ion-text-color: #f8fafc;
+  --ion-text-color-rgb: 248, 250, 252;
+  --ion-toolbar-background: rgba(15, 23, 42, 0.88);
+  --ion-tab-bar-background: rgba(15, 23, 42, 0.94);
+  --ion-card-background: #131c2e;
+  --ion-item-background: #131c2e;
+  --ion-border-color: rgba(148, 163, 184, 0.16);
+}
+
+.hero-banner {
+  margin: 14px 16px 8px;
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 52%, #4f46e5 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.28);
+}
+.hero-banner .eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  opacity: 0.88;
+  text-transform: uppercase;
+}
+.hero-banner h2 {
+  margin: 4px 0 2px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.hero-banner p {
+  margin: 0;
+  font-size: 12.5px;
+  opacity: 0.9;
+}
+.hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.hero-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.photo-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-top: 10px;
+}
+
+.json-sheet {
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #bae6fd;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -1,0 +1,561 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  IonApp,
+  IonBadge,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonListHeader,
+  IonModal,
+  IonRefresher,
+  IonRefresherContent,
+  IonTabBar,
+  IonTabButton,
+  IonTitle,
+  IonToast,
+  IonToggle,
+  IonToolbar,
+  type RefresherEventDetail,
+} from "@ionic/react";
+import {
+  cameraOutline,
+  checkmarkCircleOutline,
+  clipboardOutline,
+  desktopOutline,
+  folderOutline,
+  globeOutline,
+  hardwareChipOutline,
+  homeOutline,
+  imagesOutline,
+  locateOutline,
+  moonOutline,
+  pulseOutline,
+  radioButtonOnOutline,
+  shareSocialOutline,
+  terminalOutline,
+} from "ionicons/icons";
+import { App } from "@ohos-capacitor/app";
+import { Browser } from "@ohos-capacitor/browser";
+import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
+import { Clipboard } from "@ohos-capacitor/clipboard";
+import { Device } from "@ohos-capacitor/device";
+import { Directory, Encoding, Filesystem } from "@ohos-capacitor/filesystem";
+import { Geolocation } from "@ohos-capacitor/geolocation";
+import { Haptics, ImpactStyle, NotificationType } from "@ohos-capacitor/haptics";
+import { Keyboard } from "@ohos-capacitor/keyboard";
+import { Network } from "@ohos-capacitor/network";
+import { OhosWindow } from "@ohos-capacitor/ohos-window";
+import { Preferences } from "@ohos-capacitor/preferences";
+import { Share } from "@ohos-capacitor/share";
+import { SplashScreen } from "@ohos-capacitor/splash-screen";
+import { StatusBar, Style } from "@ohos-capacitor/status-bar";
+
+type TabKey = "overview" | "hardware" | "storage" | "system";
+
+export default function IonicReactApp(): React.ReactElement {
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [isNative, setIsNative] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
+  const [deviceModel, setDeviceModel] = useState("读取中...");
+  const [osLine, setOsLine] = useState("正在连接 Capacitor 8 WebMessagePort...");
+  const [breakpointText, setBreakpointText] = useState("phone");
+  const [windowText, setWindowText] = useState("--");
+  const [batteryText, setBatteryText] = useState("--");
+  const [networkText, setNetworkText] = useState("--");
+  const [safeAreaText, setSafeAreaText] = useState("0/0/0/0");
+  const [prefText, setPrefText] = useState("Ionic 8 React on HarmonyOS!");
+  const [previewDataUrl, setPreviewDataUrl] = useState("");
+  const [logSheetOpen, setLogSheetOpen] = useState(false);
+  const [logText, setLogText] = useState("点击任意原生插件即可在此查看结构化返回结果。");
+  const [lastAction, setLastAction] = useState("尚未调用");
+  const [toastMsg, setToastMsg] = useState("");
+  const [toastOpen, setToastOpen] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setToastOpen(true);
+  }, []);
+
+  const recordResult = useCallback((title: string, data: unknown) => {
+    setLastAction(title);
+    const ts = new Date().toLocaleTimeString();
+    setLogText(`[${ts}] ${title}\n${typeof data === "string" ? data : JSON.stringify(data, null, 2)}`);
+  }, []);
+
+  const applyDarkClass = useCallback((enabled: boolean) => {
+    setDarkMode(enabled);
+    document.documentElement.classList.toggle("ion-palette-dark", enabled);
+    StatusBar.setStyle({ style: enabled ? Style.Dark : Style.Light }).catch(() => {});
+  }, []);
+
+  const callPlugin = useCallback(
+    async (label: string, fn: () => Promise<unknown>, openSheet = true) => {
+      try {
+        const res = await fn();
+        recordResult(`✓ ${label}`, res ?? "ok");
+        showToast(`${label} 成功`);
+        if (openSheet) setLogSheetOpen(true);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        recordResult(`✕ ${label}`, msg);
+        showToast(`${label}: ${msg}`);
+        if (openSheet) setLogSheetOpen(true);
+      }
+    },
+    [recordResult, showToast],
+  );
+
+  const refreshTelemetry = useCallback(async () => {
+    const cap = (globalThis as Record<string, unknown>)["Capacitor"] as
+      | { isNativePlatform?: () => boolean }
+      | undefined;
+    setIsNative(Boolean(cap?.isNativePlatform?.()));
+    try {
+      const [info, bat, net, win] = await Promise.all([
+        Device.getInfo(),
+        Device.getBatteryInfo(),
+        Network.getStatus(),
+        OhosWindow.getWindowInfo(),
+      ]);
+      setDeviceModel(`${info.name ?? info.model} · ${info.manufacturer}`);
+      setOsLine(`${info.osVersion} · API ${info.sdkApiVersion ?? "-"} · ${info.platform}`);
+      setBatteryText(
+        typeof bat.batteryLevel === "number" && bat.batteryLevel >= 0
+          ? `${Math.round(bat.batteryLevel * 100)}%${bat.isCharging ? "⚡" : ""}`
+          : "--",
+      );
+      setNetworkText(net.connected ? `在线(${net.connectionType})` : "离线");
+      if (win.width > 0) setWindowText(`${win.width}×${win.height} vp`);
+      setBreakpointText(info.deviceType ?? win.deviceType);
+    } catch (err) {
+      recordResult("初始化读取异常", String(err));
+    }
+  }, [recordResult]);
+
+  useEffect(() => {
+    applyDarkClass(true);
+    const onWin = (ev: Event): void => {
+      const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+      setBreakpointText(`${d["deviceType"] ?? "phone"} · ${String(d["breakpoint"] ?? "-").toUpperCase()}`);
+      setWindowText(`${d["widthVp"] ?? "-"}×${d["heightVp"] ?? "-"} vp`);
+    };
+    const onSafe = (ev: Event): void => {
+      const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+      setSafeAreaText(`${d["top"] ?? 0}/${d["right"] ?? 0}/${d["bottom"] ?? 0}/${d["left"] ?? 0}`);
+    };
+    window.addEventListener("ohosWindowChange", onWin);
+    window.addEventListener("ohosSafeAreaChange", onSafe);
+    void refreshTelemetry();
+    return () => {
+      window.removeEventListener("ohosWindowChange", onWin);
+      window.removeEventListener("ohosSafeAreaChange", onSafe);
+    };
+  }, [applyDarkClass, refreshTelemetry]);
+
+  const switchTab = (tab: TabKey): void => {
+    setActiveTab(tab);
+    Haptics.selectionChanged().catch(() => {});
+  };
+
+  const handleRefresh = async (ev: CustomEvent<RefresherEventDetail>): Promise<void> => {
+    await Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+    await refreshTelemetry();
+    ev.detail.complete();
+    showToast("已刷新原生状态");
+  };
+
+  const runDiagnostics = (): Promise<void> =>
+    callPlugin("全插件一键体检", async () => {
+      const app = await App.getInfo();
+      const device = await Device.getInfo();
+      const net = await Network.getStatus();
+      await Preferences.set({ key: "diag_react", value: "ok" });
+      const pref = await Preferences.get({ key: "diag_react" });
+      await Filesystem.writeFile({ path: "diag_react.txt", data: "ok", directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
+      const fsRead = await Filesystem.readFile({ path: "diag_react.txt", directory: Directory.Cache, encoding: Encoding.UTF8 });
+      await Filesystem.deleteFile({ path: "diag_react.txt", directory: Directory.Cache });
+      const win = await OhosWindow.getWindowInfo();
+      return { app, device, net, pref, fsRead, win };
+    });
+
+  const capturePhoto = (source: CameraSource): Promise<void> =>
+    callPlugin(
+      `Camera(${source})`,
+      async () => {
+        const photo = await Camera.getPhoto({ source, resultType: CameraResultType.DataUrl });
+        if (photo.dataUrl) setPreviewDataUrl(photo.dataUrl);
+        return { format: photo.format, hasDataUrl: Boolean(photo.dataUrl), path: photo.path };
+      },
+      false,
+    );
+
+  return (
+    <IonApp>
+      <IonHeader translucent>
+        <IonToolbar>
+          <IonTitle>Ionic 8 React · OHOS</IonTitle>
+          <IonButtons slot="end">
+            <IonBadge
+              color={isNative ? "success" : "warning"}
+              style={{ marginRight: 12, padding: "5px 9px", borderRadius: 999 }}
+            >
+              {isNative ? "OHOS 原生" : "Web 模式"}
+            </IonBadge>
+          </IonButtons>
+        </IonToolbar>
+      </IonHeader>
+
+      <IonContent fullscreen>
+        <IonRefresher slot="fixed" onIonRefresh={(e) => void handleRefresh(e)}>
+          <IonRefresherContent pullingText="下拉刷新原生设备状态" refreshingSpinner="crescent" />
+        </IonRefresher>
+
+        {activeTab === "overview" && (
+          <>
+            <div className="hero-banner">
+              <div className="eyebrow">Ionic 8 + React 18 · 15 Pure ArkTS Plugins</div>
+              <h2>{deviceModel}</h2>
+              <p>{osLine}</p>
+              <div className="hero-pills">
+                <span className="hero-pill">{breakpointText}</span>
+                <span className="hero-pill">{windowText}</span>
+                <span className="hero-pill">电量 {batteryText}</span>
+                <span className="hero-pill">{networkText}</span>
+                <span className="hero-pill">安全区 {safeAreaText}</span>
+              </div>
+            </div>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>快捷体验</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void runDiagnostics()}>
+                <IonIcon icon={pulseOutline} slot="start" color="primary" />
+                <IonLabel>
+                  <h3>全插件一键体检</h3>
+                  <p>并发调用 App / Device / Preferences / Filesystem / Network / Window</p>
+                </IonLabel>
+              </IonItem>
+              <IonItem>
+                <IonIcon icon={moonOutline} slot="start" color="tertiary" />
+                <IonLabel>深色主题（同步原生状态栏）</IonLabel>
+                <IonToggle
+                  checked={darkMode}
+                  onIonChange={(e) => {
+                    applyDarkClass(e.detail.checked);
+                    Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+                  }}
+                />
+              </IonItem>
+              <IonItem button detail onClick={() => setLogSheetOpen(true)}>
+                <IonIcon icon={terminalOutline} slot="start" color="secondary" />
+                <IonLabel>
+                  <h3>打开原生桥实时日志抽屉</h3>
+                  <p>Ionic 8 iOS Sheet Modal · 最近调用 {lastAction}</p>
+                </IonLabel>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>核心原生查询</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void callPlugin("App.getInfo", () => App.getInfo())}>
+                <IonLabel>App.getInfo()</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Device.getId", () => Device.getId())}>
+                <IonLabel>Device.getId()（持久化安全 UUID）</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Device.getLanguageTag", () => Device.getLanguageTag())}>
+                <IonLabel>Device.getLanguageTag()</IonLabel>
+              </IonItem>
+            </IonList>
+          </>
+        )}
+
+        {activeTab === "hardware" && (
+          <>
+            <IonList inset>
+              <IonListHeader><IonLabel>触觉反馈 · Haptics</IonLabel></IonListHeader>
+              <IonItem button onClick={() => void callPlugin("Haptics.impact(LIGHT)", () => Haptics.impact({ style: ImpactStyle.Light }))}>
+                <IonIcon icon={radioButtonOnOutline} slot="start" color="primary" />
+                <IonLabel>轻触反馈 (Light · 15ms)</IonLabel>
+              </IonItem>
+              <IonItem button onClick={() => void callPlugin("Haptics.impact(HEAVY)", () => Haptics.impact({ style: ImpactStyle.Heavy }))}>
+                <IonIcon icon={radioButtonOnOutline} slot="start" color="warning" />
+                <IonLabel>重击反馈 (Heavy · 50ms)</IonLabel>
+              </IonItem>
+              <IonItem button onClick={() => void callPlugin("Haptics.notification(SUCCESS)", () => Haptics.notification({ type: NotificationType.Success }))}>
+                <IonIcon icon={checkmarkCircleOutline} slot="start" color="success" />
+                <IonLabel>成功通知震动 (Notification)</IonLabel>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>相机与图库 · Camera（鸿蒙零权限系统选择器）</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void capturePhoto(CameraSource.Camera)}>
+                <IonIcon icon={cameraOutline} slot="start" color="primary" />
+                <IonLabel>调用系统相机拍照</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void capturePhoto(CameraSource.Photos)}>
+                <IonIcon icon={imagesOutline} slot="start" color="secondary" />
+                <IonLabel>从系统图库选图并预览</IonLabel>
+              </IonItem>
+            </IonList>
+            {previewDataUrl && (
+              <div style={{ padding: "0 16px" }}>
+                <img src={previewDataUrl} className="photo-preview" alt="Captured photo preview" />
+              </div>
+            )}
+
+            <IonList inset>
+              <IonListHeader><IonLabel>剪贴板 / 定位 / 分享 / 浏览器</IonLabel></IonListHeader>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("Clipboard 写入并回读", async () => {
+                    const text = `OHOS Capacitor 8 React · ${new Date().toLocaleTimeString()}`;
+                    await Clipboard.write({ string: text });
+                    return await Clipboard.read();
+                  })
+                }
+              >
+                <IonIcon icon={clipboardOutline} slot="start" color="primary" />
+                <IonLabel>
+                  <h3>Clipboard 写入并回读</h3>
+                  <p>调用 @kit.BasicServicesKit pasteboard</p>
+                </IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("Geolocation.getCurrentPosition", async () => {
+                    await Geolocation.requestPermissions().catch(() => {});
+                    return await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 8000 });
+                  })
+                }
+              >
+                <IonIcon icon={locateOutline} slot="start" color="success" />
+                <IonLabel>
+                  <h3>Geolocation 申请权限并获取坐标</h3>
+                  <p>调用 @kit.LocationKit geoLocationManager</p>
+                </IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin(
+                    "Share.share",
+                    () =>
+                      Share.share({
+                        title: "ohos-capacitor",
+                        text: "100% 纯 ArkTS Capacitor 8 鸿蒙全场景构建引擎",
+                        url: "https://github.com/worryzyy/ohos-capacitor",
+                      }),
+                    false,
+                  )
+                }
+              >
+                <IonIcon icon={shareSocialOutline} slot="start" color="tertiary" />
+                <IonLabel>
+                  <h3>Share 拉起鸿蒙系统分享面板</h3>
+                  <p>调用 @kit.ShareKit systemShare</p>
+                </IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("Browser.open", () => Browser.open({ url: "https://github.com/worryzyy/ohos-capacitor" }), false)
+                }
+              >
+                <IonIcon icon={globeOutline} slot="start" color="secondary" />
+                <IonLabel>
+                  <h3>Browser 打开外部网页</h3>
+                  <p>https://github.com/worryzyy/ohos-capacitor</p>
+                </IonLabel>
+              </IonItem>
+            </IonList>
+          </>
+        )}
+
+        {activeTab === "storage" && (
+          <>
+            <IonList inset>
+              <IonListHeader><IonLabel>Preferences 键值持久化</IonLabel></IonListHeader>
+              <IonItem>
+                <IonInput
+                  label="内容"
+                  labelPlacement="stacked"
+                  value={prefText}
+                  onIonInput={(e) => setPrefText(String(e.detail.value ?? ""))}
+                  placeholder="输入文本..."
+                />
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("Preferences.set", async () => {
+                    await Preferences.set({ key: "ionic_react_note", value: prefText });
+                    return { saved: prefText };
+                  })
+                }
+              >
+                <IonLabel color="primary">写入 Preferences.set()</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Preferences.get", () => Preferences.get({ key: "ionic_react_note" }))}>
+                <IonLabel>读取 Preferences.get()</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("Preferences.keys", () => Preferences.keys())}>
+                <IonLabel>列出全部键 Preferences.keys()</IonLabel>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>Filesystem 沙箱与安全校验</IonLabel></IonListHeader>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("Filesystem 读写闭环", async () => {
+                    const w = await Filesystem.writeFile({
+                      path: "react-demo/note.txt",
+                      data: "Hello from Ionic 8 React on HarmonyOS!",
+                      directory: Directory.Documents,
+                      encoding: Encoding.UTF8,
+                      recursive: true,
+                    });
+                    const r = await Filesystem.readFile({
+                      path: "react-demo/note.txt",
+                      directory: Directory.Documents,
+                      encoding: Encoding.UTF8,
+                    });
+                    await Filesystem.deleteFile({ path: "react-demo/note.txt", directory: Directory.Documents });
+                    return { write: w, read: r };
+                  })
+                }
+              >
+                <IonLabel>写入 → 读取 → 删除闭环</IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() =>
+                  void callPlugin("沙箱越权拦截测试", async () => {
+                    try {
+                      await Filesystem.readFile({ path: "../../etc/passwd", directory: Directory.Data, encoding: Encoding.UTF8 });
+                      return { blocked: false };
+                    } catch (err) {
+                      return { blocked: true, reason: err instanceof Error ? err.message : String(err) };
+                    }
+                  })
+                }
+              >
+                <IonLabel color="danger">越权攻击测试（拦截 ../../etc/passwd）</IonLabel>
+              </IonItem>
+            </IonList>
+          </>
+        )}
+
+        {activeTab === "system" && (
+          <>
+            <IonList inset>
+              <IonListHeader><IonLabel>状态栏 · 开屏页 · 键盘</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void callPlugin("StatusBar.getInfo", () => StatusBar.getInfo())}>
+                <IonLabel>StatusBar.getInfo()</IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() => void callPlugin("SplashScreen.show", () => SplashScreen.show({ autoHide: true, showDuration: 1200 }), false)}
+              >
+                <IonLabel>原生 ArkUI SplashScreen (1.2s)</IonLabel>
+              </IonItem>
+              <IonItem>
+                <IonInput placeholder="点击测试单源键盘避让..." />
+                <IonButton slot="end" fill="clear" onClick={() => void callPlugin("Keyboard.hide", () => Keyboard.hide(), false)}>
+                  收起
+                </IonButton>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>鸿蒙 2in1 PC 多窗控制 · OhosWindow</IonLabel></IonListHeader>
+              <IonItem button detail onClick={() => void callPlugin("OhosWindow.getWindowInfo", () => OhosWindow.getWindowInfo())}>
+                <IonLabel>获取窗口 vp 尺寸与形态</IonLabel>
+              </IonItem>
+              <IonItem
+                button
+                detail
+                onClick={() => void callPlugin("OhosWindow.setTitle", () => OhosWindow.setTitle({ title: "Ionic 8 React · HarmonyOS PC" }), false)}
+              >
+                <IonLabel>设置桌面窗口标题</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("OhosWindow.maximize", () => OhosWindow.maximize(), false)}>
+                <IonLabel>最大化窗口</IonLabel>
+              </IonItem>
+              <IonItem button detail onClick={() => void callPlugin("OhosWindow.recover", () => OhosWindow.recover(), false)}>
+                <IonLabel>还原窗口</IonLabel>
+              </IonItem>
+            </IonList>
+          </>
+        )}
+      </IonContent>
+
+      <IonFooter>
+        <IonTabBar>
+          <IonTabButton selected={activeTab === "overview"} onClick={() => switchTab("overview")}>
+            <IonIcon icon={homeOutline} />
+            <IonLabel>总览</IonLabel>
+          </IonTabButton>
+          <IonTabButton selected={activeTab === "hardware"} onClick={() => switchTab("hardware")}>
+            <IonIcon icon={hardwareChipOutline} />
+            <IonLabel>硬件</IonLabel>
+          </IonTabButton>
+          <IonTabButton selected={activeTab === "storage"} onClick={() => switchTab("storage")}>
+            <IonIcon icon={folderOutline} />
+            <IonLabel>存储</IonLabel>
+          </IonTabButton>
+          <IonTabButton selected={activeTab === "system"} onClick={() => switchTab("system")}>
+            <IonIcon icon={desktopOutline} />
+            <IonLabel>系统</IonLabel>
+          </IonTabButton>
+        </IonTabBar>
+      </IonFooter>
+
+      <IonModal
+        isOpen={logSheetOpen}
+        initialBreakpoint={0.6}
+        breakpoints={[0, 0.6, 0.92]}
+        onDidDismiss={() => setLogSheetOpen(false)}
+      >
+        <IonHeader>
+          <IonToolbar>
+            <IonTitle>原生桥实时返回</IonTitle>
+            <IonButtons slot="end">
+              <IonButton onClick={() => setLogSheetOpen(false)}>关闭</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <pre className="json-sheet">{logText}</pre>
+        </IonContent>
+      </IonModal>
+
+      <IonToast
+        isOpen={toastOpen}
+        message={toastMsg}
+        duration={1800}
+        position="top"
+        onDidDismiss={() => setToastOpen(false)}
+      />
+    </IonApp>
+  );
+}

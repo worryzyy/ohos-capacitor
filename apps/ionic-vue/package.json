@@ -1,0 +1,40 @@
+{
+  "name": "@ohos-capacitor/ionic-vue",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ionic 8 + Vue 3 native-feel OpenHarmony Capacitor 8 showcase app covering all 15 official pure ArkTS plugins.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@ionic/vue": "^8.4.3",
+    "@ohos-capacitor/app": "workspace:*",
+    "@ohos-capacitor/browser": "workspace:*",
+    "@ohos-capacitor/camera": "workspace:*",
+    "@ohos-capacitor/clipboard": "workspace:*",
+    "@ohos-capacitor/device": "workspace:*",
+    "@ohos-capacitor/filesystem": "workspace:*",
+    "@ohos-capacitor/geolocation": "workspace:*",
+    "@ohos-capacitor/haptics": "workspace:*",
+    "@ohos-capacitor/keyboard": "workspace:*",
+    "@ohos-capacitor/network": "workspace:*",
+    "@ohos-capacitor/ohos-window": "workspace:*",
+    "@ohos-capacitor/preferences": "workspace:*",
+    "@ohos-capacitor/share": "workspace:*",
+    "@ohos-capacitor/splash-screen": "workspace:*",
+    "@ohos-capacitor/status-bar": "workspace:*",
+    "ionicons": "^7.4.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@ohos-capacitor/types": "workspace:*",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "vite": "^6.2.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}
