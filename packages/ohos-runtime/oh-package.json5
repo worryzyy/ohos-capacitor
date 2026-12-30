@@ -1,0 +1,9 @@
+{
+  "name": "@ohos-capacitor/runtime",
+  "version": "0.1.0",
+  "description": "Pure ArkTS Capacitor 8 core runtime HAR for OpenHarmony (Phone, Foldable, Tablet & 2in1 PC).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {}
+}

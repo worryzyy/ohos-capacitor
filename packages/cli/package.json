@@ -1,0 +1,23 @@
+{
+  "name": "@ohos-capacitor/cli",
+  "version": "0.1.0",
+  "description": "Complete OpenHarmony Capacitor 8 build, autolinking, sync, hvigorw/ohpm/hdc runner, and diagnostics CLI.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "ohos-cap": "./dist/bin.js",
+    "cap-ohos": "./dist/bin.js"
+  },
+  "files": ["dist"],
+  "dependencies": {
+    "@ohos-capacitor/types": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

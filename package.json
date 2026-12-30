@@ -1,0 +1,25 @@
+{
+  "name": "ohos-capacitor-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure ArkTS Capacitor 8 runtime, full hvigor/ohpm/hdc build engine, and official plugin ecosystem for OpenHarmony (Phone, Tablet & 2in1 PC).",
+  "license": "MIT",
+  "packageManager": "pnpm@11.0.9",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "check": "pnpm run typecheck && pnpm run build && pnpm run test",
+    "clean": "pnpm -r --if-present clean",
+    "doctor": "pnpm --filter @ohos-capacitor/cli exec node dist/bin.js doctor",
+    "gitcode:commit": "node scripts/sync-gitcode.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "@types/node": "^22.15.0"
+  }
+}

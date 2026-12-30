@@ -1,0 +1,43 @@
+# Dependencies & package managers
+node_modules/
+oh_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.hvigor/
+.cxx/
+*.hap
+*.hsp
+*.har
+*.app
+*.tgz
+*.tsbuildinfo
+
+# IDE & OS
+.idea/
+.deveco/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Signing & secrets (NEVER commit)
+*.p12
+*.p7b
+*.cer
+*.csr
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
+local.properties
+
+# Local review / temp scratch
+.reviews/
+.tmp/
+coverage/

@@ -1,0 +1,22 @@
+{
+  "name": "@ohos-capacitor/types",
+  "version": "0.1.0",
+  "description": "Shared TypeScript schemas for ohos-capacitor config, Capacitor 8 bridge wire protocol, and OpenHarmony plugin manifests.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}
