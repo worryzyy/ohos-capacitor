@@ -86,7 +86,7 @@ export async function cmdBuild(
   }
 
   const toolchain = detectOhosToolchain();
-  const hvigorBin = toolchain.hvigorBin;
+  const hvigorBin = toolchain.hvigorBin ?? (options.dryRun ? "hvigorw" : null);
   if (!hvigorBin) {
     throw new Error(
       "hvigorw binary not found. Install DevEco Studio or set DEVECO_STUDIO_HOME.",
