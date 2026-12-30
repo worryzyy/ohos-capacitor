@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/share",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 System Share plugin (replaces @capacitor/share).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}

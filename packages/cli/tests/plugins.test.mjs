@@ -20,6 +20,12 @@ const EXPECTED_PLUGINS = [
   { slug: "status-bar", pkg: "@ohos-capacitor/status-bar", cap: "@capacitor/status-bar", name: "StatusBar", cls: "StatusBarPlugin" },
   { slug: "splash-screen", pkg: "@ohos-capacitor/splash-screen", cap: "@capacitor/splash-screen", name: "SplashScreen", cls: "SplashScreenPlugin" },
   { slug: "ohos-window", pkg: "@ohos-capacitor/ohos-window", cap: null, name: "OhosWindow", cls: "OhosWindowPlugin" },
+  { slug: "clipboard", pkg: "@ohos-capacitor/clipboard", cap: "@capacitor/clipboard", name: "Clipboard", cls: "ClipboardPlugin" },
+  { slug: "haptics", pkg: "@ohos-capacitor/haptics", cap: "@capacitor/haptics", name: "Haptics", cls: "HapticsPlugin" },
+  { slug: "browser", pkg: "@ohos-capacitor/browser", cap: "@capacitor/browser", name: "Browser", cls: "BrowserPlugin" },
+  { slug: "share", pkg: "@ohos-capacitor/share", cap: "@capacitor/share", name: "Share", cls: "SharePlugin" },
+  { slug: "geolocation", pkg: "@ohos-capacitor/geolocation", cap: "@capacitor/geolocation", name: "Geolocation", cls: "GeolocationPlugin" },
+  { slug: "camera", pkg: "@ohos-capacitor/camera", cap: "@capacitor/camera", name: "Camera", cls: "CameraPlugin" },
 ];
 
 test("all 9 Stage 6 official plugins autolink via drop-in aliases + manifest and pass One-Multi checks", async () => {
@@ -53,7 +59,7 @@ test("all 9 Stage 6 official plugins autolink via drop-in aliases + manifest and
     const syncRes = await cmdSync(root, { skipOhpm: true, extraSearchRoots: [REPO_ROOT] });
 
     assert.equal(syncRes.update.autolink.warnings.length, 0);
-    assert.equal(syncRes.update.autolink.plugins.length, 9);
+    assert.equal(syncRes.update.autolink.plugins.length, 15);
     assert.equal(syncRes.update.deviceTypeCheck.ok, true);
     assert.ok(syncRes.update.deviceTypeCheck.checkedModules.includes("@ohos-capacitor/runtime"));
 
@@ -66,11 +72,14 @@ test("all 9 Stage 6 official plugins autolink via drop-in aliases + manifest and
       assert.ok(registry.includes(`new ${p.cls}()`), `Missing instantiation for ${p.cls}`);
     }
 
-    // Network plugin permission merged automatically
+    // Network, Haptics & Geolocation permissions merged automatically
     const mod = JSON.parse(fs.readFileSync(syncRes.update.manifest.moduleJsonPath, "utf8"));
     const perms = mod.module.requestPermissions.map((r) => r.name);
     assert.ok(perms.includes("ohos.permission.INTERNET"));
     assert.ok(perms.includes("ohos.permission.GET_NETWORK_INFO"));
+    assert.ok(perms.includes("ohos.permission.VIBRATE"));
+    assert.ok(perms.includes("ohos.permission.APPROXIMATELY_LOCATION"));
+    assert.ok(perms.includes("ohos.permission.LOCATION"));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

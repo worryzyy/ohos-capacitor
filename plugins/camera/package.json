@@ -1,0 +1,34 @@
+{
+  "name": "@ohos-capacitor/camera",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Camera & Photo Picker plugin (replaces @capacitor/camera).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/camera",
+      "plugins": [
+        {
+          "name": "Camera",
+          "className": "CameraPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/camera"
+      ],
+      "permissions": []
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

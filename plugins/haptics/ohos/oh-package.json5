@@ -1,0 +1,11 @@
+{
+  "name": "@ohos-capacitor/haptics",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Haptics & Vibration plugin (replaces @capacitor/haptics).",
+  "main": "Index.ets",
+  "author": "ohos-capacitor contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@ohos-capacitor/runtime": "^0.1.0"
+  }
+}

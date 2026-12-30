@@ -20,6 +20,12 @@ export const DEFAULT_CAPACITOR_OHOS_ALIASES: Readonly<Record<string, string>> = 
   "@capacitor/keyboard": "@ohos-capacitor/keyboard",
   "@capacitor/status-bar": "@ohos-capacitor/status-bar",
   "@capacitor/splash-screen": "@ohos-capacitor/splash-screen",
+  "@capacitor/clipboard": "@ohos-capacitor/clipboard",
+  "@capacitor/haptics": "@ohos-capacitor/haptics",
+  "@capacitor/browser": "@ohos-capacitor/browser",
+  "@capacitor/share": "@ohos-capacitor/share",
+  "@capacitor/geolocation": "@ohos-capacitor/geolocation",
+  "@capacitor/camera": "@ohos-capacitor/camera",
 });
 
 export interface DiscoveredOhosPlugin {

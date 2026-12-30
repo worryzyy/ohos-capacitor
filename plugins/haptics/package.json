@@ -1,0 +1,38 @@
+{
+  "name": "@ohos-capacitor/haptics",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Haptics & Vibration plugin (replaces @capacitor/haptics).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/haptics",
+      "plugins": [
+        {
+          "name": "Haptics",
+          "className": "HapticsPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/haptics"
+      ],
+      "permissions": [
+        {
+          "name": "ohos.permission.VIBRATE"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}

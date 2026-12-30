@@ -1,0 +1,55 @@
+{
+  "name": "@ohos-capacitor/geolocation",
+  "version": "0.1.0",
+  "description": "Pure ArkTS OpenHarmony Capacitor 8 Geolocation plugin (replaces @capacitor/geolocation).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "ohos"
+  ],
+  "capacitor": {
+    "ohos": {
+      "src": "ohos",
+      "packageName": "@ohos-capacitor/geolocation",
+      "plugins": [
+        {
+          "name": "Geolocation",
+          "className": "GeolocationPlugin"
+        }
+      ],
+      "replaces": [
+        "@capacitor/geolocation"
+      ],
+      "permissions": [
+        {
+          "name": "ohos.permission.APPROXIMATELY_LOCATION",
+          "reason": "$string:module_desc",
+          "usedScene": {
+            "abilities": [
+              "EntryAbility"
+            ],
+            "when": "inuse"
+          }
+        },
+        {
+          "name": "ohos.permission.LOCATION",
+          "reason": "$string:module_desc",
+          "usedScene": {
+            "abilities": [
+              "EntryAbility"
+            ],
+            "when": "inuse"
+          }
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  }
+}
