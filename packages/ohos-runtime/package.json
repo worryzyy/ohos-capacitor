@@ -10,6 +10,9 @@
     "Index.ets",
     "src"
   ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
   "capacitor": {
     "ohos": {
       "src": ".",
