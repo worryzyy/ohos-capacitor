@@ -29,17 +29,19 @@ export class AppPlugin extends CapacitorPlugin {
       return;
     }
     if (methodName === 'getState') {
-      call.resolve({ isActive: this.isActive });
+      const state: Record<string, Object> = {};
+      state['isActive'] = this.isActive;
+      call.resolve(state);
       return;
     }
     if (methodName === 'getLaunchUrl') {
       const want: Want | null = this.bridge !== null ? this.bridge.getLaunchWant() : null;
       const url: string = want?.uri ?? '';
+      const res: Record<string, Object> = {};
       if (url.length > 0) {
-        call.resolve({ url });
-      } else {
-        call.resolve({});
+        res['url'] = url;
       }
+      call.resolve(res);
       return;
     }
     if (methodName === 'minimizeApp') {
@@ -82,12 +84,12 @@ export class AppPlugin extends CapacitorPlugin {
     try {
       const flags: number = bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT;
       const info: bundleManager.BundleInfo = bundleManager.getBundleInfoForSelfSync(flags);
-      call.resolve({
-        name: this.bridge?.config.appName ?? info.name,
-        id: info.name,
-        build: String(info.versionCode),
-        version: info.versionName
-      });
+      const res: Record<string, Object> = {};
+      res['name'] = this.bridge?.config.appName ?? info.name;
+      res['id'] = info.name;
+      res['build'] = String(info.versionCode);
+      res['version'] = info.versionName;
+      call.resolve(res);
     } catch (err) {
       Logger.error('AppPlugin', `getBundleInfoForSelfSync failed: ${String(err)}`);
       call.reject(String(err), 'INFO_FAILED');
@@ -96,13 +98,17 @@ export class AppPlugin extends CapacitorPlugin {
 
   handleOnForeground(): void {
     this.isActive = true;
-    this.notifyListeners('appStateChange', { isActive: true });
+    const ev: Record<string, Object> = {};
+    ev['isActive'] = true;
+    this.notifyListeners('appStateChange', ev);
     this.notifyListeners('resume', {});
   }
 
   handleOnBackground(): void {
     this.isActive = false;
-    this.notifyListeners('appStateChange', { isActive: false });
+    const ev: Record<string, Object> = {};
+    ev['isActive'] = false;
+    this.notifyListeners('appStateChange', ev);
     this.notifyListeners('pause', {});
   }
 
@@ -111,13 +117,17 @@ export class AppPlugin extends CapacitorPlugin {
       this.bridge.setLaunchWant(want);
     }
     if (want.uri && want.uri.length > 0) {
-      this.notifyListeners('appUrlOpen', { url: want.uri }, true);
+      const ev: Record<string, Object> = {};
+      ev['url'] = want.uri;
+      this.notifyListeners('appUrlOpen', ev, true);
     }
   }
 
   handleOnBackPress(): boolean {
     if (this.hasListeners('backButton')) {
-      this.notifyListeners('backButton', { canGoBack: false });
+      const ev: Record<string, Object> = {};
+      ev['canGoBack'] = false;
+      this.notifyListeners('backButton', ev);
       return true;
     }
     return false;

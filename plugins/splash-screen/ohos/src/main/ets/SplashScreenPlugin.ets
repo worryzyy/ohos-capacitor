@@ -21,7 +21,9 @@ export class SplashScreenPlugin extends CapacitorPlugin {
   private applyVisibility(visible: boolean): void {
     this.visible = visible;
     this.bridge?.setSplashVisible(visible);
-    this.bridge?.triggerWindowJSEvent('ohosSplashScreenChange', { visible });
+    const ev: Record<string, Object> = {};
+    ev['visible'] = visible;
+    this.bridge?.triggerWindowJSEvent('ohosSplashScreenChange', ev);
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void {

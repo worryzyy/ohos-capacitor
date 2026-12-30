@@ -36,7 +36,7 @@ export interface BridgeReplyEnvelope {
   methodName: string;
   success: boolean;
   save?: boolean;
-  data?: Record<string, Object>;
+  data?: Record<string, Object | null>;
   error?: BridgeErrorPayload;
 }
 
@@ -45,7 +45,7 @@ export interface BridgeEventEnvelope {
   target: 'window' | 'document' | 'plugin';
   eventName: string;
   pluginId?: string;
-  data?: Record<string, Object>;
+  data?: Record<string, Object | null>;
 }
 
 export interface BridgeHandshakePayload {

@@ -332,11 +332,13 @@ export class FilesystemPlugin extends CapacitorPlugin {
         cursor += chunks[i].byteLength;
       }
 
+      const res: Record<string, Object> = {};
       if (encoding !== undefined && encoding.toLowerCase() === 'utf8') {
-        call.resolve({ data: this.textDecoder.decodeToString(merged) });
+        res['data'] = this.textDecoder.decodeToString(merged);
       } else {
-        call.resolve({ data: this.base64.encodeToStringSync(merged) });
+        res['data'] = this.base64.encodeToStringSync(merged);
       }
+      call.resolve(res);
     } catch (err) {
       Logger.warn('FilesystemPlugin', `readFile failed for ${target}: ${String(err)}`);
       call.reject(String(err), 'READ_ERROR');
@@ -379,7 +381,9 @@ export class FilesystemPlugin extends CapacitorPlugin {
         const decoded: Uint8Array = this.base64.decodeSync(cleanedB64);
         this.writeAllBytes(file.fd, decoded);
       }
-      call.resolve({ uri: fileUri.getUriFromPath(target) });
+      const writeRes: Record<string, Object> = {};
+      writeRes['uri'] = fileUri.getUriFromPath(target);
+      call.resolve(writeRes);
     } catch (err) {
       Logger.warn('FilesystemPlugin', `writeFile failed for ${target}: ${String(err)}`);
       call.reject(String(err), 'WRITE_ERROR');
@@ -462,19 +466,26 @@ export class FilesystemPlugin extends CapacitorPlugin {
           if (st.isSymbolicLink()) {
             continue;
           }
-          files.push({
-            name,
-            type: st.isDirectory() ? 'directory' : 'file',
-            size: st.size,
-            ctime: st.ctime * 1000,
-            mtime: st.mtime * 1000,
-            uri: fileUri.getUriFromPath(childPath)
-          });
+          const entry: Record<string, Object> = {};
+          entry['name'] = name;
+          entry['type'] = st.isDirectory() ? 'directory' : 'file';
+          entry['size'] = st.size;
+          entry['ctime'] = st.ctime * 1000;
+          entry['mtime'] = st.mtime * 1000;
+          entry['uri'] = fileUri.getUriFromPath(childPath);
+          files.push(entry);
         } catch {
-          files.push({ name, type: 'file', size: 0, uri: fileUri.getUriFromPath(childPath) });
+          const fallback: Record<string, Object> = {};
+          fallback['name'] = name;
+          fallback['type'] = 'file';
+          fallback['size'] = 0;
+          fallback['uri'] = fileUri.getUriFromPath(childPath);
+          files.push(fallback);
         }
       }
-      call.resolve({ files });
+      const res: Record<string, Object> = {};
+      res['files'] = files;
+      call.resolve(res);
     } catch (err) {
       call.reject(String(err), 'READDIR_ERROR');
     }
@@ -487,7 +498,9 @@ export class FilesystemPlugin extends CapacitorPlugin {
       return;
     }
     try {
-      call.resolve({ uri: fileUri.getUriFromPath(target) });
+      const res: Record<string, Object> = {};
+      res['uri'] = fileUri.getUriFromPath(target);
+      call.resolve(res);
     } catch (err) {
       call.reject(String(err), 'GET_URI_ERROR');
     }
@@ -501,13 +514,13 @@ export class FilesystemPlugin extends CapacitorPlugin {
     }
     try {
       const st: fileIo.Stat = fileIo.lstatSync(target);
-      call.resolve({
-        type: st.isDirectory() ? 'directory' : 'file',
-        size: st.size,
-        ctime: st.ctime * 1000,
-        mtime: st.mtime * 1000,
-        uri: fileUri.getUriFromPath(target)
-      });
+      const res: Record<string, Object> = {};
+      res['type'] = st.isDirectory() ? 'directory' : 'file';
+      res['size'] = st.size;
+      res['ctime'] = st.ctime * 1000;
+      res['mtime'] = st.mtime * 1000;
+      res['uri'] = fileUri.getUriFromPath(target);
+      call.resolve(res);
     } catch (err) {
       call.reject(String(err), 'STAT_ERROR');
     }
@@ -533,7 +546,9 @@ export class FilesystemPlugin extends CapacitorPlugin {
       this.ensureDirExists(this.getParentDir(toPath));
       if (isCopy) {
         fileIo.copyFileSync(fromPath, toPath);
-        call.resolve({ uri: fileUri.getUriFromPath(toPath) });
+        const res: Record<string, Object> = {};
+        res['uri'] = fileUri.getUriFromPath(toPath);
+        call.resolve(res);
       } else {
         fileIo.renameSync(fromPath, toPath);
         call.resolve();

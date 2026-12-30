@@ -36,14 +36,15 @@ export class StatusBarPlugin extends CapacitorPlugin {
         return this.handleSetVisible(call, true);
       case 'hide':
         return this.handleSetVisible(call, false);
-      case 'getInfo':
-        call.resolve({
-          visible: this.visible,
-          style: this.style,
-          color: this.backgroundColor,
-          overlays: this.overlays
-        });
+      case 'getInfo': {
+        const res: Record<string, Object> = {};
+        res['visible'] = this.visible;
+        res['style'] = this.style;
+        res['color'] = this.backgroundColor;
+        res['overlays'] = this.overlays;
+        call.resolve(res);
         return;
+      }
       case 'setOverlaysWebView':
         return this.handleSetOverlays(call);
       default:

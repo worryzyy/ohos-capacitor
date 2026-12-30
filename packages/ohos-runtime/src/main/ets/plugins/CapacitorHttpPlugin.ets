@@ -129,7 +129,7 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     };
 
     const callData: Record<string, Object> = call.getData();
-    if (Object.prototype.hasOwnProperty.call(callData, 'data') && methodStr !== 'GET' && methodStr !== 'HEAD') {
+    if (Object.keys(callData).includes('data') && methodStr !== 'GET' && methodStr !== 'HEAD') {
       const bodyVal: Object = callData['data'];
       if (typeof bodyVal === 'string') {
         requestOptions.extraData = bodyVal;
@@ -158,12 +158,11 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
         responseData = response.result as Object;
       }
 
-      const payload: Record<string, Object> = {
-        data: responseData,
-        status: response.responseCode,
-        headers: respHeaders,
-        url: finalUrl
-      };
+      const payload: Record<string, Object> = {};
+      payload['data'] = responseData;
+      payload['status'] = response.responseCode;
+      payload['headers'] = respHeaders;
+      payload['url'] = finalUrl;
       call.resolve(payload);
     } catch (err) {
       // Never log raw query string (may contain tokens/API keys) to public HiLog

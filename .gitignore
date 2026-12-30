@@ -6,6 +6,7 @@ oh_modules/
 # Build outputs
 dist/
 build/
+build-ts/
 .hvigor/
 .cxx/
 *.hap
@@ -14,6 +15,8 @@ build/
 *.app
 *.tgz
 *.tsbuildinfo
+oh-package-lock.json5
+apps/*/ohos/
 
 # IDE & OS
 .idea/

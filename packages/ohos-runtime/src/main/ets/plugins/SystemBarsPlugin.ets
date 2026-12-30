@@ -150,7 +150,12 @@ export class SystemBarsPlugin extends CapacitorPlugin {
       const bottom: number = this.pxToVp(win, Math.max(sysArea.bottomRect.height, navArea.bottomRect.height));
       const left: number = this.pxToVp(win, Math.max(sysArea.leftRect.width, cutoutArea.leftRect.width));
       const right: number = this.pxToVp(win, Math.max(sysArea.rightRect.width, cutoutArea.rightRect.width));
-      call.resolve({ top, right, bottom, left });
+      const payload: Record<string, Object> = {};
+      payload['top'] = top;
+      payload['right'] = right;
+      payload['bottom'] = bottom;
+      payload['left'] = left;
+      call.resolve(payload);
     } catch (err) {
       call.reject(String(err), 'SYSTEM_BARS_ERROR');
     }

@@ -31,10 +31,10 @@ export class NetworkPlugin extends CapacitorPlugin {
   protected invokePluginMethod(methodName: string, call: PluginCall): void {
     if (methodName === 'getStatus') {
       const status: NetworkStatusPayload = this.queryCurrentStatus();
-      call.resolve({
-        connected: status.connected,
-        connectionType: status.connectionType
-      });
+      const res: Record<string, Object> = {};
+      res['connected'] = status.connected;
+      res['connectionType'] = status.connectionType;
+      call.resolve(res);
       return;
     }
     call.unimplemented(`Network.${methodName} is not implemented on OpenHarmony`);
@@ -79,10 +79,17 @@ export class NetworkPlugin extends CapacitorPlugin {
 
   private emitCurrentStatus(): void {
     const status: NetworkStatusPayload = this.queryCurrentStatus();
-    this.notifyListeners('networkStatusChange', {
-      connected: status.connected,
-      connectionType: status.connectionType
-    });
+    const ev: Record<string, Object> = {};
+    ev['connected'] = status.connected;
+    ev['connectionType'] = status.connectionType;
+    this.notifyListeners('networkStatusChange', ev);
+  }
+
+  private emitDisconnected(): void {
+    const ev: Record<string, Object> = {};
+    ev['connected'] = false;
+    ev['connectionType'] = 'none';
+    this.notifyListeners('networkStatusChange', ev);
   }
 
   private startMonitoring(): void {
@@ -99,16 +106,10 @@ export class NetworkPlugin extends CapacitorPlugin {
         this.emitCurrentStatus();
       });
       nc.on('netLost', () => {
-        this.notifyListeners('networkStatusChange', {
-          connected: false,
-          connectionType: 'none'
-        });
+        this.emitDisconnected();
       });
       nc.on('netUnavailable', () => {
-        this.notifyListeners('networkStatusChange', {
-          connected: false,
-          connectionType: 'none'
-        });
+        this.emitDisconnected();
       });
       this.netCon = nc;
       nc.register((err) => {

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>OHOS Capacitor 8 Kitchen Sink</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ion-shell">
+    <aside class="ion-sidebar">
+      <div class="brand">
+        <div class="brand-badge">CAP 8</div>
+        <div>
+          <h1>OHOS Capacitor</h1>
+          <p class="subtitle">Phone · Foldable · Tablet · 2in1 PC</p>
+        </div>
+      </div>
+      <div class="telemetry-card">
+        <div class="row"><span>Platform</span><strong id="val-platform">detecting...</strong></div>
+        <div class="row"><span>Breakpoint</span><strong id="val-breakpoint">-</strong></div>
+        <div class="row"><span>Window (vp)</span><strong id="val-window">-</strong></div>
+        <div class="row"><span>Safe Area</span><strong id="val-safearea">0 / 0 / 0 / 0</strong></div>
+        <div class="row"><span>Network</span><strong id="val-network">-</strong></div>
+      </div>
+      <nav class="nav-list">
+        <button data-section="core" class="nav-btn active">Core &amp; Device</button>
+        <button data-section="storage" class="nav-btn">Storage &amp; FS</button>
+        <button data-section="ui" class="nav-btn">Bars, IME &amp; Splash</button>
+        <button data-section="pc" class="nav-btn">2in1 PC Window</button>
+      </nav>
+    </aside>
+
+    <main class="ion-content">
+      <header class="ion-header">
+        <h2>Capacitor 8 × OpenHarmony Kitchen Sink</h2>
+        <button id="btn-run-all" class="btn-primary">Run Smoke Diagnostics</button>
+      </header>
+
+      <section id="sec-core" class="panel active">
+        <h3>App, Device &amp; Network Plugins</h3>
+        <div class="action-grid">
+          <button id="btn-app-info" class="btn">App.getInfo()</button>
+          <button id="btn-app-state" class="btn">App.getState()</button>
+          <button id="btn-device-info" class="btn">Device.getInfo()</button>
+          <button id="btn-device-id" class="btn">Device.getId()</button>
+          <button id="btn-device-battery" class="btn">Device.getBatteryInfo()</button>
+          <button id="btn-device-lang" class="btn">Device.getLanguageTag()</button>
+          <button id="btn-net-status" class="btn">Network.getStatus()</button>
+        </div>
+      </section>
+
+      <section id="sec-storage" class="panel">
+        <h3>Preferences &amp; Sandboxed Filesystem</h3>
+        <div class="action-grid">
+          <button id="btn-pref-roundtrip" class="btn">Preferences Roundtrip</button>
+          <button id="btn-fs-roundtrip" class="btn">Filesystem Write/Read/Delete</button>
+          <button id="btn-fs-traversal" class="btn">Verify Sandbox Traversal Blocked</button>
+        </div>
+      </section>
+
+      <section id="sec-ui" class="panel">
+        <h3>StatusBar, Keyboard &amp; SplashScreen</h3>
+        <div class="action-grid">
+          <button id="btn-sb-dark" class="btn">StatusBar Dark</button>
+          <button id="btn-sb-light" class="btn">StatusBar Light</button>
+          <button id="btn-sb-info" class="btn">StatusBar.getInfo()</button>
+          <button id="btn-kb-mode" class="btn">Keyboard.getResizeMode()</button>
+          <button id="btn-splash-show" class="btn">SplashScreen.show(1200ms)</button>
+        </div>
+        <div class="input-row">
+          <input id="ime-input" type="text" placeholder="Tap to test single-source keyboard resize..." />
+          <button id="btn-kb-hide" class="btn">Keyboard.hide()</button>
+        </div>
+      </section>
+
+      <section id="sec-pc" class="panel">
+        <h3>HarmonyOS 2in1 PC Window Control</h3>
+        <div class="action-grid">
+          <button id="btn-win-info" class="btn">OhosWindow.getWindowInfo()</button>
+          <button id="btn-win-title" class="btn">Set Title</button>
+          <button id="btn-win-max" class="btn">Maximize</button>
+          <button id="btn-win-recover" class="btn">Recover</button>
+          <button id="btn-win-decor-off" class="btn">Hide Decor</button>
+          <button id="btn-win-decor-on" class="btn">Show Decor</button>
+        </div>
+      </section>
+
+      <section class="console-box">
+        <div class="console-header">
+          <span>Live Bridge Telemetry</span>
+          <button id="btn-clear-log" class="btn-ghost">Clear</button>
+        </div>
+        <pre id="log-output">Ready. Waiting for Capacitor 8 ArkWeb MessagePort handshake...</pre>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

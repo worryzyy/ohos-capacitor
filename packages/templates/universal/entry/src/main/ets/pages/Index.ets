@@ -3,7 +3,15 @@ import { CapacitorHost, CapacitorWebView } from '@ohos-capacitor/runtime';
 @Entry({ useSharedStorage: true })
 @Component
 struct Index {
-  @LocalStorageLink('capacitorHost') host: CapacitorHost | undefined = undefined;
+  // EntryAbility.onCreate() populates 'capacitorHost' in shared LocalStorage before loadContent().
+  @State private host: CapacitorHost | undefined = undefined;
+
+  aboutToAppear(): void {
+    const storage: LocalStorage | undefined = this.getUIContext().getSharedLocalStorage();
+    if (storage !== undefined) {
+      this.host = storage.get<CapacitorHost>('capacitorHost');
+    }
+  }
 
   onBackPress(): boolean {
     if (this.host !== undefined) {

@@ -1,0 +1,185 @@
+:root {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-2: #1e293b;
+  --border: #263449;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #0ea5e9;
+  --accent-hover: #38bdf8;
+  --safe-top: var(--native-safe-top, 0px);
+  --safe-right: var(--native-safe-right, 0px);
+  --safe-bottom: var(--native-safe-bottom, 0px);
+  --safe-left: var(--native-safe-left, 0px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "HarmonyOS Sans", system-ui, -apple-system, sans-serif;
+}
+
+.ion-shell {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 100vh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.ion-sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-badge {
+  background: var(--accent);
+  color: #03131f;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.brand h1 { margin: 0; font-size: 17px; }
+.subtitle { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+.telemetry-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.telemetry-card .row { display: flex; justify-content: space-between; gap: 8px; }
+.telemetry-card span { color: var(--muted); }
+
+.nav-list { display: flex; flex-direction: column; gap: 8px; }
+.nav-btn {
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.nav-btn.active, .nav-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+.ion-content {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ion-header h2 { margin: 0; font-size: 20px; }
+
+.panel {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+.panel.active { display: block; }
+.panel h3 { margin: 0 0 12px; font-size: 15px; color: var(--accent-hover); }
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.btn, .btn-primary, .btn-ghost {
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.btn:hover { border-color: var(--accent); }
+.btn-primary {
+  background: var(--accent);
+  color: #03131f;
+  border-color: transparent;
+  font-weight: 700;
+}
+.btn-ghost { background: transparent; padding: 4px 10px; font-size: 12px; }
+
+.input-row {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+}
+.input-row input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 10px 12px;
+}
+
+.console-box {
+  background: #060a14;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+.console-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+#log-output {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bae6fd;
+  overflow: auto;
+  flex: 1;
+}
+
+/* One-Multi Phone / Narrow Foldable Breakpoint (< 600vp) */
+@media (max-width: 720px) {
+  .ion-shell { grid-template-columns: 1fr; }
+  .ion-sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .nav-list { flex-direction: row; overflow-x: auto; }
+  .nav-btn { white-space: nowrap; }
+}

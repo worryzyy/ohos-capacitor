@@ -21,7 +21,8 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
   protected bridge: CapacitorBridge | null = null;
   protected permissions: PermissionManager | null = null;
   private readonly eventListeners: Map<string, Array<PluginCall>> = new Map<string, Array<PluginCall>>();
-  private readonly retainedEvents: Map<string, Array<Record<string, Object>>> = new Map<string, Array<Record<string, Object>>>();
+  private readonly retainedEvents: Map<string, Array<Record<string, Object | null>>> =
+    new Map<string, Array<Record<string, Object | null>>>();
 
   abstract getPluginHeader(): PluginHeader;
 
@@ -112,13 +113,13 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
    */
   protected notifyListeners(
     eventName: string,
-    data: Record<string, Object>,
+    data: Record<string, Object | null>,
     retainUntilConsumed: boolean = false
   ): void {
     const listeners: Array<PluginCall> | undefined = this.eventListeners.get(eventName);
     if (listeners === undefined || listeners.length === 0) {
       if (retainUntilConsumed) {
-        let queue: Array<Record<string, Object>> | undefined = this.retainedEvents.get(eventName);
+        let queue: Array<Record<string, Object | null>> | undefined = this.retainedEvents.get(eventName);
         if (queue === undefined) {
           queue = [];
           this.retainedEvents.set(eventName, queue);
@@ -152,9 +153,9 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
       this.bridge.saveCall(call);
     }
 
-    const retained: Array<Record<string, Object>> | undefined = this.retainedEvents.get(eventName);
+    const retained: Array<Record<string, Object | null>> | undefined = this.retainedEvents.get(eventName);
     if (retained !== undefined && retained.length > 0) {
-      const batch: Array<Record<string, Object>> = retained.splice(0, retained.length);
+      const batch: Array<Record<string, Object | null>> = retained.splice(0, retained.length);
       this.retainedEvents.delete(eventName);
       for (let i = 0; i < batch.length; i++) {
         call.resolve(batch[i]);

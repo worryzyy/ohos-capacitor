@@ -1,4 +1,4 @@
-import { abilityAccessCtrl, bundleManager, common, Permissions } from '@kit.AbilityKit';
+import { abilityAccessCtrl, bundleManager, common, PermissionRequestResult, Permissions } from '@kit.AbilityKit';
 import { Logger } from '../core/Logger';
 
 export type CapacitorPermissionState = 'granted' | 'denied' | 'prompt';
@@ -85,7 +85,7 @@ export class PermissionManager {
     const grantedMap: Map<string, CapacitorPermissionState> = new Map<string, CapacitorPermissionState>();
     try {
       const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
-      const res: abilityAccessCtrl.PermissionRequestResult =
+      const res: PermissionRequestResult =
         await atManager.requestPermissionsFromUser(this.context, allPerms);
       for (let i = 0; i < res.permissions.length; i++) {
         const pName: string = res.permissions[i];

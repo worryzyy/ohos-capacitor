@@ -17,13 +17,17 @@ export class KeyboardPlugin extends CapacitorPlugin {
     const heightVp: number = this.pxToVp(heightPx);
 
     if (heightPx > 0 && prev === 0) {
-      this.notifyListeners('keyboardWillShow', { keyboardHeight: heightVp });
-      this.notifyListeners('keyboardDidShow', { keyboardHeight: heightVp });
+      const ev: Record<string, Object> = {};
+      ev['keyboardHeight'] = heightVp;
+      this.notifyListeners('keyboardWillShow', ev);
+      this.notifyListeners('keyboardDidShow', ev);
     } else if (heightPx === 0 && prev > 0) {
       this.notifyListeners('keyboardWillHide', {});
       this.notifyListeners('keyboardDidHide', {});
     } else if (heightPx > 0 && heightPx !== prev) {
-      this.notifyListeners('keyboardDidShow', { keyboardHeight: heightVp });
+      const ev: Record<string, Object> = {};
+      ev['keyboardHeight'] = heightVp;
+      this.notifyListeners('keyboardDidShow', ev);
     }
   };
 
@@ -100,7 +104,9 @@ export class KeyboardPlugin extends CapacitorPlugin {
       return this.handleHide(call);
     }
     if (methodName === 'getResizeMode') {
-      call.resolve({ mode: this.resizeMode });
+      const res: Record<string, Object> = {};
+      res['mode'] = this.resizeMode;
+      call.resolve(res);
       return;
     }
     if (methodName === 'setResizeMode') {

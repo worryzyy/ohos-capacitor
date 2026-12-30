@@ -15,6 +15,40 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  apps/kitchen-sink:
+    dependencies:
+      '@ohos-capacitor/app':
+        specifier: workspace:*
+        version: link:../../plugins/app
+      '@ohos-capacitor/device':
+        specifier: workspace:*
+        version: link:../../plugins/device
+      '@ohos-capacitor/filesystem':
+        specifier: workspace:*
+        version: link:../../plugins/filesystem
+      '@ohos-capacitor/keyboard':
+        specifier: workspace:*
+        version: link:../../plugins/keyboard
+      '@ohos-capacitor/network':
+        specifier: workspace:*
+        version: link:../../plugins/network
+      '@ohos-capacitor/ohos-window':
+        specifier: workspace:*
+        version: link:../../plugins/ohos-window
+      '@ohos-capacitor/preferences':
+        specifier: workspace:*
+        version: link:../../plugins/preferences
+      '@ohos-capacitor/splash-screen':
+        specifier: workspace:*
+        version: link:../../plugins/splash-screen
+      '@ohos-capacitor/status-bar':
+        specifier: workspace:*
+        version: link:../../plugins/status-bar
+    devDependencies:
+      '@ohos-capacitor/types':
+        specifier: workspace:*
+        version: link:../../packages/core-types
+
   packages/cli:
     dependencies:
       '@ohos-capacitor/templates':

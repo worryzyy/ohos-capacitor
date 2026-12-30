@@ -160,7 +160,9 @@ export class ${className} extends CapacitorPlugin {
   protected invokePluginMethod(methodName: string, call: PluginCall): void {
     if (methodName === 'echo') {
       const value: string = call.getString('value', '') ?? '';
-      call.resolve({ value });
+      const res: Record<string, Object> = {};
+      res['value'] = value;
+      call.resolve(res);
       return;
     }
     call.unimplemented(\`${pluginName}.\${methodName} is not implemented on OpenHarmony\`);

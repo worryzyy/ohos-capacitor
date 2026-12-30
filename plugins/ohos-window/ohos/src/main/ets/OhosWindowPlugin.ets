@@ -134,15 +134,15 @@ export class OhosWindowPlugin extends CapacitorPlugin {
     } catch {
       devType = 'phone';
     }
-    return {
-      width: widthVp,
-      height: heightVp,
-      deviceType: devType,
-      is2in1: devType === '2in1',
-      decorVisible: this.decorVisible,
-      fullScreen: isFullScreen,
-      windowStatus: this.currentWindowStatus
-    };
+    const res: Record<string, Object> = {};
+    res['width'] = widthVp;
+    res['height'] = heightVp;
+    res['deviceType'] = devType;
+    res['is2in1'] = devType === '2in1';
+    res['decorVisible'] = this.decorVisible;
+    res['fullScreen'] = isFullScreen;
+    res['windowStatus'] = this.currentWindowStatus;
+    return res;
   }
 
   private emitWindowState(): void {

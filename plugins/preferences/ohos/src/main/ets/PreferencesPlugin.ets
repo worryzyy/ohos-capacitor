@@ -57,7 +57,10 @@ export class PreferencesPlugin extends CapacitorPlugin {
       return;
     }
     if (methodName === 'migrate') {
-      call.resolve({ migrated: [], existing: [] });
+      const res: Record<string, Object> = {};
+      res['migrated'] = [];
+      res['existing'] = [];
+      call.resolve(res);
       return;
     }
     if (methodName === 'removeOld') {
@@ -84,11 +87,15 @@ export class PreferencesPlugin extends CapacitorPlugin {
     try {
       const store: preferences.Preferences = this.getStore();
       if (!store.hasSync(key)) {
-        call.resolve({ value: null as Object });
+        const emptyRes: Record<string, Object | null> = {};
+        emptyRes['value'] = null;
+        call.resolve(emptyRes);
         return;
       }
       const val: preferences.ValueType = store.getSync(key, '');
-      call.resolve({ value: String(val) });
+      const res: Record<string, Object> = {};
+      res['value'] = String(val);
+      call.resolve(res);
     } catch (err) {
       Logger.error('PreferencesPlugin', `get("${key}") failed: ${String(err)}`);
       call.reject(String(err), 'PREFERENCES_ERROR');
@@ -147,7 +154,9 @@ export class PreferencesPlugin extends CapacitorPlugin {
       const store: preferences.Preferences = this.getStore();
       const allObj: Object = store.getAllSync();
       const keys: Array<string> = Object.keys(allObj);
-      call.resolve({ keys });
+      const res: Record<string, Object> = {};
+      res['keys'] = keys;
+      call.resolve(res);
     } catch (err) {
       Logger.error('PreferencesPlugin', `keys failed: ${String(err)}`);
       call.reject(String(err), 'PREFERENCES_ERROR');

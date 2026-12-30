@@ -93,7 +93,9 @@ export class DevicePlugin extends CapacitorPlugin {
         });
       }
       const id: string = await this.pendingIdPromise;
-      call.resolve({ identifier: id });
+      const res: Record<string, Object> = {};
+      res['identifier'] = id;
+      call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getId failed: ${String(err)}`);
       call.reject(String(err), 'DEVICE_ID_ERROR');
@@ -103,19 +105,19 @@ export class DevicePlugin extends CapacitorPlugin {
   private handleGetInfo(call: PluginCall): void {
     try {
       const devType: string = deviceInfo.deviceType || 'phone';
-      call.resolve({
-        name: deviceInfo.marketName || deviceInfo.productModel || 'OpenHarmony Device',
-        model: deviceInfo.productModel || 'unknown',
-        platform: 'ohos',
-        operatingSystem: 'ohos',
-        osVersion: deviceInfo.osFullName || String(deviceInfo.sdkApiVersion),
-        sdkApiVersion: deviceInfo.sdkApiVersion,
-        manufacturer: deviceInfo.manufacture || deviceInfo.brand || 'OpenHarmony',
-        isVirtual: false,
-        webViewVersion: String(deviceInfo.sdkApiVersion),
-        deviceType: devType,
-        is2in1: devType === '2in1'
-      });
+      const res: Record<string, Object> = {};
+      res['name'] = deviceInfo.marketName || deviceInfo.productModel || 'OpenHarmony Device';
+      res['model'] = deviceInfo.productModel || 'unknown';
+      res['platform'] = 'ohos';
+      res['operatingSystem'] = 'ohos';
+      res['osVersion'] = deviceInfo.osFullName || String(deviceInfo.sdkApiVersion);
+      res['sdkApiVersion'] = deviceInfo.sdkApiVersion;
+      res['manufacturer'] = deviceInfo.manufacture || deviceInfo.brand || 'OpenHarmony';
+      res['isVirtual'] = false;
+      res['webViewVersion'] = String(deviceInfo.sdkApiVersion);
+      res['deviceType'] = devType;
+      res['is2in1'] = devType === '2in1';
+      call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getInfo failed: ${String(err)}`);
       call.reject(String(err), 'DEVICE_INFO_ERROR');
@@ -130,10 +132,10 @@ export class DevicePlugin extends CapacitorPlugin {
       const isCharging: boolean =
         status === batteryInfo.BatteryChargeState.ENABLE ||
         status === batteryInfo.BatteryChargeState.FULL;
-      call.resolve({
-        batteryLevel: level,
-        isCharging
-      });
+      const res: Record<string, Object> = {};
+      res['batteryLevel'] = level;
+      res['isCharging'] = isCharging;
+      call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getBatteryInfo failed: ${String(err)}`);
       call.reject(String(err), 'BATTERY_INFO_ERROR');
@@ -143,12 +145,14 @@ export class DevicePlugin extends CapacitorPlugin {
   private handleGetLanguage(call: PluginCall, fullTag: boolean): void {
     try {
       const tag: string = i18n.System.getSystemLanguage() || 'en-US';
+      const res: Record<string, Object> = {};
       if (fullTag) {
-        call.resolve({ value: tag });
+        res['value'] = tag;
       } else {
         const code: string = tag.split(/[-_]/)[0] || tag;
-        call.resolve({ value: code });
+        res['value'] = code;
       }
+      call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getLanguage failed: ${String(err)}`);
       call.reject(String(err), 'LANGUAGE_ERROR');

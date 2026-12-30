@@ -71,27 +71,41 @@ export function writePluginRegistryFile(
   return target;
 }
 
+function writeJson5IfChanged(filePath: string, data: unknown): void {
+  const next = `${JSON.stringify(data, null, 2)}\n`;
+  if (fs.existsSync(filePath) && fs.readFileSync(filePath, "utf8") === next) {
+    return;
+  }
+  writeJson5File(filePath, data);
+}
+
 interface AutolinkLockState {
   managedSpecs: Record<string, string>;
+  managedModules?: string[];
+  managedRuntimeOverride?: string;
 }
 
 function readManagedState(ohosDir: string): AutolinkLockState {
   const lockPath = path.join(ohosDir, MANAGED_LOCK_REL);
   if (!fs.existsSync(lockPath)) {
-    return { managedSpecs: {} };
+    return { managedSpecs: {}, managedModules: [] };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(lockPath, "utf8")) as Record<string, unknown>;
+    const specs: Record<string, string> = {};
     if (parsed["managedSpecs"] && typeof parsed["managedSpecs"] === "object" && !Array.isArray(parsed["managedSpecs"])) {
-      const specs: Record<string, string> = {};
       for (const [k, v] of Object.entries(parsed["managedSpecs"] as Record<string, unknown>)) {
         if (typeof v === "string") specs[k] = v;
       }
-      return { managedSpecs: specs };
     }
-    return { managedSpecs: {} };
+    const managedModules = Array.isArray(parsed["managedModules"])
+      ? (parsed["managedModules"] as unknown[]).filter((x): x is string => typeof x === "string")
+      : [];
+    const managedRuntimeOverride =
+      typeof parsed["managedRuntimeOverride"] === "string" ? parsed["managedRuntimeOverride"] : undefined;
+    return { managedSpecs: specs, managedModules, managedRuntimeOverride };
   } catch {
-    return { managedSpecs: {} };
+    return { managedSpecs: {}, managedModules: [] };
   }
 }
 
@@ -158,8 +172,106 @@ export function syncEntryOhPackageJson5(
     sortedDeps[key] = existingDeps[key]!;
   }
   pkg["dependencies"] = sortedDeps;
-  writeJson5File(filePath, pkg);
-  writeManagedState(ohosDir, { managedSpecs: nextManaged });
+  writeJson5IfChanged(filePath, pkg);
+
+  // Sync root `ohos/oh-package.json5` overrides so transitive plugin HARs declaring
+  // `"@ohos-capacitor/runtime": "^0.1.0"` resolve to the local HAR without hitting remote OHPM.
+  const rootOhPkgPath = path.join(ohosDir, "oh-package.json5");
+  let nextRuntimeOverride = prevState.managedRuntimeOverride;
+  if (fs.existsSync(rootOhPkgPath)) {
+    const rootPkg = readJson5File<Record<string, unknown>>(rootOhPkgPath);
+    const existingOverrides =
+      rootPkg["overrides"] &&
+      typeof rootPkg["overrides"] === "object" &&
+      !Array.isArray(rootPkg["overrides"])
+        ? { ...(rootPkg["overrides"] as Record<string, string>) }
+        : {};
+    if (runtimeHarDir) {
+      const overrideSpec = toPosixRelativeFileDep(ohosDir, runtimeHarDir);
+      existingOverrides["@ohos-capacitor/runtime"] = overrideSpec;
+      nextRuntimeOverride = overrideSpec;
+      rootPkg["overrides"] = existingOverrides;
+      writeJson5IfChanged(rootOhPkgPath, rootPkg);
+    } else if (
+      prevState.managedRuntimeOverride &&
+      existingOverrides["@ohos-capacitor/runtime"] === prevState.managedRuntimeOverride
+    ) {
+      delete existingOverrides["@ohos-capacitor/runtime"];
+      nextRuntimeOverride = undefined;
+      rootPkg["overrides"] = existingOverrides;
+      writeJson5IfChanged(rootOhPkgPath, rootPkg);
+    }
+  }
+
+  // Register external/autolinked HAR modules in `ohos/build-profile.json5` so Hvigor 5.0 with
+  // `useNormalizedOHMUrl: true` compiles and merges them cleanly (inline `entry/src/main/ets/plugins`
+  // files have `source === "local"` and are compiled directly inside `entry`, not as separate HARs).
+  let nextManagedModules: string[] = [...(prevState.managedModules ?? [])];
+  const rootBuildProfilePath = path.join(ohosDir, "build-profile.json5");
+  if (fs.existsSync(rootBuildProfilePath)) {
+    nextManagedModules = [];
+    const profile = readJson5File<Record<string, unknown>>(rootBuildProfilePath);
+    const existingModules = Array.isArray(profile["modules"])
+      ? (profile["modules"] as Array<Record<string, unknown>>)
+      : [];
+    const existingByName = new Map<string, Record<string, unknown>>();
+    for (const m of existingModules) {
+      if (typeof m["name"] === "string" && m["name"].length > 0) {
+        existingByName.set(m["name"], m);
+      }
+    }
+    const prevManagedSet = new Set(prevState.managedModules ?? []);
+
+    // Give runtime HAR precedence so no plugin HAR can shadow it on name collision
+    const desiredHarDirs: string[] = [];
+    for (const p of plugins) {
+      if (p.source !== "local" && p.harDirAbs) {
+        desiredHarDirs.push(p.harDirAbs);
+      }
+    }
+    if (runtimeHarDir) {
+      desiredHarDirs.push(runtimeHarDir);
+    }
+
+    const desiredModulesByName = new Map<string, Record<string, unknown>>();
+    for (const harDir of desiredHarDirs) {
+      const modJsonPath = path.join(harDir, "src", "main", "module.json5");
+      if (!fs.existsSync(modJsonPath)) continue;
+      const modParsed = readJson5File<Record<string, unknown>>(modJsonPath);
+      const modObj = modParsed["module"] as Record<string, unknown> | undefined;
+      const modName = typeof modObj?.["name"] === "string" ? modObj["name"].trim() : "";
+      if (!modName || modName === "entry") continue;
+      const relSrc = path.relative(path.resolve(ohosDir), path.resolve(harDir)).replace(/\\/g, "/");
+      const srcPath = relSrc.startsWith(".") ? relSrc : `./${relSrc}`;
+      // Merge into any existing entry to preserve user-configured keys (e.g. `targets`)
+      const mergedEntry: Record<string, unknown> = {
+        ...(existingByName.get(modName) ?? {}),
+        name: modName,
+        srcPath,
+      };
+      desiredModulesByName.set(modName, mergedEntry);
+      nextManagedModules.push(modName);
+    }
+
+    const keptModules = existingModules.filter((m) => {
+      const name = typeof m["name"] === "string" ? m["name"] : "";
+      if (!name) return false;
+      if (desiredModulesByName.has(name)) return false;
+      if (prevManagedSet.has(name)) return false;
+      return true;
+    });
+    const sortedDesired = [...desiredModulesByName.keys()]
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => desiredModulesByName.get(name)!);
+    profile["modules"] = [...keptModules, ...sortedDesired];
+    writeJson5IfChanged(rootBuildProfilePath, profile);
+  }
+
+  writeManagedState(ohosDir, {
+    managedSpecs: nextManaged,
+    managedModules: [...new Set(nextManagedModules)].sort(),
+    managedRuntimeOverride: nextRuntimeOverride,
+  });
 
   return { filePath, linkedPackages, removedPackages };
 }

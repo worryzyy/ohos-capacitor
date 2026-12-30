@@ -1,0 +1,27 @@
+{
+  "name": "@ohos-capacitor/kitchen-sink",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ionic 8 / Capacitor 8 multi-device Kitchen Sink verification app for OpenHarmony (Phone, Foldable, Tablet & 2in1 PC).",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@ohos-capacitor/app": "workspace:*",
+    "@ohos-capacitor/device": "workspace:*",
+    "@ohos-capacitor/filesystem": "workspace:*",
+    "@ohos-capacitor/keyboard": "workspace:*",
+    "@ohos-capacitor/network": "workspace:*",
+    "@ohos-capacitor/ohos-window": "workspace:*",
+    "@ohos-capacitor/preferences": "workspace:*",
+    "@ohos-capacitor/splash-screen": "workspace:*",
+    "@ohos-capacitor/status-bar": "workspace:*"
+  },
+  "devDependencies": {
+    "@ohos-capacitor/types": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/bundle-web.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true});require('node:fs').rmSync('build-ts',{recursive:true,force:true})\""
+  }
+}

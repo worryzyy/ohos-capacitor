@@ -304,7 +304,7 @@ export class CapacitorBridge {
     this.savedCalls.delete(call.callbackId);
   }
 
-  triggerWindowJSEvent(eventName: string, data?: Record<string, Object>): void {
+  triggerWindowJSEvent(eventName: string, data?: Record<string, Object | null>): void {
     this.sendEvent({
       type: 'event',
       target: 'window',
@@ -313,7 +313,7 @@ export class CapacitorBridge {
     });
   }
 
-  triggerDocumentJSEvent(eventName: string, data?: Record<string, Object>): void {
+  triggerDocumentJSEvent(eventName: string, data?: Record<string, Object | null>): void {
     this.sendEvent({
       type: 'event',
       target: 'document',
@@ -322,7 +322,7 @@ export class CapacitorBridge {
     });
   }
 
-  notifyPluginListeners(pluginId: string, eventName: string, data?: Record<string, Object>): void {
+  notifyPluginListeners(pluginId: string, eventName: string, data?: Record<string, Object | null>): void {
     this.sendEvent({
       type: 'event',
       target: 'plugin',

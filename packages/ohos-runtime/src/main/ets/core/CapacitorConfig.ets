@@ -78,8 +78,7 @@ export class CapacitorConfig {
   }
 
   getPluginConfig(pluginName: string): Record<string, Object> {
-    const hasOwn: boolean = Object.prototype.hasOwnProperty.call(this.pluginsConfig, pluginName);
-    if (!hasOwn) {
+    if (!Object.keys(this.pluginsConfig).includes(pluginName)) {
       return {};
     }
     const cfg: Record<string, Object> | undefined = this.pluginsConfig[pluginName];

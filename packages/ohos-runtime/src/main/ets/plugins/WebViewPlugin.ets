@@ -65,7 +65,9 @@ export class WebViewPlugin extends CapacitorPlugin {
       return;
     }
     if (methodName === 'getServerBasePath') {
-      call.resolve({ path: this.bridge.localServer.getServerBasePath() });
+      const res: Record<string, Object> = {};
+      res['path'] = this.bridge.localServer.getServerBasePath();
+      call.resolve(res);
       return;
     }
     if (methodName === 'persistServerBasePath') {

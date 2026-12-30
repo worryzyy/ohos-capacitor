@@ -123,7 +123,7 @@ export class PluginCall {
     return undefined;
   }
 
-  resolve(data?: Record<string, Object>): void {
+  resolve(data?: Record<string, Object | null>): void {
     if (this.settled && !this.keepAlive) {
       return;
     }

@@ -277,12 +277,12 @@ export class OneMultiController {
         left: this.pxToVp(Math.max(sysArea.leftRect.width, cutoutArea.leftRect.width))
       };
       this.lastSafeArea = insets;
-      this.bridge.triggerWindowJSEvent('ohosSafeAreaChange', {
-        top: insets.top,
-        right: insets.right,
-        bottom: insets.bottom,
-        left: insets.left
-      });
+      const safePayload: Record<string, Object> = {};
+      safePayload['top'] = insets.top;
+      safePayload['right'] = insets.right;
+      safePayload['bottom'] = insets.bottom;
+      safePayload['left'] = insets.left;
+      this.bridge.triggerWindowJSEvent('ohosSafeAreaChange', safePayload);
     } catch (err) {
       Logger.warn('OneMultiController', `refreshSafeArea warning: ${String(err)}`);
     }
@@ -320,14 +320,14 @@ export class OneMultiController {
   }
 
   private pushWindowState(state: WindowSemanticState): void {
-    this.bridge.triggerWindowJSEvent('ohosWindowChange', {
-      widthVp: state.widthVp,
-      heightVp: state.heightVp,
-      breakpoint: state.breakpoint,
-      deviceType: state.deviceType,
-      is2in1: state.is2in1,
-      foldStatus: state.foldStatus,
-      sequence: state.sequence
-    });
+    const payload: Record<string, Object> = {};
+    payload['widthVp'] = state.widthVp;
+    payload['heightVp'] = state.heightVp;
+    payload['breakpoint'] = state.breakpoint;
+    payload['deviceType'] = state.deviceType;
+    payload['is2in1'] = state.is2in1;
+    payload['foldStatus'] = state.foldStatus;
+    payload['sequence'] = state.sequence;
+    this.bridge.triggerWindowJSEvent('ohosWindowChange', payload);
   }
 }
