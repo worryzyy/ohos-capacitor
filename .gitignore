@@ -5,6 +5,7 @@ oh_modules/
 
 # Build outputs
 dist/
+dist-ohpm/
 build/
 build-ts/
 .astro/

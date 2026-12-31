@@ -117,7 +117,7 @@ await LiveUpdate.set({ version: "1.2.0", reload: true });
 
 ---
 
-## 4. Publishing to npm & OHPM Center
+## 4. Publishing to npm & OHPM Central (`ohpm.openharmony.cn`)
 
 ```bash
 # 1. Verify all 30 npm packages, 27 OHPM HARs, and dry-run tarballs
@@ -127,6 +127,11 @@ pnpm run release:check
 # 2. Publish npm packages (via pnpm workspace or GitHub Actions release workflow on git tag v*)
 pnpm -r publish --access public --no-git-checks
 
-# 3. Publish OHPM HAR packages (from packages/ohos-runtime and plugins/*/ohos)
-ohpm publish
+# 3. Prepare, build & verify all 27 Release .har archives into dist-ohpm/
+pnpm run ohpm:prepare
+pnpm run ohpm:pack
+
+# 4. Publish to OHPM Central in two stages (runtime must be approved before dependent plugins)
+pnpm run ohpm:publish -- --runtime-only
+pnpm run ohpm:publish -- --plugins-only
 ```

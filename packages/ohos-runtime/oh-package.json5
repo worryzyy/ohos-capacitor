@@ -1,9 +1,20 @@
 {
   "name": "@ohos-capacitor/runtime",
   "version": "0.1.0",
-  "description": "Pure ArkTS Capacitor 8 core runtime HAR for OpenHarmony (Phone, Foldable, Tablet & 2in1 PC).",
+  "description": "Pure ArkTS Capacitor 8 core runtime HAR for OpenHarmony & HarmonyOS (Phone, Foldable, Tablet & 2in1 PC).",
   "main": "Index.ets",
   "author": "ohos-capacitor contributors",
   "license": "MIT",
+  "homepage": "https://worryzyy.github.io/ohos-capacitor/",
+  "repository": "https://github.com/worryzyy/ohos-capacitor.git",
+  "keywords": [
+    "capacitor",
+    "capacitor8",
+    "harmonyos",
+    "openharmony",
+    "arkts",
+    "ohos",
+    "runtime"
+  ],
   "dependencies": {}
 }

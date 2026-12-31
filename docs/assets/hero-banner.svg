@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="55%" stop-color="#0B1325"/>
+      <stop offset="100%" stop-color="#091120"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(220 70) rotate(25) scale(460 220)">
+      <stop offset="0%" stop-color="#0A59F7" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0A59F7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 260) rotate(-18) scale(420 200)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="markGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#0A59F7"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0" y1="0" x2="1280" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1E293B" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="20" fill="url(#grid)"/>
+  <rect width="1280" height="320" rx="20" fill="url(#glowLeft)"/>
+  <rect width="1280" height="320" rx="20" fill="url(#glowRight)"/>
+  <rect x="0.75" y="0.75" width="1278.5" height="318.5" rx="19.25" stroke="#334155" stroke-opacity="0.55" stroke-width="1.5"/>
+
+  <!-- Subtle architectural accent line -->
+  <line x1="80" y1="264" x2="1200" y2="264" stroke="url(#lineGrad)" stroke-width="1"/>
+
+  <!-- Left geometric emblem -->
+  <g transform="translate(84 82)">
+    <rect width="68" height="68" rx="16" fill="url(#markGrad)"/>
+    <rect x="1" y="1" width="66" height="66" rx="15" stroke="#93C5FD" stroke-opacity="0.45" stroke-width="1.5"/>
+    <!-- Capacitor plates + HarmonyOS arc motif -->
+    <path d="M22 25H46M22 43H46" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M34 15V25M34 43V53" stroke="#BFDBFE" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="34" cy="34" r="3.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="174" y="114" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.2">ohos-capacitor</text>
+  <rect x="504" y="84" width="128" height="28" rx="14" fill="#0A59F7" fill-opacity="0.18" stroke="#3B82F6" stroke-opacity="0.55"/>
+  <text x="568" y="102" text-anchor="middle" fill="#93C5FD" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">CAPACITOR 8</text>
+
+  <text x="174" y="150" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="400">
+    100% Pure ArkTS Runtime &amp; Build Engine for HarmonyOS &amp; OpenHarmony
+  </text>
+
+  <!-- Spec pills -->
+  <g transform="translate(174 176)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5">
+    <rect x="0" y="0" width="142" height="30" rx="8" fill="#111C33" stroke="#1E293B"/>
+    <text x="71" y="19.5" text-anchor="middle" fill="#E2E8F0">Zero C++ / OpenSSL</text>
+
+    <rect x="154" y="0" width="138" height="30" rx="8" fill="#111C33" stroke="#1E293B"/>
+    <text x="223" y="19.5" text-anchor="middle" fill="#E2E8F0">31 ArkTS Plugins</text>
+
+    <rect x="304" y="0" width="146" height="30" rx="8" fill="#111C33" stroke="#1E293B"/>
+    <text x="377" y="19.5" text-anchor="middle" fill="#E2E8F0">ArkWeb NativeEmbed</text>
+
+    <rect x="462" y="0" width="142" height="30" rx="8" fill="#111C33" stroke="#1E293B"/>
+    <text x="533" y="19.5" text-anchor="middle" fill="#E2E8F0">AGC Cloud Signing</text>
+
+    <rect x="616" y="0" width="144" height="30" rx="8" fill="#111C33" stroke="#1E293B"/>
+    <text x="688" y="19.5" text-anchor="middle" fill="#E2E8F0">Studio + AI Skill</text>
+  </g>
+
+  <!-- Right architectural stack diagram -->
+  <g transform="translate(996 58)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5">
+    <rect x="0" y="0" width="204" height="44" rx="10" fill="#0F172A" stroke="#334155"/>
+    <circle cx="18" cy="22" r="4" fill="#38BDF8"/>
+    <text x="32" y="20" fill="#F8FAFC" font-weight="600">React / Vue / Ionic</text>
+    <text x="32" y="34" fill="#64748B" font-size="10">capacitor://localhost</text>
+
+    <path d="M102 44V62" stroke="#3B82F6" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+    <rect x="0" y="62" width="204" height="48" rx="10" fill="#0A59F7" fill-opacity="0.14" stroke="#3B82F6" stroke-opacity="0.65"/>
+    <circle cx="18" cy="86" r="4" fill="#60A5FA"/>
+    <text x="32" y="83" fill="#EFF6FF" font-weight="600">Pure ArkTS Runtime</text>
+    <text x="32" y="98" fill="#93C5FD" font-size="10">WebMessagePort · Scheme</text>
+
+    <path d="M102 110V128" stroke="#3B82F6" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+    <rect x="0" y="128" width="204" height="44" rx="10" fill="#0F172A" stroke="#334155"/>
+    <circle cx="18" cy="150" r="4" fill="#34D399"/>
+    <text x="32" y="148" fill="#F8FAFC" font-weight="600">HarmonyOS Kits</text>
+    <text x="32" y="162" fill="#64748B" font-size="10">Phone · Tablet · 2in1 PC</text>
+  </g>
+
+  <!-- Footer bar inside banner -->
+  <text x="84" y="294" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">npm i -D @ohos-capacitor/cli   ·   ohpm install @ohos-capacitor/runtime</text>
+  <text x="1196" y="294" text-anchor="end" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12">API 12 – 26  ·  Stage Model  ·  MIT</text>
+</svg>

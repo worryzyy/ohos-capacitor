@@ -54,14 +54,30 @@ function checkPackage(dir, kind) {
   const ohPkgCandidates = [path.join(dir, "oh-package.json5"), path.join(dir, "ohos", "oh-package.json5")];
   for (const ohPath of ohPkgCandidates) {
     if (!fs.existsSync(ohPath)) continue;
+    const ohDir = path.dirname(ohPath);
     const raw = fs.readFileSync(ohPath, "utf8");
     const verMatch = /"version"\s*:\s*"([^"]+)"/.exec(raw);
     const nameMatch = /"name"\s*:\s*"([^"]+)"/.exec(raw);
+    const descMatch = /"description"\s*:\s*"([^"]+)"/.exec(raw);
+    const homeMatch = /"homepage"\s*:\s*"([^"]+)"/.exec(raw);
+    const repoMatch = /"repository"\s*:\s*"([^"]+)"/.exec(raw);
     if (!nameMatch) {
       errors.push(`${path.relative(ROOT, ohPath)}: missing "name"`);
     }
     if (!verMatch || !SEMVER_RE.test(verMatch[1])) {
       errors.push(`${path.relative(ROOT, ohPath)}: invalid SemVer version "${verMatch?.[1] ?? ""}"`);
+    }
+    if (!descMatch || descMatch[1].includes("Please describe")) {
+      errors.push(`${path.relative(ROOT, ohPath)}: missing or placeholder "description"`);
+    }
+    if (!homeMatch || !repoMatch) {
+      errors.push(`${path.relative(ROOT, ohPath)}: missing "homepage" or "repository"`);
+    }
+    for (const reqFile of ["README.md", "CHANGELOG.md", "LICENSE"]) {
+      const reqPath = path.join(ohDir, reqFile);
+      if (!fs.existsSync(reqPath) || fs.readFileSync(reqPath, "utf8").trim().length < 20) {
+        errors.push(`${path.relative(ROOT, ohDir)}: missing or empty ${reqFile} (required by OHPM Central)`);
+      }
     }
     checkedOhpm.push(nameMatch?.[1] ?? rel);
   }

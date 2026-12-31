@@ -5,6 +5,17 @@
   "main": "Index.ets",
   "author": "ohos-capacitor contributors",
   "license": "MIT",
+  "homepage": "https://worryzyy.github.io/ohos-capacitor/",
+  "repository": "https://github.com/worryzyy/ohos-capacitor.git",
+  "keywords": [
+    "capacitor",
+    "capacitor8",
+    "harmonyos",
+    "openharmony",
+    "arkts",
+    "ohos",
+    "screen-orientation"
+  ],
   "dependencies": {
     "@ohos-capacitor/runtime": "^0.1.0"
   }
