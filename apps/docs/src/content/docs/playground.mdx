@@ -6,6 +6,7 @@ template: splash
 
 import OhosPlaygroundIsland from '../../components/OhosPlaygroundIsland.tsx';
 import CopyForAiBar from '../../components/CopyForAiBar.tsx';
+import { withBase } from '../../utils/base';
 
 <div class="not-content ohos-studio-page">
   <header class="ohos-studio-header-compact">
@@ -14,8 +15,8 @@ import CopyForAiBar from '../../components/CopyForAiBar.tsx';
       <p>左侧查看高亮代码，右侧实时交互预览，下方查阅完整方法与参数文档。</p>
     </div>
     <div class="ohos-studio-links">
-      <a class="ch-btn ch-btn-outline" href="/plugins/overview/">全部 31 个插件</a>
-      <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">快速开始</a>
+      <a class="ch-btn ch-btn-outline" href={withBase('/plugins/overview/')}>全部 31 个插件</a>
+      <a class="ch-btn ch-btn-primary" href={withBase('/getting-started/installation/')}>快速开始</a>
     </div>
   </header>
 

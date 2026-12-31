@@ -6,6 +6,7 @@ template: splash
 
 import IonicShowcaseIsland from '../../components/IonicShowcaseIsland.tsx';
 import CopyForAiBar from '../../components/CopyForAiBar.tsx';
+import { withBase } from '../../utils/base';
 
 <div class="not-content ohos-studio-page">
   <header class="ohos-studio-header-compact">
@@ -14,8 +15,8 @@ import CopyForAiBar from '../../components/CopyForAiBar.tsx';
       <p>右侧手机框内通过隔离沙箱运行真实 <code>@ionic/core</code> Web Components，支持切换 React / Vue / HTML 代码与 iOS / MD 双风格。</p>
     </div>
     <div class="ohos-studio-links">
-      <a class="ch-btn ch-btn-outline" href="/playground/">Capacitor 原生插件实验室</a>
-      <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">快速开始</a>
+      <a class="ch-btn ch-btn-outline" href={withBase('/playground/')}>Capacitor 原生插件实验室</a>
+      <a class="ch-btn ch-btn-primary" href={withBase('/getting-started/installation/')}>快速开始</a>
     </div>
   </header>
 

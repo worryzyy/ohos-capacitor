@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { withBase } from '../utils/base';
 import {
   IONIC_GROUPS,
   IONIC_SPECS,
@@ -66,7 +67,9 @@ export default function IonicShowcaseIsland() {
     })).filter((g) => g.items.length > 0);
   }, [query]);
 
-  const iframeSrc = `/ionic-frame/?component=${selected}&mode=${mode}&theme=${darkScreen ? 'dark' : 'light'}&r=${reloadKey}`;
+  const iframeSrc = withBase(
+    `/ionic-frame/?component=${selected}&mode=${mode}&theme=${darkScreen ? 'dark' : 'light'}&r=${reloadKey}`,
+  );
 
   const copyCode = async () => {
     try {

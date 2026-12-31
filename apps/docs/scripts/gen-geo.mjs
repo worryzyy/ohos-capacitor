@@ -6,7 +6,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.resolve(__dirname, '..');
 const CONTENT_DIR = path.join(DOCS_DIR, 'src', 'content', 'docs');
 const DIST_DIR = path.join(DOCS_DIR, 'dist');
-const SITE_URL = 'https://worryzyy.github.io';
+const cnamePath = path.join(DOCS_DIR, 'public', 'CNAME');
+const customDomain = fs.existsSync(cnamePath)
+  ? fs.readFileSync(cnamePath, 'utf8').trim()
+  : '';
+const rawSite =
+  process.env.DOCS_SITE ||
+  (customDomain ? `https://${customDomain}` : 'https://worryzyy.github.io');
+const rawBase =
+  process.env.DOCS_BASE ||
+  (customDomain ? '/' : process.env.GITHUB_ACTIONS === 'true' ? '/ohos-capacitor' : '/');
+const SITE_URL = `${rawSite.replace(/\/$/, '')}${rawBase === '/' ? '' : rawBase.replace(/\/$/, '')}`;
 
 if (!fs.existsSync(DIST_DIR)) {
   console.error(`[gen-geo] dist directory not found: ${DIST_DIR}`);

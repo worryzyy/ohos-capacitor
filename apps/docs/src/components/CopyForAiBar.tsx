@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { withBase } from '../utils/base';
 
 interface Props {
   slug: string;
@@ -7,7 +8,7 @@ interface Props {
 
 export default function CopyForAiBar({ slug, title }: Props) {
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
-  const mdPath = `/${slug.replace(/^\/+|\/+$/g, '')}.md`;
+  const mdPath = withBase(`/${slug.replace(/^\/+|\/+$/g, '')}.md`);
 
   const handleCopyMarkdown = async () => {
     try {
@@ -42,7 +43,7 @@ export default function CopyForAiBar({ slug, title }: Props) {
         <a className="geo-chip" href={mdPath} target="_blank" rel="noreferrer">
           查看 .md 源文件
         </a>
-        <a className="geo-chip" href="/llms-full.txt" target="_blank" rel="noreferrer">
+        <a className="geo-chip" href={withBase('/llms-full.txt')} target="_blank" rel="noreferrer">
           llms-full.txt
         </a>
       </div>

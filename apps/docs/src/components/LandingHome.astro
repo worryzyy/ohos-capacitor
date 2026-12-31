@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../utils/base';
+
 const pluginGroups = [
   {
     title: '系统交互与界面',
@@ -36,7 +38,7 @@ const pluginGroups = [
     <div class="ch-container ch-hero-grid">
       <div class="ch-hero-copy">
         <p class="ch-release-note">
-          <a href="/getting-started/overview/">Capacitor 8 · OpenHarmony / HarmonyOS →</a>
+          <a href={withBase('/getting-started/overview/')}>Capacitor 8 · OpenHarmony / HarmonyOS →</a>
         </p>
         <h1 class="ch-h1">
           用 Web 技术<br />构建原生鸿蒙应用
@@ -46,20 +48,20 @@ const pluginGroups = [
         </p>
 
         <div class="ch-actions">
-          <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">开始使用</a>
-          <a class="ch-btn ch-btn-outline" href="/playground/">组件实验室</a>
+          <a class="ch-btn ch-btn-primary" href={withBase('/getting-started/installation/')}>开始使用</a>
+          <a class="ch-btn ch-btn-outline" href={withBase('/playground/')}>组件实验室</a>
         </div>
 
         <div class="ch-install-bar">
           <span class="ch-install-label">CLI</span>
-          <code>pnpm add @ohos-capacitor/core</code>
+          <code>npm install -D @ohos-capacitor/cli</code>
         </div>
       </div>
 
       <div class="ch-hero-media">
         <div class="ch-hero-art">
           <img
-            src="/img/hero-devices.jpg"
+            src={withBase('/img/hero-devices.jpg')}
             alt="ohos-capacitor 多端自适应应用展示（手机、平板与 2in1 电脑）"
           />
         </div>
@@ -163,8 +165,8 @@ npx ohos-cap live-reload</code></pre>
         </ul>
 
         <div class="ch-inline-links">
-          <a class="ch-text-link" href="/playground/">打开交互式组件实验室 →</a>
-          <a class="ch-text-link" href="/getting-started/architecture/">阅读架构文档 →</a>
+          <a class="ch-text-link" href={withBase('/playground/')}>打开交互式组件实验室 →</a>
+          <a class="ch-text-link" href={withBase('/getting-started/architecture/')}>阅读架构文档 →</a>
         </div>
       </div>
 
@@ -202,7 +204,7 @@ npx ohos-cap live-reload</code></pre>
           <h2>31 个纯 ArkTS 鸿蒙插件</h2>
           <p>覆盖界面交互、硬件传感器、系统通知、文件传输、热更新与 2in1 桌面窗口。</p>
         </div>
-        <a class="ch-btn ch-btn-outline" href="/plugins/overview/">浏览全部插件 →</a>
+        <a class="ch-btn ch-btn-outline" href={withBase('/plugins/overview/')}>浏览全部插件 →</a>
       </div>
 
       <div class="ch-plugin-groups">
@@ -212,7 +214,7 @@ npx ohos-cap live-reload</code></pre>
             <ul>
               {group.items.map((item) => (
                 <li>
-                  <a href={item.href}>
+                  <a href={withBase(item.href)}>
                     <strong>{item.name}</strong>
                     <span>{item.detail}</span>
                   </a>
@@ -233,9 +235,9 @@ npx ohos-cap live-reload</code></pre>
         <p>完整文档同时提供 Markdown 与 llms.txt 索引，便于开发者阅读与 AI 工具检索。</p>
       </div>
       <div class="ch-footer-links">
-        <a class="ch-btn ch-btn-primary" href="/getting-started/installation/">阅读快速开始</a>
-        <a class="ch-btn ch-btn-outline" href="/llms.txt">llms.txt</a>
-        <a class="ch-btn ch-btn-outline" href="/llms-full.txt">llms-full.txt</a>
+        <a class="ch-btn ch-btn-primary" href={withBase('/getting-started/installation/')}>阅读快速开始</a>
+        <a class="ch-btn ch-btn-outline" href={withBase('/llms.txt')}>llms.txt</a>
+        <a class="ch-btn ch-btn-outline" href={withBase('/llms-full.txt')}>llms-full.txt</a>
       </div>
     </div>
   </section>

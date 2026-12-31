@@ -1,10 +1,50 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 
-const SITE_URL = 'https://worryzyy.github.io';
-const BASE_PATH = '/';
+const cnamePath = path.resolve(import.meta.dirname, 'public', 'CNAME');
+const customDomain = fs.existsSync(cnamePath)
+  ? fs.readFileSync(cnamePath, 'utf8').trim()
+  : '';
+
+const SITE_URL =
+  process.env.DOCS_SITE ||
+  (customDomain ? `https://${customDomain}` : 'https://worryzyy.github.io');
+const BASE_PATH =
+  process.env.DOCS_BASE ||
+  (customDomain ? '/' : process.env.GITHUB_ACTIONS === 'true' ? '/ohos-capacitor' : '/');
+
+function prefixBase(url) {
+  const normalizedBase = BASE_PATH.replace(/\/$/, '');
+  if (!normalizedBase || !url.startsWith('/') || url.startsWith('//')) return url;
+  if (url === normalizedBase || url.startsWith(`${normalizedBase}/`)) return url;
+  return `${normalizedBase}${url}`;
+}
+
+function rehypePrefixBase() {
+  return (tree) => {
+    const normalizedBase = BASE_PATH.replace(/\/$/, '');
+    if (!normalizedBase) return;
+    const visit = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'element' && node.properties) {
+        if (typeof node.properties.href === 'string') {
+          node.properties.href = prefixBase(node.properties.href);
+        }
+        if (typeof node.properties.src === 'string') {
+          node.properties.src = prefixBase(node.properties.src);
+        }
+      }
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) visit(child);
+      }
+    };
+    visit(tree);
+  };
+}
 
 const SOFTWARE_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
@@ -60,6 +100,9 @@ export default defineConfig({
   site: SITE_URL,
   base: BASE_PATH,
   output: 'static',
+  markdown: {
+    rehypePlugins: [rehypePrefixBase],
+  },
   image: {
     service: passthroughImageService(),
   },
@@ -113,7 +156,7 @@ export default defineConfig({
         },
         {
           tag: 'link',
-          attrs: { rel: 'alternate', type: 'text/plain', title: 'LLMs Index', href: '/llms.txt' },
+          attrs: { rel: 'alternate', type: 'text/plain', title: 'LLMs Index', href: prefixBase('/llms.txt') },
         },
         {
           tag: 'script',
@@ -229,8 +272,8 @@ export default defineConfig({
         {
           label: 'AI / GEO 资源',
           items: [
-            { label: 'llms.txt 索引', link: '/llms.txt' },
-            { label: 'llms-full.txt 完整知识包', link: '/llms-full.txt' },
+            { label: 'llms.txt 索引', link: prefixBase('/llms.txt') },
+            { label: 'llms-full.txt 完整知识包', link: prefixBase('/llms-full.txt') },
             { label: 'GitCode 中文镜像', link: 'https://gitcode.com/m0_63918125/ohos-capacitor' },
           ],
         },
