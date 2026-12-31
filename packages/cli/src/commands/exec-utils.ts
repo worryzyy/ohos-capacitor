@@ -120,22 +120,36 @@ export async function runPackageHookIfPresent(
   projectRoot: string,
   hookName: string,
 ): Promise<boolean> {
+  if (process.env["OHOS_CAP_HOOK_ACTIVE"] === "1") {
+    return false;
+  }
   const pkgPath = path.join(projectRoot, "package.json");
   if (!fs.existsSync(pkgPath)) {
     return false;
   }
+  let scriptBody = "";
   try {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as Record<string, unknown>;
     const scripts = pkg["scripts"];
     if (!scripts || typeof scripts !== "object" || !(hookName in (scripts as Record<string, unknown>))) {
       return false;
     }
+    const raw = (scripts as Record<string, unknown>)[hookName];
+    if (typeof raw !== "string" || !raw.trim()) {
+      return false;
+    }
+    scriptBody = raw;
   } catch {
+    return false;
+  }
+  // Skip self-referential hooks wired by `ohos-cap migrate` for upstream `npx cap sync/copy/update`
+  if (/\bohos-cap\b/.test(scriptBody)) {
     return false;
   }
   const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
   const res = await runProcess(npmBin, ["run", hookName], {
     cwd: projectRoot,
+    env: { ...process.env, OHOS_CAP_HOOK_ACTIVE: "1" },
     inheritStdio: true,
   });
   if (res.exitCode !== 0) {

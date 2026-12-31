@@ -3,9 +3,11 @@ import path from "node:path";
 import { cmdAdd } from "./commands/add.js";
 import { cmdBuild } from "./commands/build.js";
 import { cmdCopy } from "./commands/copy.js";
+import { cmdMigrate } from "./commands/migrate.js";
 import { cmdOpen } from "./commands/open.js";
 import { cmdPluginCreate } from "./commands/plugin-create.js";
 import { cmdRun } from "./commands/run.js";
+import { cmdSign } from "./commands/sign.js";
 import { cmdSync } from "./commands/sync.js";
 import { cmdUpdate } from "./commands/update.js";
 import { detectOhosToolchain } from "./toolchain.js";
@@ -25,6 +27,8 @@ Commands:
   build             Invoke hvigorw assembleHap / assembleApp
   run               Install & launch HAP on device/emulator via hdc (+ live-reload)
   open              Open ohos/ project in DevEco Studio
+  sign              Configure, validate (--check), or clear (--clear) ohos/ signingConfigs
+  migrate           Wire official Capacitor CLI hooks (npx cap sync) & scaffold ohos/
   plugin:create     Generate a pure ArkTS Capacitor plugin package scaffold
 
 Common Options:
@@ -181,6 +185,69 @@ async function main(): Promise<number> {
     case "open": {
       const res = await cmdOpen(cwd);
       console.log(`Opened ${res.ohosDir} in ${res.executable}`);
+      return 0;
+    }
+
+    case "sign": {
+      const rawType = getFlagValue(args, "--type");
+      const res = await cmdSign(cwd, {
+        check: args.includes("--check"),
+        clear: args.includes("--clear"),
+        fromEnv: args.includes("--env"),
+        name: getFlagValue(args, "--name"),
+        product: getFlagValue(args, "--product"),
+        type: rawType === "OpenHarmony" ? "OpenHarmony" : rawType === "HarmonyOS" ? "HarmonyOS" : undefined,
+        certpath: getFlagValue(args, "--cert"),
+        profile: getFlagValue(args, "--profile"),
+        storeFile: getFlagValue(args, "--store"),
+        keyAlias: getFlagValue(args, "--alias"),
+        keyPassword: getFlagValue(args, "--key-password"),
+        storePassword: getFlagValue(args, "--store-password"),
+        signAlg: getFlagValue(args, "--alg"),
+        skipFileCheck: args.includes("--skip-file-check"),
+      });
+      if (res.mode === "check") {
+        if (!res.valid) {
+          console.error(`Signing check FAILED (${res.buildProfilePath}):`);
+          for (const issue of res.issues) {
+            console.error(`  - ${issue}`);
+          }
+          return 1;
+        }
+        console.log(`Signing check PASSED: ${res.signingConfigCount} valid signingConfig(s) in ${res.buildProfilePath}`);
+        return 0;
+      }
+      if (res.mode === "clear") {
+        console.log(`Cleared signingConfigs in ${res.buildProfilePath}`);
+        return 0;
+      }
+      console.log(`Configured signingConfig "${res.configuredName}" in ${res.buildProfilePath} (${res.signingConfigCount} total).`);
+      return 0;
+    }
+
+    case "migrate": {
+      const res = await cmdMigrate(cwd, {
+        hooksOnly: args.includes("--hooks-only"),
+        dryRun: args.includes("--dry-run"),
+        skipOhpm: args.includes("--no-ohpm"),
+        force: args.includes("--force"),
+      });
+      const changedHooks = res.hooks.filter((h) => h.changed);
+      console.log(
+        `Capacitor CLI hooks in ${res.packageJsonPath}: ${changedHooks.length} updated (${res.hooks.length} total).`,
+      );
+      for (const h of res.hooks) {
+        console.log(`  - ${h.hook}: ${h.after}${h.changed ? " [updated]" : " [ok]"}`);
+      }
+      if (res.mappedUpstreamPlugins.length > 0) {
+        console.log(`Auto-mapped upstream plugins (${res.mappedUpstreamPlugins.length}):`);
+        for (const m of res.mappedUpstreamPlugins) {
+          console.log(`  - ${m}`);
+        }
+      }
+      if (res.scaffolded && res.addResult) {
+        console.log(`Scaffolded ohos/ project at ${res.addResult.ohosDir}.`);
+      }
       return 0;
     }
 

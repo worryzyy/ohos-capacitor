@@ -12,3 +12,5 @@ export * from "./commands/build.js";
 export * from "./commands/run.js";
 export * from "./commands/open.js";
 export * from "./commands/plugin-create.js";
+export * from "./commands/sign.js";
+export * from "./commands/migrate.js";

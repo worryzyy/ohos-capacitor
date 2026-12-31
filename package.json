@@ -15,6 +15,7 @@
     "test": "pnpm -r --if-present test",
     "check": "pnpm run build && pnpm run typecheck && pnpm run test",
     "release:check": "node scripts/release-check.mjs",
+    "release:pack": "node scripts/release-pack.mjs",
     "clean": "pnpm -r --if-present run clean",
     "doctor": "pnpm --filter @ohos-capacitor/cli exec node dist/bin.js doctor",
     "gitcode:commit": "node scripts/sync-gitcode.mjs"
