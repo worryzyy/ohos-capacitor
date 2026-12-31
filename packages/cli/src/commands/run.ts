@@ -29,8 +29,11 @@ export function parseHdcTargets(stdout: string): string[] {
     .filter((line) => line.length > 0 && line !== "[Empty]");
 }
 
-function selectBestHap(artifacts: readonly { filePath: string }[]): string | undefined {
-  const signed = artifacts.find((a) => a.filePath.toLowerCase().includes("signed"));
+export function selectBestHap(artifacts: readonly { filePath: string }[]): string | undefined {
+  const signed = artifacts.find((a) => {
+    const name = path.basename(a.filePath).toLowerCase();
+    return name.includes("signed") && !name.includes("unsigned");
+  });
   return (signed ?? artifacts[0])?.filePath;
 }
 
@@ -143,13 +146,26 @@ export async function cmdRun(
     }
 
     // 4. Install HAP
+    const isUnsigned = path.basename(hapPath).toLowerCase().includes("unsigned");
+    const isLikelyPhysicalDevice = !target.startsWith("127.0.0.1:") && !target.startsWith("localhost:");
+    if (isUnsigned && isLikelyPhysicalDevice) {
+      console.warn(
+        `Warning: Installing unsigned HAP (${path.basename(hapPath)}) to physical device ${target}. ` +
+          `If HarmonyOS rejects with 9568322, run \`ohos-cap sign --auto --target ${target}\` or \`ohos-cap sign --discover --target ${target}\`.`,
+      );
+    }
     const installRes = await runProcess(hdcBin, ["-t", target, "install", "-r", hapPath], {
       cwd: cfg.ohosDir,
       env,
       inheritStdio: true,
     });
     if (installRes.exitCode !== 0) {
-      throw new Error(`hdc install failed with exit code ${installRes.exitCode}.`);
+      throw new Error(
+        `hdc install failed with exit code ${installRes.exitCode}.` +
+          (isUnsigned && isLikelyPhysicalDevice
+            ? ` Physical HarmonyOS devices require a signed HAP: run \`ohos-cap sign --discover --target ${target}\` or \`ohos-cap sign --import-from <signed-build-profile.json5>\`.`
+            : ""),
+      );
     }
 
     // 5. Launch EntryAbility

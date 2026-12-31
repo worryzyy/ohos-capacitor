@@ -27,7 +27,7 @@ Commands:
   build             Invoke hvigorw assembleHap / assembleApp
   run               Install & launch HAP on device/emulator via hdc (+ live-reload)
   open              Open ohos/ project in DevEco Studio
-  sign              Configure, validate (--check), or clear (--clear) ohos/ signingConfigs
+  sign              Auto-sign (--auto), discover UDID/profiles (--discover), generate keys (--gen-key), import (--import-from), sign HAP (--hap), or validate (--check)
   migrate           Wire official Capacitor CLI hooks (npx cap sync) & scaffold ohos/
   plugin:create     Generate a pure ArkTS Capacitor plugin package scaffold
 
@@ -193,6 +193,13 @@ async function main(): Promise<number> {
       const res = await cmdSign(cwd, {
         check: args.includes("--check"),
         clear: args.includes("--clear"),
+        discover: args.includes("--discover"),
+        auto: args.includes("--auto"),
+        genKey: args.includes("--gen-key"),
+        importFrom: getFlagValue(args, "--import-from"),
+        hapPath: getFlagValue(args, "--hap"),
+        outHapPath: getFlagValue(args, "--out"),
+        target: getFlagValue(args, "--target"),
         fromEnv: args.includes("--env"),
         name: getFlagValue(args, "--name"),
         product: getFlagValue(args, "--product"),
@@ -204,8 +211,35 @@ async function main(): Promise<number> {
         keyPassword: getFlagValue(args, "--key-password"),
         storePassword: getFlagValue(args, "--store-password"),
         signAlg: getFlagValue(args, "--alg"),
+        subject: getFlagValue(args, "--subject"),
         skipFileCheck: args.includes("--skip-file-check"),
       });
+      for (const note of res.notes) {
+        console.log(note);
+      }
+      if (res.mode === "discover" || (res.mode === "auto" && res.discoveredProfiles)) {
+        const list = res.discoveredProfiles ?? [];
+        if (list.length > 0) {
+          console.log(`\nLocal ~/.ohos/config profiles (${list.length}):`);
+          for (const p of list) {
+            const flags = [
+              p.profileType ?? "unknown",
+              p.expired ? "EXPIRED" : `exp:${p.notAfterIso ?? "?"}`,
+              p.matchesProjectBundle ? "BUNDLE_MATCH" : "",
+              p.matchesTargetUdid ? "UDID_OK" : "",
+            ].filter(Boolean);
+            console.log(`  - ${p.bundleName ?? "<unknown>"} [${flags.join(" | ")}] (${path.basename(p.profilePath)})`);
+          }
+        }
+        if (res.issues.length > 0) {
+          console.error("\nSigning Action Required:");
+          for (const issue of res.issues) {
+            console.error(`  - ${issue}`);
+          }
+          return 1;
+        }
+        return 0;
+      }
       if (res.mode === "check") {
         if (!res.valid) {
           console.error(`Signing check FAILED (${res.buildProfilePath}):`);
@@ -218,7 +252,12 @@ async function main(): Promise<number> {
         return 0;
       }
       if (res.mode === "clear") {
-        console.log(`Cleared signingConfigs in ${res.buildProfilePath}`);
+        return 0;
+      }
+      if (res.mode === "sign-hap" && res.signedHapPath) {
+        return 0;
+      }
+      if (res.mode === "gen-key") {
         return 0;
       }
       console.log(`Configured signingConfig "${res.configuredName}" in ${res.buildProfilePath} (${res.signingConfigCount} total).`);

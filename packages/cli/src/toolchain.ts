@@ -18,6 +18,9 @@ export interface DetectedDevEcoInstall {
   hvigorBin?: string;
   ohpmBin?: string;
   hdcBin?: string;
+  javaBin?: string;
+  hapSignToolJar?: string;
+  signLibDir?: string;
   sdk?: DetectedSdkInfo;
 }
 
@@ -29,6 +32,9 @@ export interface OhosToolchainReport {
   hvigorBin?: string;
   ohpmBin?: string;
   hdcBin?: string;
+  javaBin?: string;
+  hapSignToolJar?: string;
+  signLibDir?: string;
   issues: string[];
 }
 
@@ -111,6 +117,9 @@ function inspectDevEcoRoot(root: string): DetectedDevEcoInstall | null {
     "toolchains",
     isWin ? "hdc.exe" : "hdc",
   );
+  const javaBin = path.join(root, "jbr", "bin", isWin ? "java.exe" : "java");
+  const signLibDir = path.join(root, "sdk", "default", "openharmony", "toolchains", "lib");
+  const hapSignToolJar = path.join(signLibDir, "hap-sign-tool.jar");
 
   const install: DetectedDevEcoInstall = {
     root,
@@ -119,6 +128,9 @@ function inspectDevEcoRoot(root: string): DetectedDevEcoInstall | null {
     hvigorBin: fs.existsSync(hvigor) ? hvigor : undefined,
     ohpmBin: fs.existsSync(ohpm) ? ohpm : undefined,
     hdcBin: fs.existsSync(hdc) ? hdc : undefined,
+    javaBin: fs.existsSync(javaBin) ? javaBin : undefined,
+    hapSignToolJar: fs.existsSync(hapSignToolJar) ? hapSignToolJar : undefined,
+    signLibDir: fs.existsSync(signLibDir) ? signLibDir : undefined,
   };
 
   if (sdkPkg) {
@@ -151,6 +163,9 @@ export function detectOhosToolchain(extraRoots: readonly string[] = []): OhosToo
   const hvigorBin = selected?.hvigorBin ?? whichTool("hvigorw");
   const ohpmBin = selected?.ohpmBin ?? whichTool("ohpm");
   const hdcBin = selected?.hdcBin ?? whichTool("hdc");
+  const javaBin = selected?.javaBin ?? whichTool("java");
+  const hapSignToolJar = selected?.hapSignToolJar;
+  const signLibDir = selected?.signLibDir;
 
   const issues: string[] = [];
   if (!selected) {
@@ -168,6 +183,9 @@ export function detectOhosToolchain(extraRoots: readonly string[] = []): OhosToo
     hvigorBin,
     ohpmBin,
     hdcBin,
+    javaBin,
+    hapSignToolJar,
+    signLibDir,
     issues,
   };
 }

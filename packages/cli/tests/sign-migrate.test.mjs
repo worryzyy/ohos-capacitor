@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { cmdAdd, cmdMigrate, cmdSign, readJson5File } from "../dist/index.js";
+import { cmdAdd, cmdMigrate, cmdSign, parseP7bProfilePayload, readJson5File, scanLocalOhosProfiles, selectBestHap } from "../dist/index.js";
 
 function makeTempProject() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ohos-cap-sign-migrate-"));
@@ -130,5 +130,81 @@ test("cmdMigrate wires Capacitor CLI hooks idempotently while preserving custom 
     assert.equal(second.hooks.filter((h) => h.changed).length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("parseP7bProfilePayload, scanLocalOhosProfiles, cmdSign importFrom, and selectBestHap work accurately", async () => {
+  const root = makeTempProject();
+  const fakeConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), "ohos-config-scan-"));
+  try {
+    await cmdAdd(root, { skipOhpm: true });
+    const sampleUdid = "20AEC0CE954D8A74A9E7FFEFFE6B8B6E7888D4215D6D5860A2AE936406BB23F8";
+    const futureTs = Math.floor(Date.now() / 1000) + 86400 * 30;
+    const fakeP7b = Buffer.concat([
+      Buffer.from([0x30, 0x82, 0x01, 0x00]),
+      Buffer.from(
+        JSON.stringify({
+          "version-name": "2.0.0",
+          type: "debug",
+          validity: { "not-after": futureTs },
+          "bundle-info": { "bundle-name": "com.demo.capapp" },
+          "debug-info": { "device-ids": [sampleUdid] },
+        }),
+        "latin1",
+      ),
+      Buffer.from([0x00, 0x01, 0x02]),
+    ]);
+    const parsed = parseP7bProfilePayload(fakeP7b);
+    assert.equal(parsed?.type, "debug");
+
+    fs.writeFileSync(path.join(fakeConfigDir, "demo.p7b"), fakeP7b);
+    fs.writeFileSync(path.join(fakeConfigDir, "demo.cer"), "CERT");
+    fs.writeFileSync(path.join(fakeConfigDir, "demo.p12"), "P12");
+    const scanned = scanLocalOhosProfiles(fakeConfigDir, "com.demo.capapp", sampleUdid);
+    assert.equal(scanned.length, 1);
+    assert.equal(scanned[0].matchesProjectBundle, true);
+    assert.equal(scanned[0].matchesTargetUdid, true);
+    assert.equal(scanned[0].expired, false);
+
+    // Import signingConfigs from another signed project's build-profile.json5
+    const otherProfilePath = path.join(root, "other-build-profile.json5");
+    fs.writeFileSync(
+      otherProfilePath,
+      JSON.stringify({
+        app: {
+          signingConfigs: [
+            {
+              name: "default",
+              type: "HarmonyOS",
+              material: {
+                certpath: path.join(fakeConfigDir, "demo.cer"),
+                profile: path.join(fakeConfigDir, "demo.p7b"),
+                storeFile: path.join(fakeConfigDir, "demo.p12"),
+                keyAlias: "debugKey",
+                keyPassword: "enc",
+                storePassword: "enc",
+                signAlg: "SHA256withECDSA",
+              },
+            },
+          ],
+        },
+      }),
+      "utf8",
+    );
+    const imported = await cmdSign(root, { importFrom: otherProfilePath });
+    assert.equal(imported.mode, "import");
+    assert.equal(imported.valid, true);
+    const checked = await cmdSign(root, { check: true });
+    assert.equal(checked.valid, true);
+
+    // selectBestHap MUST prefer signed over unsigned
+    const picked = selectBestHap([
+      { filePath: "/out/entry-default-unsigned.hap" },
+      { filePath: "/out/entry-default-signed.hap" },
+    ]);
+    assert.equal(picked, "/out/entry-default-signed.hap");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(fakeConfigDir, { recursive: true, force: true });
   }
 });
