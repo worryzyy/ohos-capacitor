@@ -9,6 +9,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ionic 8 Live Preview</title>
+    <script is:inline>
+      (function () {
+        var q = new URLSearchParams(window.location.search);
+        if (q.get('theme') === 'dark') {
+          document.documentElement.classList.add('ion-palette-dark');
+          document.documentElement.style.background = '#121212';
+          document.documentElement.style.colorScheme = 'dark';
+        } else {
+          document.documentElement.style.background = '#ffffff';
+          document.documentElement.style.colorScheme = 'light';
+        }
+      })();
+    </script>
     <style>
       html,
       body {

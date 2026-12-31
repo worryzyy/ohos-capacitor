@@ -100,6 +100,10 @@ export default defineConfig({
   site: SITE_URL,
   base: BASE_PATH,
   output: 'static',
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'hover',
+  },
   markdown: {
     rehypePlugins: [rehypePrefixBase],
   },
@@ -153,6 +157,11 @@ export default defineConfig({
         {
           tag: 'meta',
           attrs: { name: 'twitter:card', content: 'summary_large_image' },
+        },
+        {
+          tag: 'style',
+          content:
+            "@view-transition{navigation:auto;}::view-transition-old(root),::view-transition-new(root){animation-duration:120ms;}html[data-theme='dark']{background-color:#17181c;color-scheme:dark;}html[data-theme='light']{background-color:#ffffff;color-scheme:light;}",
         },
         {
           tag: 'link',
