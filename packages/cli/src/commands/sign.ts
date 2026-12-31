@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { AgcProvisioningClient } from "../agc-client.js";
 import { loadCapacitorConfig, type ResolvedOhosConfig } from "../config.js";
 import { readJson5File, writeJson5File } from "../json5-utils.js";
 import { detectOhosToolchain } from "../toolchain.js";
@@ -54,6 +55,26 @@ export interface SignCommandOptions {
   hapPath?: string;
   /** Output path for --hap signing (default: <name>-signed.hap) */
   outHapPath?: string;
+  /** Headless cloud signing via Huawei AppGallery Connect Provisioning API */
+  agc?: boolean;
+  /** Path to Huawei AGC Service Account private.json (or OHOS_AGC_CREDENTIALS) */
+  agcCredentials?: string;
+  /** Huawei AGC API Client ID (or OHOS_AGC_CLIENT_ID) */
+  agcClientId?: string;
+  /** Huawei AGC API Client Secret (or OHOS_AGC_CLIENT_SECRET) */
+  agcClientSecret?: string;
+  /** Explicit Huawei AGC App ID (skips /api/publish/v2/appid-list lookup) */
+  agcAppId?: string;
+  /** Override Huawei AGC Connect API base URL (default: https://connect-api.cloud.huawei.com) */
+  agcBaseUrl?: string;
+  /** Profile type to request from AGC: debug | release (default: debug) */
+  agcProfileType?: "debug" | "release";
+  /** Explicit 64-char device UDID (auto-queried from hdc if omitted for debug) */
+  udid?: string;
+  /** Custom device name when registering UDID in AGC */
+  deviceName?: string;
+  /** Explicit path to an existing .csr file (for headless CI without hap-sign-tool.jar) */
+  csrPath?: string;
   /** Target hdc device serial for UDID inspection */
   target?: string;
   /** Override local ~/.ohos/config directory (primarily for tests) */
@@ -84,7 +105,7 @@ export interface SignCommandOptions {
 export interface SignCommandResult {
   config: ResolvedOhosConfig;
   buildProfilePath: string;
-  mode: "check" | "clear" | "configure" | "discover" | "auto" | "gen-key" | "import" | "sign-hap";
+  mode: "check" | "clear" | "configure" | "discover" | "auto" | "gen-key" | "import" | "sign-hap" | "agc";
   valid: boolean;
   signingConfigCount: number;
   configuredName?: string;
@@ -665,7 +686,197 @@ export async function cmdSign(
     };
   }
 
-  // 6. SIGN-HAP: Direct headless HAP signing via official SDK hap-sign-tool.jar
+  // 6. AGC: Official Huawei AppGallery Connect Provisioning API headless cloud signing
+  if (options.agc) {
+    const envMap = options.env ?? process.env;
+    const credentialsPath = (options.agcCredentials ?? envMap["OHOS_AGC_CREDENTIALS"]?.trim()) || undefined;
+    const clientId = (options.agcClientId ?? envMap["OHOS_AGC_CLIENT_ID"]?.trim()) || undefined;
+    const clientSecret = (options.agcClientSecret ?? envMap["OHOS_AGC_CLIENT_SECRET"]?.trim()) || undefined;
+    const baseUrl = (options.agcBaseUrl ?? envMap["OHOS_AGC_BASE_URL"]?.trim()) || undefined;
+    const profileKind: "debug" | "release" = options.agcProfileType === "release" ? "release" : "debug";
+    const typeNum: 1 | 2 = profileKind === "release" ? 2 : 1;
+
+    const signDir = path.join(cfg.ohosDir, ".signing");
+    fs.mkdirSync(signDir, { recursive: true });
+    ensureSigningGitignore(cfg.ohosDir);
+
+    const alias = (options.keyAlias ?? `agc_${profileKind}`).trim();
+    const pwd = options.storePassword ?? options.keyPassword ?? crypto.randomBytes(12).toString("base64url");
+    let p12Path = options.storeFile ? path.resolve(projectRoot, options.storeFile) : path.join(signDir, `${alias}.p12`);
+    let csrFilePath = options.csrPath ? path.resolve(projectRoot, options.csrPath) : path.join(signDir, `${alias}.csr`);
+    const generatedFiles: string[] = [];
+
+    if (!fs.existsSync(p12Path) || !fs.existsSync(csrFilePath)) {
+      const toolchain = detectOhosToolchain();
+      if (!toolchain.javaBin || !toolchain.hapSignToolJar) {
+        throw new Error(
+          "DevEco Studio JDK (java) and hap-sign-tool.jar are required to generate .p12/.csr, or pass existing --store <file.p12> and --csr <file.csr>.",
+        );
+      }
+      const subject = options.subject ?? `C=CN,O=OHOSCapacitor,OU=AGC,CN=${cfg.bundleName}`;
+      const tcEnv = buildToolchainEnv(toolchain);
+      const kpRes = await runProcess(
+        toolchain.javaBin,
+        [
+          "-jar",
+          toolchain.hapSignToolJar,
+          "generate-keypair",
+          "-keyAlias",
+          alias,
+          "-keyPwd",
+          pwd,
+          "-keyAlg",
+          "ECC",
+          "-keySize",
+          "NIST-P-256",
+          "-keystoreFile",
+          p12Path,
+          "-keystorePwd",
+          pwd,
+        ],
+        { cwd: signDir, env: tcEnv },
+      );
+      if (kpRes.exitCode !== 0) {
+        throw new Error(`hap-sign-tool generate-keypair failed: ${kpRes.stderr || kpRes.stdout}`);
+      }
+      const csrRes = await runProcess(
+        toolchain.javaBin,
+        [
+          "-jar",
+          toolchain.hapSignToolJar,
+          "generate-csr",
+          "-keyAlias",
+          alias,
+          "-keyPwd",
+          pwd,
+          "-subject",
+          subject,
+          "-signAlg",
+          "SHA256withECDSA",
+          "-keystoreFile",
+          p12Path,
+          "-keystorePwd",
+          pwd,
+          "-outFile",
+          csrFilePath,
+        ],
+        { cwd: signDir, env: tcEnv },
+      );
+      if (csrRes.exitCode !== 0) {
+        throw new Error(`hap-sign-tool generate-csr failed: ${csrRes.stderr || csrRes.stdout}`);
+      }
+      generatedFiles.push(p12Path, csrFilePath);
+    }
+
+    const client = new AgcProvisioningClient({
+      credentialsPath: credentialsPath ? path.resolve(projectRoot, credentialsPath) : undefined,
+      clientId,
+      clientSecret,
+      baseUrl,
+    });
+
+    await client.authenticate();
+    const appId =
+      options.agcAppId?.trim() ||
+      envMap["OHOS_AGC_APP_ID"]?.trim() ||
+      (await client.lookupAppId(cfg.bundleName));
+
+    let deviceTarget: string | undefined;
+    let deviceUdid = options.udid?.trim().toUpperCase();
+    const deviceIdList: string[] = [];
+    if (profileKind === "debug") {
+      if (!deviceUdid) {
+        const dev = await queryConnectedDeviceUdid(options.target);
+        deviceTarget = dev.target;
+        deviceUdid = dev.udid;
+      }
+      if (!deviceUdid) {
+        throw new Error(
+          "No connected HarmonyOS device UDID found for AGC debug profile. Connect a device via USB/hdc or pass --udid <64-char-udid>.",
+        );
+      }
+      const registered = await client.ensureDeviceRegistered(
+        deviceUdid,
+        options.deviceName ?? `ohos-cap-${deviceTarget ?? "device"}`,
+        4,
+      );
+      deviceIdList.push(registered.deviceId);
+    }
+
+    const csrPem = fs.readFileSync(csrFilePath, "utf8");
+    const stamp = Date.now().toString(36);
+    const certName = `${alias}_${stamp}`.slice(0, 64);
+    const certRes = await client.requestCertificate(csrPem, certName, typeNum);
+    const cerPath = path.join(signDir, `${alias}.cer`);
+    if (certRes.downloadUrl) {
+      fs.writeFileSync(cerPath, await client.downloadFile(certRes.downloadUrl));
+    } else if (certRes.certContent) {
+      fs.writeFileSync(cerPath, certRes.certContent, "utf8");
+    } else {
+      throw new Error(`AGC certificate "${certRes.certId}" response did not contain downloadUrl or certContent.`);
+    }
+    generatedFiles.push(cerPath);
+
+    const provisionName = `${cfg.bundleName.replace(/[^A-Za-z0-9_]/g, "_")}_${profileKind}_${stamp}`.slice(0, 64);
+    const profRes = await client.requestProfile({
+      appId,
+      certId: certRes.certId,
+      provisionName,
+      provisionType: typeNum,
+      deviceIdList: deviceIdList.length > 0 ? deviceIdList : undefined,
+    });
+    const p7bPath = path.join(signDir, `${alias}.p7b`);
+    if (profRes.downloadUrl) {
+      fs.writeFileSync(p7bPath, await client.downloadFile(profRes.downloadUrl));
+    } else if (profRes.profileContent) {
+      fs.writeFileSync(p7bPath, Buffer.from(profRes.profileContent, "base64"));
+    } else {
+      throw new Error(`AGC profile "${profRes.provisionId}" response did not contain downloadUrl or profileContent.`);
+    }
+    generatedFiles.push(p7bPath);
+
+    const cfgName = options.name?.trim() || "default";
+    const entry: SigningConfigEntry = {
+      name: cfgName,
+      type: "HarmonyOS",
+      material: {
+        certpath: cerPath.replace(/\\/g, "/"),
+        keyAlias: alias,
+        keyPassword: pwd,
+        profile: p7bPath.replace(/\\/g, "/"),
+        signAlg: "SHA256withECDSA",
+        storeFile: p12Path.replace(/\\/g, "/"),
+        storePassword: pwd,
+      },
+    };
+    const nextConfigs = existingConfigs.filter((c) => c?.name !== cfgName);
+    nextConfigs.push(entry);
+    appObj["signingConfigs"] = nextConfigs;
+    const prod = products.find((p) => p["name"] === (options.product?.trim() || "default"));
+    if (prod) {
+      prod["signingConfig"] = cfgName;
+    }
+    writeJson5File(buildProfilePath, profile);
+
+    return {
+      config: cfg,
+      buildProfilePath,
+      mode: "agc",
+      valid: true,
+      signingConfigCount: nextConfigs.length,
+      configuredName: cfgName,
+      deviceTarget,
+      deviceUdid,
+      generatedFiles,
+      issues: [],
+      notes: [
+        `Provisioned HarmonyOS ${profileKind} certificate (${certRes.certId}) and .p7b profile (${profRes.provisionId}) via official Huawei AGC API (appId=${appId}).`,
+        `Saved signing assets under ${signDir} (gitignored) and updated ${buildProfilePath}.`,
+      ],
+    };
+  }
+
+  // 7. SIGN-HAP: Direct headless HAP signing via official SDK hap-sign-tool.jar
   if (options.hapPath) {
     const toolchain = detectOhosToolchain();
     if (!toolchain.javaBin || !toolchain.hapSignToolJar) {

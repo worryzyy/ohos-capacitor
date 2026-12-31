@@ -27,7 +27,7 @@ Commands:
   build             Invoke hvigorw assembleHap / assembleApp
   run               Install & launch HAP on device/emulator via hdc (+ live-reload)
   open              Open ohos/ project in DevEco Studio
-  sign              Auto-sign (--auto), discover UDID/profiles (--discover), generate keys (--gen-key), import (--import-from), sign HAP (--hap), or validate (--check)
+  sign              Cloud AGC auto-sign (--agc), offline OpenHarmony (--auto), discover (--discover), keygen (--gen-key), import (--import-from), sign HAP (--hap), or validate (--check)
   migrate           Wire official Capacitor CLI hooks (npx cap sync) & scaffold ohos/
   plugin:create     Generate a pure ArkTS Capacitor plugin package scaffold
 
@@ -195,6 +195,16 @@ async function main(): Promise<number> {
         clear: args.includes("--clear"),
         discover: args.includes("--discover"),
         auto: args.includes("--auto"),
+        agc: args.includes("--agc"),
+        agcCredentials: getFlagValue(args, "--agc-credentials"),
+        agcClientId: getFlagValue(args, "--agc-client-id"),
+        agcClientSecret: getFlagValue(args, "--agc-client-secret"),
+        agcAppId: getFlagValue(args, "--app-id"),
+        agcBaseUrl: getFlagValue(args, "--agc-base-url"),
+        agcProfileType: getFlagValue(args, "--profile-type") === "release" ? "release" : "debug",
+        udid: getFlagValue(args, "--udid"),
+        deviceName: getFlagValue(args, "--device-name"),
+        csrPath: getFlagValue(args, "--csr"),
         genKey: args.includes("--gen-key"),
         importFrom: getFlagValue(args, "--import-from"),
         hapPath: getFlagValue(args, "--hap"),

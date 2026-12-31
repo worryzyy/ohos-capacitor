@@ -14,3 +14,4 @@ export * from "./commands/open.js";
 export * from "./commands/plugin-create.js";
 export * from "./commands/sign.js";
 export * from "./commands/migrate.js";
+export * from "./agc-client.js";
