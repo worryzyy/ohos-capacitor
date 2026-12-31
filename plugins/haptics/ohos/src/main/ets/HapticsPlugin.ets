@@ -97,6 +97,15 @@ export class HapticsPlugin extends CapacitorPlugin {
     return this.triggerTimeVibration(fallbackDuration, usage, call);
   }
 
+  private isNoVibratorHardwareError(err: Object, msg: string): boolean {
+    const rec: Record<string, Object> = err as Record<string, Object>;
+    const codeVal: Object | undefined = rec['code'];
+    if (codeVal === 14600101 || String(codeVal) === '14600101') {
+      return true;
+    }
+    return msg.includes('14600101') || msg.includes('Device operation failed');
+  }
+
   private async triggerTimeVibration(
     duration: number,
     usage: vibrator.Usage,
@@ -115,6 +124,13 @@ export class HapticsPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       const msg: string = String(err);
+      if (this.isNoVibratorHardwareError(err as Object, msg)) {
+        // Tablets (e.g. MatePad Wi-Fi), 2in1 PCs, and emulators have no vibrator motor.
+        // Match official Capacitor v8 behavior (iPad / vibrator-less Android): resolve gracefully.
+        Logger.info('HapticsPlugin', `No vibrator motor on this device (${msg}); graceful no-op`);
+        call.resolve();
+        return;
+      }
       Logger.warn('HapticsPlugin', `startVibration(${duration}ms) failed: ${msg}`);
       const code: string = msg.includes('201') ? 'PERMISSION_DENIED' : 'HAPTICS_ERROR';
       call.reject(msg, code);
