@@ -8,6 +8,7 @@ import { cmdOpen } from "./commands/open.js";
 import { cmdPluginCreate } from "./commands/plugin-create.js";
 import { cmdRun } from "./commands/run.js";
 import { cmdSign } from "./commands/sign.js";
+import { cmdStudio } from "./commands/studio.js";
 import { cmdSync } from "./commands/sync.js";
 import { cmdUpdate } from "./commands/update.js";
 import { detectOhosToolchain } from "./toolchain.js";
@@ -27,6 +28,7 @@ Commands:
   build             Invoke hvigorw assembleHap / assembleApp
   run               Install & launch HAP on device/emulator via hdc (+ live-reload)
   open              Open ohos/ project in DevEco Studio
+  studio            Launch visual local web workbench (devices, signing, 31 plugins, live logs & screen)
   sign              Cloud AGC auto-sign (--agc), offline OpenHarmony (--auto), discover (--discover), keygen (--gen-key), import (--import-from), sign HAP (--hap), or validate (--check)
   migrate           Wire official Capacitor CLI hooks (npx cap sync) & scaffold ohos/
   plugin:create     Generate a pure ArkTS Capacitor plugin package scaffold
@@ -185,6 +187,26 @@ async function main(): Promise<number> {
     case "open": {
       const res = await cmdOpen(cwd);
       console.log(`Opened ${res.ohosDir} in ${res.executable}`);
+      return 0;
+    }
+
+    case "studio": {
+      const portRaw = getFlagValue(args, "--port");
+      const port = portRaw ? Number(portRaw) : 4800;
+      const handle = await cmdStudio(cwd, {
+        port: Number.isFinite(port) && port >= 0 ? port : 4800,
+        openBrowser: !args.includes("--no-open"),
+      });
+      console.log(`ohos-cap Studio running at ${handle.url}`);
+      console.log(`Project: ${cwd}`);
+      console.log("Press Ctrl+C to stop.");
+      await new Promise<void>((resolve) => {
+        const stop = () => {
+          void handle.close().then(resolve);
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
       return 0;
     }
 
