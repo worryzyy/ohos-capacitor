@@ -53,7 +53,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     };
   }
 
-  protected onLoadInternal(): void {
+  protected load(): void {
     const ctx = this.getContext();
     if (ctx === null || this.bridge === null) {
       return;

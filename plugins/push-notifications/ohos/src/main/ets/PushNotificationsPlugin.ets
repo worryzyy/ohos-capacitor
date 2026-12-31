@@ -35,7 +35,7 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     };
   }
 
-  protected onLoadInternal(): void {
+  protected load(): void {
     const launchWant: Want | null = this.bridge !== null ? this.bridge.getLaunchWant() : null;
     if (launchWant !== null) {
       this.inspectPushWant(launchWant);
@@ -83,16 +83,10 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
       return this.handleRemoveAll(call);
     }
     if (methodName === 'createChannel') {
-      this.handleCreateChannel(call);
-      return;
+      return this.handleCreateChannel(call);
     }
     if (methodName === 'deleteChannel') {
-      const id: string = call.getString('id', '') ?? '';
-      if (id.length > 0) {
-        this.channelsMap.delete(id);
-      }
-      call.resolve();
-      return;
+      return this.handleDeleteChannel(call);
     }
     if (methodName === 'listChannels') {
       const list: Array<Record<string, Object>> = [];
@@ -182,18 +176,53 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     }
   }
 
-  private handleCreateChannel(call: PluginCall): void {
+  private mapImportanceToSlotType(importance: number): notificationManager.SlotType {
+    if (importance >= 4) {
+      return notificationManager.SlotType.SOCIAL_COMMUNICATION;
+    }
+    if (importance === 3) {
+      return notificationManager.SlotType.SERVICE_INFORMATION;
+    }
+    if (importance <= 2) {
+      return notificationManager.SlotType.CONTENT_INFORMATION;
+    }
+    return notificationManager.SlotType.OTHER_TYPES;
+  }
+
+  private async handleCreateChannel(call: PluginCall): Promise<void> {
     const id: string = call.getString('id', '') ?? '';
     if (id.length === 0) {
       call.reject('Channel id is required', 'INVALID_ARGUMENT');
       return;
     }
+    const importance: number = call.getInt('importance', 3) ?? 3;
     const ch: Record<string, Object> = {};
     ch['id'] = id;
     ch['name'] = call.getString('name', id) ?? id;
     ch['description'] = call.getString('description', '') ?? '';
-    ch['importance'] = call.getInt('importance', 3) ?? 3;
+    ch['importance'] = importance;
     this.channelsMap.set(id, ch);
+    try {
+      await notificationManager.addSlot(this.mapImportanceToSlotType(importance));
+    } catch (err) {
+      Logger.warn('PushNotificationsPlugin', `addSlot warning: ${String(err)}`);
+    }
+    call.resolve();
+  }
+
+  private async handleDeleteChannel(call: PluginCall): Promise<void> {
+    const id: string = call.getString('id', '') ?? '';
+    const existing: Record<string, Object> | undefined = id.length > 0 ? this.channelsMap.get(id) : undefined;
+    if (id.length > 0) {
+      this.channelsMap.delete(id);
+    }
+    if (existing !== undefined && typeof existing['importance'] === 'number') {
+      try {
+        await notificationManager.removeSlot(this.mapImportanceToSlotType(existing['importance'] as number));
+      } catch {
+        // Ignore if slot is shared or already removed
+      }
+    }
     call.resolve();
   }
 

@@ -23,6 +23,22 @@ npx ohos-cap sync
 ```
 
 
+## 参数与返回类型（Options / Props / Results）
+
+### `PermissionStatus`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `url` | `string` | 是 | 资源或接口 URL 地址 |
+| `path` | `string` | 是 | 沙箱内文件路径 |
+| `directory` | `Directory` | 否 | 沙箱目录枚举（Data / Documents / Cache 等） |
+| `headers` | `Record<string, string>` | 否 | 配置或返回字段 |
+| `params` | `Record<string, string \| string[]>` | 否 | 配置或返回字段 |
+| `method` | `string` | 否 | 配置或返回字段 |
+| `progress` | `boolean` | 否 | 配置或返回字段 |
+| `recursive` | `boolean` | 否 | 配置或返回字段 |
+| `connectTimeout` | `number` | 否 | 配置或返回字段 |
+| `readTimeout` | `number` | 否 | 配置或返回字段 |
 
 ## 枚举常量（Enums）
 
@@ -42,6 +58,8 @@ npx ohos-cap sync
 | 枚举项 | 值 |
 | :--- | :--- |
 | `UTF8` | `"utf8"` |
+| `ASCII` | `"ascii"` |
+| `UTF16` | `"utf16"` |
 
 ## TypeScript 类型声明
 
@@ -57,8 +75,27 @@ export enum Directory {
 
 export enum Encoding {
   UTF8 = "utf8",
+  ASCII = "ascii",
+  UTF16 = "utf16",
 }
 
+export type PermissionState = "prompt" | "prompt-with-rationale" | "granted" | "denied";
+
+export interface PermissionStatus { publicStorage: PermissionState; }
+export interface DownloadFileOptions {
+  url: string;
+  path: string;
+  directory?: Directory;
+  headers?: Record<string, string>;
+  params?: Record<string, string | string[]>;
+  method?: string;
+  progress?: boolean;
+  recursive?: boolean;
+  connectTimeout?: number;
+  readTimeout?: number;
+}
+
+export interface DownloadFileResult { path?: string; blob?: Blob; }
 export interface ReadFileOptions { path: string; directory?: Directory; encoding?: Encoding; }
 export interface ReadFileResult { data: string; }
 export interface WriteFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; recursive?: boolean; }
@@ -90,6 +127,9 @@ export interface FilesystemPlugin {
   stat(options: StatOptions): Promise<StatResult>;
   rename(options: RenameOptions): Promise<void>;
   copy(options: CopyOptions): Promise<CopyResult>;
+  downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult>;
+  checkPermissions(): Promise<PermissionStatus>;
+  requestPermissions(): Promise<PermissionStatus>;
 }
 ```
 

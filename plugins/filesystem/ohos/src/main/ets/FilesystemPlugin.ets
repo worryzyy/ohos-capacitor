@@ -1,5 +1,6 @@
 import { util } from '@kit.ArkTS';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
+import { http } from '@kit.NetworkKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 const MAX_READ_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard
@@ -32,7 +33,10 @@ export class FilesystemPlugin extends CapacitorPlugin {
         { name: 'getUri', rtype: 'promise' },
         { name: 'stat', rtype: 'promise' },
         { name: 'rename', rtype: 'promise' },
-        { name: 'copy', rtype: 'promise' }
+        { name: 'copy', rtype: 'promise' },
+        { name: 'downloadFile', rtype: 'promise' },
+        { name: 'checkPermissions', rtype: 'promise' },
+        { name: 'requestPermissions', rtype: 'promise' }
       ]
     };
   }
@@ -72,9 +76,23 @@ export class FilesystemPlugin extends CapacitorPlugin {
       case 'copy':
         this.handleRenameOrCopy(call, true);
         return;
+      case 'downloadFile':
+        return this.handleDownloadFile(call);
       default:
         call.unimplemented(`Filesystem.${methodName} is not implemented on OpenHarmony`);
     }
+  }
+
+  protected handleCheckPermissions(call: PluginCall): void {
+    const res: Record<string, Object> = {};
+    res['publicStorage'] = 'granted';
+    call.resolve(res);
+  }
+
+  protected async handleRequestPermissions(call: PluginCall): Promise<void> {
+    const res: Record<string, Object> = {};
+    res['publicStorage'] = 'granted';
+    call.resolve(res);
   }
 
   private getAllowedRoots(): Array<string> {
@@ -333,8 +351,18 @@ export class FilesystemPlugin extends CapacitorPlugin {
       }
 
       const res: Record<string, Object> = {};
-      if (encoding !== undefined && encoding.toLowerCase() === 'utf8') {
+      const encLower: string = (encoding ?? '').toLowerCase();
+      if (encLower === 'utf8') {
         res['data'] = this.textDecoder.decodeToString(merged);
+      } else if (encLower === 'ascii') {
+        let asciiStr: string = '';
+        for (let i = 0; i < merged.byteLength; i++) {
+          asciiStr += String.fromCharCode(merged[i] & 0x7f);
+        }
+        res['data'] = asciiStr;
+      } else if (encLower === 'utf16') {
+        const utf16Decoder: util.TextDecoder = util.TextDecoder.create('utf-16le');
+        res['data'] = utf16Decoder.decodeToString(merged);
       } else {
         res['data'] = this.base64.encodeToStringSync(merged);
       }
@@ -373,8 +401,23 @@ export class FilesystemPlugin extends CapacitorPlugin {
         : (fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
       file = fileIo.openSync(target, flags);
 
-      if (encoding !== undefined && encoding.toLowerCase() === 'utf8') {
+      const encLower: string = (encoding ?? '').toLowerCase();
+      if (encLower === 'utf8') {
         const bytes: Uint8Array = this.textEncoder.encodeInto(data);
+        this.writeAllBytes(file.fd, bytes);
+      } else if (encLower === 'ascii') {
+        const bytes: Uint8Array = new Uint8Array(data.length);
+        for (let i = 0; i < data.length; i++) {
+          bytes[i] = data.charCodeAt(i) & 0x7f;
+        }
+        this.writeAllBytes(file.fd, bytes);
+      } else if (encLower === 'utf16') {
+        const bytes: Uint8Array = new Uint8Array(data.length * 2);
+        for (let i = 0; i < data.length; i++) {
+          const code: number = data.charCodeAt(i);
+          bytes[i * 2] = code & 0xff;
+          bytes[i * 2 + 1] = (code >> 8) & 0xff;
+        }
         this.writeAllBytes(file.fd, bytes);
       } else {
         const cleanedB64: string = data.includes(',') ? data.slice(data.indexOf(',') + 1) : data;
@@ -427,6 +470,20 @@ export class FilesystemPlugin extends CapacitorPlugin {
     }
   }
 
+  private removeRecursive(dirPath: string): void {
+    const entries: Array<string> = fileIo.listFileSync(dirPath);
+    for (let i = 0; i < entries.length; i++) {
+      const child: string = `${dirPath}/${entries[i]}`;
+      const st: fileIo.Stat = fileIo.lstatSync(child);
+      if (st.isDirectory()) {
+        this.removeRecursive(child);
+      } else {
+        fileIo.unlinkSync(child);
+      }
+    }
+    fileIo.rmdirSync(dirPath);
+  }
+
   private handleRmdir(call: PluginCall): void {
     const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
     if (target === null || this.isProtectedRoot(target)) {
@@ -441,8 +498,10 @@ export class FilesystemPlugin extends CapacitorPlugin {
           call.reject('Directory is not empty', 'DIR_NOT_EMPTY');
           return;
         }
+        fileIo.rmdirSync(target);
+      } else {
+        this.removeRecursive(target);
       }
-      fileIo.rmdirSync(target);
       call.resolve();
     } catch (err) {
       call.reject(String(err), 'RMDIR_ERROR');
@@ -545,7 +604,13 @@ export class FilesystemPlugin extends CapacitorPlugin {
     try {
       this.ensureDirExists(this.getParentDir(toPath));
       if (isCopy) {
-        fileIo.copyFileSync(fromPath, toPath);
+        const srcStat: fileIo.Stat = fileIo.lstatSync(fromPath);
+        if (srcStat.isDirectory()) {
+          this.ensureDirExists(toPath);
+          fileIo.copyDirSync(fromPath, toPath, 1);
+        } else {
+          fileIo.copyFileSync(fromPath, toPath);
+        }
         const res: Record<string, Object> = {};
         res['uri'] = fileUri.getUriFromPath(toPath);
         call.resolve(res);
@@ -555,6 +620,94 @@ export class FilesystemPlugin extends CapacitorPlugin {
       }
     } catch (err) {
       call.reject(String(err), isCopy ? 'COPY_ERROR' : 'RENAME_ERROR');
+    }
+  }
+
+  private async handleDownloadFile(call: PluginCall): Promise<void> {
+    const rawUrl: string = (call.getString('url', '') ?? '').trim();
+    if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
+      call.reject('Valid HTTP/HTTPS url is required', 'INVALID_URL');
+      return;
+    }
+    if (rawUrl.startsWith('http://') && this.bridge !== null && !this.bridge.config.cleartext) {
+      call.reject('Cleartext HTTP download is disabled by security policy', 'INVALID_URL');
+      return;
+    }
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null || this.isProtectedRoot(target)) {
+      call.reject('Invalid or out-of-sandbox destination path', 'INVALID_PATH');
+      return;
+    }
+    const recursive: boolean = call.getBoolean('recursive', true) ?? true;
+    if (recursive) {
+      this.ensureDirExists(this.getParentDir(target));
+    }
+
+    const headers: Record<string, string> = {};
+    const rawHeaders: Record<string, Object> | undefined = call.getObject('headers');
+    if (rawHeaders !== undefined) {
+      const hKeys: Array<string> = Object.keys(rawHeaders);
+      for (let i = 0; i < hKeys.length; i++) {
+        const v: Object | undefined = rawHeaders[hKeys[i]];
+        if (v !== undefined) {
+          headers[hKeys[i]] = String(v);
+        }
+      }
+    }
+
+    const emitProgress: boolean = call.getBoolean('progress', false) ?? false;
+    const tempPath: string = `${target}.dl_${Date.now()}`;
+    const file: fileIo.File = fileIo.openSync(
+      tempPath,
+      fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC
+    );
+    const req: http.HttpRequest = http.createHttp();
+    try {
+      req.on('dataReceive', (chunk: ArrayBuffer) => {
+        if (chunk.byteLength > 0) {
+          fileIo.writeSync(file.fd, chunk);
+        }
+      });
+      if (emitProgress) {
+        req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+          const ev: Record<string, Object> = {};
+          ev['url'] = rawUrl;
+          ev['bytes'] = info.receiveSize;
+          ev['contentLength'] = info.totalSize > 0 ? info.totalSize : 0;
+          this.notifyListeners('progress', ev);
+        });
+      }
+      const statusCode: number = await req.requestInStream(rawUrl, {
+        method: http.RequestMethod.GET,
+        header: headers,
+        connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
+        readTimeout: call.getInt('readTimeout', 60000) ?? 60000
+      });
+      fileIo.closeSync(file);
+      if (statusCode < 200 || statusCode >= 300) {
+        try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
+        call.reject(`Download failed with HTTP ${statusCode}`, 'DOWNLOAD_ERROR');
+        return;
+      }
+      try {
+        if (fileIo.accessSync(target)) {
+          fileIo.unlinkSync(target);
+        }
+      } catch {
+        // ignore
+      }
+      fileIo.renameSync(tempPath, target);
+      const out: Record<string, Object> = {};
+      out['path'] = target;
+      call.resolve(out);
+    } catch (err) {
+      try { fileIo.closeSync(file); } catch { /* ignore */ }
+      try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
+      call.reject(String(err), 'DOWNLOAD_ERROR');
+    } finally {
+      req.off('dataReceive');
+      req.off('dataReceiveProgress');
+      req.destroy();
     }
   }
 }

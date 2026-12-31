@@ -19,7 +19,7 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
     };
   }
 
-  protected onLoadInternal(): void {
+  protected load(): void {
     this.lastType = this.readCurrentOrientation();
     try {
       this.displayListener = (_displayId: number) => {
@@ -37,7 +37,7 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
     }
   }
 
-  protected onDestroyInternal(): void {
+  onDestroy(): void {
     if (this.displayListener !== null) {
       try {
         display.off('change', this.displayListener);
@@ -46,6 +46,7 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       this.displayListener = null;
     }
+    super.onDestroy();
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {

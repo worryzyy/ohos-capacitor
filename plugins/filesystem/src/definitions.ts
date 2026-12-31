@@ -8,7 +8,24 @@ export enum Directory {
 }
 export enum Encoding {
   UTF8 = "utf8",
+  ASCII = "ascii",
+  UTF16 = "utf16",
 }
+export type PermissionState = "prompt" | "prompt-with-rationale" | "granted" | "denied";
+export interface PermissionStatus { publicStorage: PermissionState; }
+export interface DownloadFileOptions {
+  url: string;
+  path: string;
+  directory?: Directory;
+  headers?: Record<string, string>;
+  params?: Record<string, string | string[]>;
+  method?: string;
+  progress?: boolean;
+  recursive?: boolean;
+  connectTimeout?: number;
+  readTimeout?: number;
+}
+export interface DownloadFileResult { path?: string; blob?: Blob; }
 export interface ReadFileOptions { path: string; directory?: Directory; encoding?: Encoding; }
 export interface ReadFileResult { data: string; }
 export interface WriteFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; recursive?: boolean; }
@@ -40,4 +57,7 @@ export interface FilesystemPlugin {
   stat(options: StatOptions): Promise<StatResult>;
   rename(options: RenameOptions): Promise<void>;
   copy(options: CopyOptions): Promise<CopyResult>;
+  downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult>;
+  checkPermissions(): Promise<PermissionStatus>;
+  requestPermissions(): Promise<PermissionStatus>;
 }

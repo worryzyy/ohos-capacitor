@@ -129,9 +129,65 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     };
 
     const callData: Record<string, Object> = call.getData();
+    const dataType: string = (call.getString('dataType', '') ?? '').toLowerCase();
     if (Object.keys(callData).includes('data') && methodStr !== 'GET' && methodStr !== 'HEAD') {
       const bodyVal: Object = callData['data'];
-      if (typeof bodyVal === 'string') {
+      const ctVal: string = CapacitorHttpPlugin.getHeaderIgnoreCase(headers, 'content-type').toLowerCase();
+      if (dataType === 'formdata' && Array.isArray(bodyVal)) {
+        const formList: Array<http.MultiFormData> = [];
+        const entries: Array<Record<string, Object>> = bodyVal as Array<Record<string, Object>>;
+        for (let i = 0; i < entries.length; i++) {
+          const item: Record<string, Object> = entries[i];
+          const key: string = typeof item['key'] === 'string' ? item['key'] as string : '';
+          if (key.length === 0) {
+            continue;
+          }
+          const value: string = item['value'] !== undefined ? String(item['value']) : '';
+          const type: string = typeof item['type'] === 'string' ? item['type'] as string : 'string';
+          const contentType: string = typeof item['contentType'] === 'string'
+            ? item['contentType'] as string
+            : (type === 'base64File' ? 'application/octet-stream' : 'text/plain');
+          const fileName: string | undefined = typeof item['fileName'] === 'string'
+            ? item['fileName'] as string
+            : undefined;
+          if (type === 'base64File') {
+            const helper: util.Base64Helper = new util.Base64Helper();
+            const cleaned: string = value.includes(',') ? value.slice(value.indexOf(',') + 1) : value;
+            const bytes: Uint8Array = helper.decodeSync(cleaned);
+            formList.push({
+              name: key,
+              contentType,
+              remoteFileName: fileName ?? 'upload.bin',
+              data: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+            });
+          } else {
+            formList.push({
+              name: key,
+              contentType,
+              data: value
+            });
+          }
+        }
+        headers['Content-Type'] = 'multipart/form-data';
+        requestOptions.multiFormDataList = formList;
+      } else if (
+        ctVal.includes('application/x-www-form-urlencoded') &&
+        typeof bodyVal === 'object' &&
+        bodyVal !== null &&
+        !Array.isArray(bodyVal)
+      ) {
+        const rec: Record<string, Object> = bodyVal as Record<string, Object>;
+        const pairs: Array<string> = [];
+        const keys: Array<string> = Object.keys(rec);
+        for (let i = 0; i < keys.length; i++) {
+          const k: string = keys[i];
+          const v: Object | undefined = rec[k];
+          if (v !== undefined && v !== null) {
+            pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+          }
+        }
+        requestOptions.extraData = pairs.join('&');
+      } else if (typeof bodyVal === 'string') {
         requestOptions.extraData = bodyVal;
       } else {
         requestOptions.extraData = JSON.stringify(bodyVal);
@@ -253,13 +309,17 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
   }
 
   private static hasHeaderIgnoreCase(headers: Record<string, string>, nameLower: string): boolean {
+    return CapacitorHttpPlugin.getHeaderIgnoreCase(headers, nameLower).length > 0;
+  }
+
+  private static getHeaderIgnoreCase(headers: Record<string, string>, nameLower: string): string {
     const keys: Array<string> = Object.keys(headers);
     for (let i = 0; i < keys.length; i++) {
       if (keys[i].toLowerCase() === nameLower) {
-        return true;
+        return headers[keys[i]];
       }
     }
-    return false;
+    return '';
   }
 
   private static normalizeResponseHeaders(rawHeader: Object): Record<string, Object> {

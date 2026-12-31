@@ -1,4 +1,4 @@
-import type { AppendFileOptions, CopyOptions, CopyResult, DeleteFileOptions, FilesystemPlugin, GetUriOptions, GetUriResult, MkdirOptions, ReaddirOptions, ReaddirResult, ReadFileOptions, ReadFileResult, RenameOptions, RmdirOptions, StatOptions, StatResult, WriteFileOptions, WriteFileResult } from "./definitions.js";
+import type { AppendFileOptions, CopyOptions, CopyResult, DeleteFileOptions, DownloadFileOptions, DownloadFileResult, FilesystemPlugin, GetUriOptions, GetUriResult, MkdirOptions, PermissionStatus, ReaddirOptions, ReaddirResult, ReadFileOptions, ReadFileResult, RenameOptions, RmdirOptions, StatOptions, StatResult, WriteFileOptions, WriteFileResult } from "./definitions.js";
 
 export class FilesystemWeb implements FilesystemPlugin {
   private readonly files = new Map<string, string>();
@@ -47,5 +47,18 @@ export class FilesystemWeb implements FilesystemPlugin {
     if (val === undefined) throw new Error("Source does not exist");
     this.files.set(toK, val);
     return { uri: "memory://" + toK };
+  }
+  async downloadFile(options: DownloadFileOptions): Promise<DownloadFileResult> {
+    const res = await fetch(options.url, { method: options.method ?? "GET", headers: options.headers });
+    const text = await res.text();
+    const k = this.key(options.path, options.directory);
+    this.files.set(k, text);
+    return { path: "memory://" + k };
+  }
+  async checkPermissions(): Promise<PermissionStatus> {
+    return { publicStorage: "granted" };
+  }
+  async requestPermissions(): Promise<PermissionStatus> {
+    return { publicStorage: "granted" };
   }
 }

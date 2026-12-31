@@ -1931,7 +1931,73 @@
     "kit": "@kit.CoreFileKit (fileIo / fs)",
     "permissions": [],
     "methods": [],
-    "interfaces": [],
+    "interfaces": [
+      {
+        "name": "PermissionStatus",
+        "fields": [
+          {
+            "name": "url",
+            "required": true,
+            "type": "string",
+            "description": "资源或接口 URL 地址"
+          },
+          {
+            "name": "path",
+            "required": true,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "directory",
+            "required": false,
+            "type": "Directory",
+            "description": "沙箱目录枚举（Data / Documents / Cache 等）"
+          },
+          {
+            "name": "headers",
+            "required": false,
+            "type": "Record<string, string>",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "params",
+            "required": false,
+            "type": "Record<string, string | string[]>",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "method",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "progress",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "recursive",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "connectTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "readTimeout",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          }
+        ]
+      }
+    ],
     "enums": [
       {
         "name": "Directory",
@@ -1968,6 +2034,14 @@
           {
             "key": "UTF8",
             "value": "\"utf8\""
+          },
+          {
+            "key": "ASCII",
+            "value": "\"ascii\""
+          },
+          {
+            "key": "UTF16",
+            "value": "\"utf16\""
           }
         ]
       }

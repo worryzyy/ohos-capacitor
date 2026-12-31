@@ -3,11 +3,32 @@ import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
+interface LocalScheduleOnInput {
+  year?: number;
+  month?: number;
+  day?: number;
+  weekday?: number;
+  hour?: number;
+  minute?: number;
+  second?: number;
+}
+
 interface LocalScheduleInput {
   at?: string | number;
   repeats?: boolean;
   every?: string;
   count?: number;
+  on?: LocalScheduleOnInput;
+}
+
+interface LocalActionItem {
+  id?: string;
+  title?: string;
+}
+
+interface LocalActionTypeGroup {
+  id?: string;
+  actions?: Array<LocalActionItem>;
 }
 
 interface LocalNotificationInput {
@@ -16,6 +37,9 @@ interface LocalNotificationInput {
   body?: string;
   largeBody?: string;
   summaryText?: string;
+  ongoing?: boolean;
+  autoCancel?: boolean;
+  badgeNumber?: number;
   schedule?: LocalScheduleInput;
   extra?: Record<string, Object>;
   actionTypeId?: string;
@@ -42,6 +66,7 @@ interface StoredPendingEntry {
 export class LocalNotificationsPlugin extends CapacitorPlugin {
   private readonly pendingMap: Map<number, StoredPendingEntry> = new Map<number, StoredPendingEntry>();
   private readonly channelsMap: Map<string, Record<string, Object>> = new Map<string, Record<string, Object>>();
+  private readonly actionTypesMap: Map<string, Array<LocalActionItem>> = new Map<string, Array<LocalActionItem>>();
 
   getPluginHeader(): PluginHeader {
     return {
@@ -80,6 +105,15 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       return;
     }
     if (methodName === 'registerActionTypes') {
+      const types: Array<LocalActionTypeGroup> | undefined = call.getArray<LocalActionTypeGroup>('types');
+      if (types !== undefined) {
+        for (let i = 0; i < types.length; i++) {
+          const g: LocalActionTypeGroup = types[i];
+          if (typeof g?.id === 'string' && g.id.length > 0 && Array.isArray(g.actions)) {
+            this.actionTypesMap.set(g.id, g.actions);
+          }
+        }
+      }
       call.resolve();
       return;
     }
@@ -108,16 +142,10 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       return this.handleGetAll(call);
     }
     if (methodName === 'createChannel') {
-      this.handleCreateChannel(call);
-      return;
+      return this.handleCreateChannel(call);
     }
     if (methodName === 'deleteChannel') {
-      const id: string = call.getString('id', '') ?? '';
-      if (id.length > 0) {
-        this.channelsMap.delete(id);
-      }
-      call.resolve();
-      return;
+      return this.handleDeleteChannel(call);
     }
     if (methodName === 'listChannels') {
       const list: Array<Record<string, Object>> = [];
@@ -155,13 +183,22 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     notifPayload['body'] = typeof params['__ohos_cap_local_notif_body'] === 'string'
       ? params['__ohos_cap_local_notif_body'] as string
       : '';
+    const actionId: string = typeof params['__ohos_cap_local_notif_action'] === 'string'
+      ? params['__ohos_cap_local_notif_action'] as string
+      : 'tap';
     const ev: Record<string, Object> = {};
-    ev['actionId'] = 'tap';
+    ev['actionId'] = actionId;
     ev['notification'] = notifPayload;
     this.notifyListeners('localNotificationActionPerformed', ev, true);
   }
 
-  private async buildTapWantAgent(id: number, title: string, body: string): Promise<WantAgent | undefined> {
+  private async buildTapWantAgent(
+    id: number,
+    title: string,
+    body: string,
+    actionId: string = 'tap',
+    requestCodeOffset: number = 0
+  ): Promise<WantAgent | undefined> {
     const uiCtx: common.UIAbilityContext | null = this.getUIAbilityContext();
     if (uiCtx === null) {
       return undefined;
@@ -171,6 +208,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       params['__ohos_cap_local_notif_id'] = id;
       params['__ohos_cap_local_notif_title'] = title;
       params['__ohos_cap_local_notif_body'] = body;
+      params['__ohos_cap_local_notif_action'] = actionId;
       const info: wantAgent.WantAgentInfo = {
         wants: [
           {
@@ -180,7 +218,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
           }
         ],
         actionType: wantAgent.OperationType.START_ABILITY,
-        requestCode: id & 0x7fffffff
+        requestCode: (id + requestCodeOffset) & 0x7fffffff
       };
       return await wantAgent.getWantAgent(info);
     } catch {
@@ -191,18 +229,54 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
   private async publishImmediate(item: LocalNotificationInput, id: number): Promise<void> {
     const title: string = typeof item.title === 'string' ? item.title : '';
     const body: string = typeof item.body === 'string' ? item.body : '';
-    const agent: WantAgent | undefined = await this.buildTapWantAgent(id, title, body);
+    const largeBody: string = typeof item.largeBody === 'string' ? item.largeBody : '';
+    const summaryText: string = typeof item.summaryText === 'string' ? item.summaryText : '';
+    const agent: WantAgent | undefined = await this.buildTapWantAgent(id, title, body, 'tap', 0);
+
+    const actionButtons: Array<notificationManager.NotificationActionButton> = [];
+    if (typeof item.actionTypeId === 'string' && item.actionTypeId.length > 0) {
+      const actions: Array<LocalActionItem> | undefined = this.actionTypesMap.get(item.actionTypeId);
+      if (actions !== undefined) {
+        const maxButtons: number = Math.min(actions.length, 3);
+        for (let i = 0; i < maxButtons; i++) {
+          const act: LocalActionItem = actions[i];
+          const actTitle: string = typeof act?.title === 'string' && act.title.length > 0 ? act.title : (act?.id ?? 'Action');
+          const actId: string = typeof act?.id === 'string' && act.id.length > 0 ? act.id : `action_${i}`;
+          const btnAgent: WantAgent | undefined = await this.buildTapWantAgent(id, title, body, actId, (i + 1) * 10007);
+          if (btnAgent !== undefined) {
+            actionButtons.push({ title: actTitle, wantAgent: btnAgent });
+          }
+        }
+      }
+    }
+
     const req: notificationManager.NotificationRequest = {
       id,
       wantAgent: agent,
-      content: {
-        notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-        normal: {
-          title,
-          text: body,
-          additionalText: typeof item.summaryText === 'string' ? item.summaryText : ''
-        }
-      }
+      isOngoing: item.ongoing === true,
+      tapDismissed: item.autoCancel !== false,
+      badgeNumber: typeof item.badgeNumber === 'number' ? item.badgeNumber : undefined,
+      actionButtons: actionButtons.length > 0 ? actionButtons : undefined,
+      content: largeBody.length > 0
+        ? {
+            notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_LONG_TEXT,
+            longText: {
+              title,
+              text: body,
+              additionalText: summaryText,
+              longText: largeBody,
+              briefText: summaryText.length > 0 ? summaryText : body,
+              expandedTitle: title
+            }
+          }
+        : {
+            notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+            normal: {
+              title,
+              text: body,
+              additionalText: summaryText
+            }
+          }
     };
     await notificationManager.publish(req);
     const ev: Record<string, Object> = {};
@@ -210,6 +284,21 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     ev['title'] = title;
     ev['body'] = body;
     this.notifyListeners('localNotificationReceived', ev);
+  }
+
+  private computeEveryIntervalMs(every: string | undefined): number {
+    if (every === undefined) {
+      return 0;
+    }
+    const e: string = every.toLowerCase();
+    if (e === 'second') return 1000;
+    if (e === 'minute') return 60 * 1000;
+    if (e === 'hour') return 3600 * 1000;
+    if (e === 'day') return 24 * 3600 * 1000;
+    if (e === 'week') return 7 * 24 * 3600 * 1000;
+    if (e === 'month') return 30 * 24 * 3600 * 1000;
+    if (e === 'year') return 365 * 24 * 3600 * 1000;
+    return 0;
   }
 
   private computeDelayMs(schedule: LocalScheduleInput | undefined): number {
@@ -223,6 +312,25 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       if (!isNaN(targetMs)) {
         return Math.max(0, targetMs - Date.now());
       }
+    }
+    if (schedule.on !== undefined) {
+      const now: Date = new Date();
+      const target: Date = new Date(
+        schedule.on.year ?? now.getFullYear(),
+        (schedule.on.month !== undefined ? schedule.on.month - 1 : now.getMonth()),
+        schedule.on.day ?? now.getDate(),
+        schedule.on.hour ?? now.getHours(),
+        schedule.on.minute ?? now.getMinutes(),
+        schedule.on.second ?? 0
+      );
+      if (target.getTime() <= now.getTime()) {
+        target.setDate(target.getDate() + 1);
+      }
+      return Math.max(1000, target.getTime() - now.getTime());
+    }
+    const everyMs: number = this.computeEveryIntervalMs(schedule.every);
+    if (everyMs > 0) {
+      return everyMs;
     }
     return 0;
   }
@@ -263,14 +371,34 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
         let reminderId: number = -1;
         let timerHandle: number = -1;
         const delaySec: number = Math.max(1, Math.round(delayMs / 1000));
+        const sched: LocalScheduleInput | undefined = item?.schedule;
         try {
-          const timerReminder: reminderAgentManager.ReminderRequestTimer = {
-            reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
-            triggerTimeInSeconds: delaySec,
-            title,
-            content: body
-          };
-          reminderId = await reminderAgentManager.publishReminder(timerReminder);
+          if (sched?.on !== undefined) {
+            const now: Date = new Date(Date.now() + delayMs);
+            const calReminder: reminderAgentManager.ReminderRequestCalendar = {
+              reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
+              dateTime: {
+                year: sched.on.year ?? now.getFullYear(),
+                month: sched.on.month ?? (now.getMonth() + 1),
+                day: sched.on.day ?? now.getDate(),
+                hour: sched.on.hour ?? now.getHours(),
+                minute: sched.on.minute ?? now.getMinutes(),
+                second: sched.on.second ?? 0
+              },
+              daysOfWeek: sched.on.weekday !== undefined ? [sched.on.weekday] : undefined,
+              title,
+              content: body
+            };
+            reminderId = await reminderAgentManager.publishReminder(calReminder);
+          } else {
+            const timerReminder: reminderAgentManager.ReminderRequestTimer = {
+              reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+              triggerTimeInSeconds: delaySec,
+              title,
+              content: body
+            };
+            reminderId = await reminderAgentManager.publishReminder(timerReminder);
+          }
         } catch (remErr) {
           Logger.warn('LocalNotificationsPlugin', `reminderAgent unavailable (${String(remErr)}), using timer fallback`);
           timerHandle = setTimeout(() => {
@@ -427,18 +555,53 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     this.resolvePendingList(call);
   }
 
-  private handleCreateChannel(call: PluginCall): void {
+  private mapImportanceToSlotType(importance: number): notificationManager.SlotType {
+    if (importance >= 4) {
+      return notificationManager.SlotType.SOCIAL_COMMUNICATION;
+    }
+    if (importance === 3) {
+      return notificationManager.SlotType.SERVICE_INFORMATION;
+    }
+    if (importance <= 2) {
+      return notificationManager.SlotType.CONTENT_INFORMATION;
+    }
+    return notificationManager.SlotType.OTHER_TYPES;
+  }
+
+  private async handleCreateChannel(call: PluginCall): Promise<void> {
     const id: string = call.getString('id', '') ?? '';
     if (id.length === 0) {
       call.reject('Channel id is required', 'INVALID_ARGUMENT');
       return;
     }
+    const importance: number = call.getInt('importance', 3) ?? 3;
     const ch: Record<string, Object> = {};
     ch['id'] = id;
     ch['name'] = call.getString('name', id) ?? id;
     ch['description'] = call.getString('description', '') ?? '';
-    ch['importance'] = call.getInt('importance', 3) ?? 3;
+    ch['importance'] = importance;
     this.channelsMap.set(id, ch);
+    try {
+      await notificationManager.addSlot(this.mapImportanceToSlotType(importance));
+    } catch (err) {
+      Logger.warn('LocalNotificationsPlugin', `addSlot warning: ${String(err)}`);
+    }
+    call.resolve();
+  }
+
+  private async handleDeleteChannel(call: PluginCall): Promise<void> {
+    const id: string = call.getString('id', '') ?? '';
+    const existing: Record<string, Object> | undefined = id.length > 0 ? this.channelsMap.get(id) : undefined;
+    if (id.length > 0) {
+      this.channelsMap.delete(id);
+    }
+    if (existing !== undefined && typeof existing['importance'] === 'number') {
+      try {
+        await notificationManager.removeSlot(this.mapImportanceToSlotType(existing['importance'] as number));
+      } catch {
+        // Ignore if slot is shared or already removed
+      }
+    }
     call.resolve();
   }
 
