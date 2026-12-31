@@ -205,6 +205,26 @@
         </ion-list>
 
         <ion-list inset>
+          <ion-list-header><ion-label>ArkWeb 原生同层渲染 · NativeEmbed</ion-label></ion-list-header>
+          <ion-item>
+            <div style="width: 100%; padding: 10px 0">
+              <div style="font-size: 12px; opacity: 0.72; margin-bottom: 8px">
+                下方卡片由纯 ArkTS <code>BuilderNode (RENDER_TYPE_TEXTURE)</code> 直接渲染进 HTML DOM 流，原生点击回传计数：<strong>{{ embedTaps }}</strong>
+              </div>
+              <embed
+                id="demo-native-card-vue"
+                type="native/card"
+                title="ArkUI 同层原生卡片"
+                subtitle="直接嵌入 WebView DOM 流 · 支持触摸事件与 JS 双向通信"
+                badge="SAME-LAYER"
+                accent="#0A84FF"
+                style="width: 100%; height: 148px; display: block; border-radius: 14px"
+              />
+            </div>
+          </ion-item>
+        </ion-list>
+
+        <ion-list inset>
           <ion-list-header><ion-label>鸿蒙 2in1 PC 多窗控制 · OhosWindow</ion-label></ion-list-header>
           <ion-item button detail @click="callPlugin('OhosWindow.getWindowInfo', () => OhosWindow.getWindowInfo())">
             <ion-label>获取窗口 vp 尺寸与形态</ion-label>
@@ -383,6 +403,7 @@ const logText = ref("点击任意原生插件即可在此查看结构化返回�
 const lastAction = ref("尚未调用");
 const toastOpen = ref(false);
 const toastMsg = ref("");
+const embedTaps = ref(0);
 
 function showToast(msg: string): void {
   toastMsg.value = msg;
@@ -558,6 +579,12 @@ onMounted(() => {
   window.addEventListener("ohosSafeAreaChange", (ev: Event) => {
     const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
     safeAreaText.value = `${d["top"] ?? 0}/${d["right"] ?? 0}/${d["bottom"] ?? 0}/${d["left"] ?? 0}`;
+  });
+  window.addEventListener("ohosNativeEmbedEvent", (ev: Event) => {
+    const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+    const taps = typeof d["taps"] === "number" ? d["taps"] : 0;
+    embedTaps.value = taps;
+    showToast(`原生同层卡片回传点击 #${taps}`);
   });
   void refreshTelemetry();
 });

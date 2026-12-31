@@ -274,6 +274,13 @@ export struct CapacitorWebView {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
+      // Mount ArkWeb Same-Layer Native Embed NodeContainers behind Web (texture exported into Web surface)
+      ForEach(this.embedSlots, (slot: NativeEmbedSlot) => {
+        NodeContainer(slot.controller)
+          .width(slot.width)
+          .height(slot.height)
+      }, (slot: NativeEmbedSlot) => slot.embedId)
+
       Web({
         src: this.getEffectiveStartUrl(),
         controller: this.controller
@@ -469,15 +476,6 @@ export struct CapacitorWebView {
             touch.result?.setGestureEventResult(handled);
           }
         })
-
-      // Render ArkWeb Native Embed slots positioned with px2vp coordinates
-      ForEach(this.embedSlots, (slot: NativeEmbedSlot) => {
-        NodeContainer(slot.controller)
-          .position({ x: slot.x, y: slot.y })
-          .width(slot.width)
-          .height(slot.height)
-          .hitTestBehavior(HitTestMode.None)
-      }, (slot: NativeEmbedSlot) => slot.embedId)
 
       // Native ArkUI SplashScreen overlay controlled by `@ohos-capacitor/splash-screen`
       if (this.splashVisible) {

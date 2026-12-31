@@ -44,6 +44,7 @@ export { ConsolePlugin } from './src/main/ets/plugins/ConsolePlugin';
 export { OrientationManager, OrientationRequestEntry } from './src/main/ets/onemulti/OrientationManager';
 export { HorizontalBreakpoint, OneMultiController, SafeAreaInsetsVp, WindowSemanticState } from './src/main/ets/onemulti/OneMultiController';
 export { NativeEmbedCreateParams, NativeEmbedFactory, NativeEmbedInstance, NativeEmbedRegistry } from './src/main/ets/onemulti/NativeEmbedRegistry';
+export { NativeCardEmbedState, NativeVideoEmbedState, registerBuiltinNativeEmbeds } from './src/main/ets/onemulti/BuiltinNativeEmbeds';
 export { CapacitorWebViewHooks } from './src/main/ets/onemulti/WebViewHooks';
 export { CapacitorPreloadPool, PreloadedWebNodeController, PreloadWebParams } from './src/main/ets/onemulti/CapacitorPreload';
 export { CapacitorHost } from './src/main/ets/onemulti/CapacitorHost';

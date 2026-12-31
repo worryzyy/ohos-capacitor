@@ -87,6 +87,7 @@ export default function IonicReactApp(): React.ReactElement {
   const [lastAction, setLastAction] = useState("尚未调用");
   const [toastMsg, setToastMsg] = useState("");
   const [toastOpen, setToastOpen] = useState(false);
+  const [embedTaps, setEmbedTaps] = useState(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -160,14 +161,22 @@ export default function IonicReactApp(): React.ReactElement {
       const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
       setSafeAreaText(`${d["top"] ?? 0}/${d["right"] ?? 0}/${d["bottom"] ?? 0}/${d["left"] ?? 0}`);
     };
+    const onEmbed = (ev: Event): void => {
+      const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
+      const taps = typeof d["taps"] === "number" ? d["taps"] : 0;
+      setEmbedTaps(taps);
+      showToast(`原生同层卡片回传点击 #${taps}`);
+    };
     window.addEventListener("ohosWindowChange", onWin);
     window.addEventListener("ohosSafeAreaChange", onSafe);
+    window.addEventListener("ohosNativeEmbedEvent", onEmbed);
     void refreshTelemetry();
     return () => {
       window.removeEventListener("ohosWindowChange", onWin);
       window.removeEventListener("ohosSafeAreaChange", onSafe);
+      window.removeEventListener("ohosNativeEmbedEvent", onEmbed);
     };
-  }, [applyDarkClass, refreshTelemetry]);
+  }, [applyDarkClass, refreshTelemetry, showToast]);
 
   const switchTab = (tab: TabKey): void => {
     setActiveTab(tab);
@@ -550,6 +559,28 @@ export default function IonicReactApp(): React.ReactElement {
               </IonItem>
               <IonItem button detail onClick={() => void callPlugin("LiveUpdate.current & list", async () => ({ current: await LiveUpdate.current(), bundles: (await LiveUpdate.list()).bundles }))}>
                 <IonLabel>OTA 热更新状态查询 (LiveUpdate)</IonLabel>
+              </IonItem>
+            </IonList>
+
+            <IonList inset>
+              <IonListHeader><IonLabel>ArkWeb 原生同层渲染 · NativeEmbed</IonLabel></IonListHeader>
+              <IonItem>
+                <div style={{ width: "100%", padding: "10px 0" }}>
+                  <div style={{ fontSize: "12px", opacity: 0.72, marginBottom: "8px" }}>
+                    下方卡片由纯 ArkTS <code>BuilderNode (RENDER_TYPE_TEXTURE)</code> 直接渲染进 HTML DOM 流，原生点击回传计数：<strong>{embedTaps}</strong>
+                  </div>
+                  <embed
+                    id="demo-native-card"
+                    type="native/card"
+                    style={{ width: "100%", height: "148px", display: "block", borderRadius: "14px" }}
+                    {...({
+                      title: "ArkUI 同层原生卡片",
+                      subtitle: "直接嵌入 WebView DOM 流 · 支持触摸事件与 JS 双向通信",
+                      badge: "SAME-LAYER",
+                      accent: "#0A84FF",
+                    } as Record<string, string>)}
+                  />
+                </div>
               </IonItem>
             </IonList>
 

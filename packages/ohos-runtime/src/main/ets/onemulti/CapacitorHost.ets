@@ -10,6 +10,7 @@ import { CapacitorHttpPlugin } from '../plugins/CapacitorHttpPlugin';
 import { ConsolePlugin } from '../plugins/ConsolePlugin';
 import { SystemBarsPlugin } from '../plugins/SystemBarsPlugin';
 import { WebViewPlugin } from '../plugins/WebViewPlugin';
+import { registerBuiltinNativeEmbeds } from './BuiltinNativeEmbeds';
 import { NativeEmbedRegistry } from './NativeEmbedRegistry';
 import { OneMultiController } from './OneMultiController';
 
@@ -39,6 +40,7 @@ export class CapacitorHost {
     this.plugins = new PluginRegistry(this.bridge);
     this.oneMulti = new OneMultiController(this.bridge);
     this.nativeEmbed = new NativeEmbedRegistry();
+    registerBuiltinNativeEmbeds(this.nativeEmbed, this.bridge);
     this.systemBarsPlugin = new SystemBarsPlugin(() => this.oneMulti.getMainWindow());
 
     this.plugins.registerAll([
