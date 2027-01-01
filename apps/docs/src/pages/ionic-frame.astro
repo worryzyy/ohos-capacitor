@@ -23,6 +23,40 @@
       })();
     </script>
     <style>
+      :root {
+        /* HarmonyOS NEXT Design Tokens for @ionic/core */
+        --ion-color-primary: #0a59f7;
+        --ion-color-primary-rgb: 10, 89, 247;
+        --ion-color-primary-contrast: #ffffff;
+        --ion-color-primary-shade: #094ed9;
+        --ion-color-primary-tint: #236af8;
+        --ion-background-color: #f1f3f5;
+        --ion-background-color-rgb: 241, 243, 245;
+        --ion-card-background: #ffffff;
+        --ion-item-background: #ffffff;
+        --ion-toolbar-background: #f1f3f5;
+        --ion-font-family: "HarmonyOS Sans SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      html.ion-palette-dark {
+        --ion-color-primary: #317af7;
+        --ion-color-primary-rgb: 49, 122, 247;
+        --ion-background-color: #000000;
+        --ion-background-color-rgb: 0, 0, 0;
+        --ion-card-background: #1c1c1e;
+        --ion-item-background: #1c1c1e;
+        --ion-toolbar-background: #000000;
+      }
+      ion-button {
+        --border-radius: 999px;
+        font-weight: 600;
+      }
+      ion-card {
+        border-radius: 20px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+      }
+      ion-list[inset] {
+        border-radius: 18px !important;
+      }
       html,
       body {
         margin: 0;
@@ -130,7 +164,6 @@
       import { defineCustomElement as defRipple } from '@ionic/core/components/ion-ripple-effect.js';
 
       const params = new URLSearchParams(window.location.search);
-      const mode = params.get('mode') === 'md' ? 'md' : 'ios';
       const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
       const comp = params.get('component') || 'button';
 
@@ -138,7 +171,8 @@
         document.documentElement.classList.add('ion-palette-dark');
       }
 
-      initialize({ mode });
+      // HarmonyOS NEXT rounded aesthetic baseline + custom HarmonyOS design tokens above
+      initialize({ mode: 'ios' });
       [
         defApp, defContent, defButton, defCard, defCardHeader, defCardTitle, defCardSubtitle,
         defCardContent, defSegment, defSegmentButton, defLabel, defTabBar, defTabButton,

@@ -45,7 +45,6 @@ function highlightCode(code: string): React.ReactNode[] {
 export default function IonicShowcaseIsland() {
   const [selected, setSelected] = useState<IonicComponentId>('action-sheet');
   const [framework, setFramework] = useState<IonicFramework>('react');
-  const [mode, setMode] = useState<'ios' | 'md'>('ios');
   const [darkScreen, setDarkScreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState('');
@@ -68,7 +67,7 @@ export default function IonicShowcaseIsland() {
   }, [query]);
 
   const iframeSrc = withBase(
-    `/ionic-frame/?component=${selected}&mode=${mode}&theme=${darkScreen ? 'dark' : 'light'}&r=${reloadKey}`,
+    `/ionic-frame/?component=${selected}&theme=${darkScreen ? 'dark' : 'light'}&r=${reloadKey}`,
   );
 
   const copyCode = async () => {
@@ -131,25 +130,6 @@ export default function IonicShowcaseIsland() {
                   {fw === 'react' ? 'React' : fw === 'vue' ? 'Vue' : 'HTML'}
                 </button>
               ))}
-            </div>
-
-            <span className="ip-divider" aria-hidden="true" />
-
-            <div className="ip-group" role="group" aria-label="Ionic 视觉模式">
-              <button
-                type="button"
-                className={`ip-pill ${mode === 'ios' ? 'is-active' : ''}`}
-                onClick={() => setMode('ios')}
-              >
-                iOS 风格
-              </button>
-              <button
-                type="button"
-                className={`ip-pill ${mode === 'md' ? 'is-active' : ''}`}
-                onClick={() => setMode('md')}
-              >
-                MD 风格
-              </button>
             </div>
 
             <span className="ip-divider" aria-hidden="true" />
