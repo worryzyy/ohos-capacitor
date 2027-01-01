@@ -2662,7 +2662,7 @@
             "name": "signature",
             "required": false,
             "type": "string",
-            "description": "Base64 asymmetric signature (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json)"
+            "description": "Base64 asymmetric signature over canonical `{\"version\":\"<version>\",\"sha256\":\"<lowercase-64-hex>\"}` (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json; binds version to prevent downgrade replay). "
           },
           {
             "name": "publicKey",

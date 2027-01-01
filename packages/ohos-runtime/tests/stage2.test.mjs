@@ -62,6 +62,14 @@ function makeEnvMocks() {
         getBundleInfoForSelfSync: () => ({ appInfo: { accessTokenId: 12345 } }),
       },
     },
+    "@kit.RemoteCommunicationKit": {
+      rcp: {
+        Request: class {},
+        MultipartForm: class {},
+        UploadFromFile: class {},
+        createSession: () => ({ fetch: async () => ({ statusCode: 200, headers: {}, toString: () => "{}" }), close() {} }),
+      },
+    },
     "@kit.ArkTS": {
       util: {
         Base64Helper: class {

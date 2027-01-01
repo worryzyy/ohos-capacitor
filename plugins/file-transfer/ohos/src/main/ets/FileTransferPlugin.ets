@@ -1,6 +1,7 @@
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
+import { rcp } from '@kit.RemoteCommunicationKit';
 import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const PROGRESS_THROTTLE_MS: number = 100;
@@ -165,6 +166,122 @@ export class FileTransferPlugin extends CapacitorPlugin {
     }
   }
 
+  private static hasCompressedContentEncoding(rawHeaders: Object): boolean {
+    if (typeof rawHeaders !== 'object' || rawHeaders === null) {
+      return false;
+    }
+    const rec: Record<string, Object> = rawHeaders as Record<string, Object>;
+    const keys: Array<string> = Object.keys(rec);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === 'content-encoding') {
+        const val: string = String(rec[keys[i]] ?? '').trim().toLowerCase();
+        if (val.length > 0 && val !== 'identity') {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private async handleDownloadWithRcp(
+    call: PluginCall,
+    rawUrl: string,
+    url: string,
+    targetPath: string,
+    headers: Record<string, string>,
+    methodStr: string,
+    connectTimeout: number,
+    readTimeout: number,
+    disableRedirects: boolean,
+    emitProgress: boolean
+  ): Promise<void> {
+    if (!canIUse('SystemCapability.Collaboration.RemoteCommunication')) {
+      call.reject(
+        'disableRedirects requires SystemCapability.Collaboration.RemoteCommunication (@kit.RemoteCommunicationKit)',
+        'OS-PLUG-FLTR-0005'
+      );
+      return;
+    }
+    this.ensureParentDir(targetPath);
+    const tempPath: string = `${targetPath}.tmp_${Date.now()}`;
+    const rcpHeaders: rcp.RequestHeaders = {};
+    const hKeys: Array<string> = Object.keys(headers);
+    for (let i = 0; i < hKeys.length; i++) {
+      rcpHeaders[hKeys[i].toLowerCase()] = headers[hKeys[i]];
+    }
+    let lastProgressTs: number = 0;
+    const reqConfig: rcp.Configuration = {
+      transfer: {
+        autoRedirect: !disableRedirects,
+        timeout: { connectMs: connectTimeout, transferMs: readTimeout }
+      }
+    };
+    if (emitProgress) {
+      reqConfig.tracing = {
+        httpEventsHandler: {
+          onDownloadProgress: (totalSize: number, transferredSize: number) => {
+            const now: number = Date.now();
+            const complete: boolean = totalSize > 0 && transferredSize >= totalSize;
+            if (complete || now - lastProgressTs >= PROGRESS_THROTTLE_MS) {
+              lastProgressTs = now;
+              const ev: Record<string, Object> = {};
+              ev['type'] = 'download';
+              ev['url'] = rawUrl;
+              ev['bytes'] = transferredSize;
+              ev['contentLength'] = totalSize > 0 ? totalSize : 0;
+              ev['lengthComputable'] = totalSize > 0;
+              this.notifyListeners('progress', ev);
+            }
+          }
+        }
+      };
+    }
+    const session: rcp.Session = rcp.createSession({ requestConfiguration: reqConfig });
+    try {
+      const req: rcp.Request = new rcp.Request(url, methodStr, rcpHeaders);
+      req.destination = { kind: 'file', file: tempPath };
+      const resp: rcp.Response = await session.fetch(req);
+      const statusCode: number = resp.statusCode;
+      if (statusCode === 304) {
+        try { if (fs.accessSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* ignore */ }
+        call.reject('HTTP 304 - Not Modified', 'OS-PLUG-FLTR-0009');
+        return;
+      }
+      if (statusCode < 200 || statusCode >= 300) {
+        try { if (fs.accessSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* ignore */ }
+        const locObj: Object | undefined = (resp.headers as Record<string, Object>)['location'];
+        const locInfo: string = locObj !== undefined ? ` (Location: ${String(locObj)})` : '';
+        call.reject(`Server responded with HTTP ${statusCode}${locInfo}`, 'OS-PLUG-FLTR-0010');
+        return;
+      }
+      try {
+        if (fs.accessSync(targetPath)) {
+          fs.unlinkSync(targetPath);
+        }
+      } catch {
+        // ignore
+      }
+      fs.renameSync(tempPath, targetPath);
+      let writtenBytes: number = 0;
+      try {
+        writtenBytes = fs.statSync(targetPath).size;
+      } catch {
+        writtenBytes = 0;
+      }
+      const out: Record<string, Object> = {};
+      out['path'] = targetPath;
+      out['bytes'] = writtenBytes;
+      call.resolve(out);
+    } catch (err) {
+      try { if (fs.accessSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* ignore */ }
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('FileTransferPlugin', `RCP downloadFile failed: ${msg}`);
+      call.reject(msg, 'OS-PLUG-FLTR-0008');
+    } finally {
+      try { session.close(); } catch { /* ignore */ }
+    }
+  }
+
   private async handleDownload(call: PluginCall): Promise<void> {
     const rawUrl: string = (call.getString('url', '') ?? '').trim();
     const rawPath: string = (call.getString('path', '') ?? '').trim();
@@ -191,23 +308,15 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const connectTimeout: number = call.getInt('connectTimeout', 60000) ?? 60000;
     const readTimeout: number = call.getInt('readTimeout', 60000) ?? 60000;
     const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
+    if (disableRedirects) {
+      return this.handleDownloadWithRcp(call, rawUrl, url, targetPath, headers, methodStr, connectTimeout, readTimeout, true, emitProgress);
+    }
     const reqOptions: http.HttpRequestOptions = {
       header: headers,
       connectTimeout,
       readTimeout,
       maxLimit: MAX_TRANSFER_LIMIT_BYTES
     };
-    if (disableRedirects) {
-      if (deviceInfo.sdkApiVersion >= 23) {
-        reqOptions.maxRedirects = 0;
-      } else {
-        call.reject(
-          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
-          'OS-PLUG-FLTR-0005'
-        );
-        return;
-      }
-    }
     if (!this.applyMethodOption(reqOptions, methodStr)) {
       call.reject(
         `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
@@ -224,6 +333,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
     let lastProgressTs: number = 0;
     let totalWritten: number = 0;
     let expectedTotalSize: number = -1;
+    let isCompressedResponse: boolean = false;
     let writeErrorMsg: string = '';
     let dataEnded: boolean = false;
     let resolveDataEnd: (() => void) | null = null;
@@ -233,6 +343,11 @@ export class FileTransferPlugin extends CapacitorPlugin {
     let waitTimerId: number | null = null;
 
     try {
+      req.on('headersReceive', (hdrs: Object) => {
+        if (FileTransferPlugin.hasCompressedContentEncoding(hdrs)) {
+          isCompressedResponse = true;
+        }
+      });
       req.on('dataReceive', (chunk: ArrayBuffer) => {
         if (fileClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
           return;
@@ -291,7 +406,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
           clearTimeout(waitTimerId);
           waitTimerId = null;
         }
-        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+        if (timedOut && !dataEnded && (isCompressedResponse || expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
           throw new Error(`Timed out waiting for stream dataEnd after ${waitMs}ms`);
         }
       }
@@ -312,7 +427,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
         call.reject(`Server responded with HTTP ${statusCode}`, 'OS-PLUG-FLTR-0010');
         return;
       }
-      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+      if (!isCompressedResponse && expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
         try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
         call.reject(`Incomplete download: received ${totalWritten} of ${expectedTotalSize} bytes`, 'OS-PLUG-FLTR-0008');
         return;
@@ -355,6 +470,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
         clearTimeout(waitTimerId);
         waitTimerId = null;
       }
+      req.off('headersReceive');
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');
@@ -402,25 +518,121 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const useMultipart: boolean = !hasExplicitContentType &&
       (methodStr === 'POST' || methodStr === 'PUT' || methodStr === 'PATCH');
 
+    const connectTimeout: number = call.getInt('connectTimeout', 60000) ?? 60000;
+    const readTimeout: number = call.getInt('readTimeout', 60000) ?? 60000;
     const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
-    const reqOptions: http.HttpRequestOptions = {
-      header: headers,
-      expectDataType: http.HttpDataType.STRING,
-      connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-      readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
-      maxLimit: MAX_TRANSFER_LIMIT_BYTES
-    };
     if (disableRedirects) {
-      if (deviceInfo.sdkApiVersion >= 23) {
-        reqOptions.maxRedirects = 0;
-      } else {
+      if (!canIUse('SystemCapability.Collaboration.RemoteCommunication')) {
         call.reject(
-          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+          'disableRedirects requires SystemCapability.Collaboration.RemoteCommunication (@kit.RemoteCommunicationKit)',
           'OS-PLUG-FLTR-0005'
         );
         return;
       }
+      const rcpHeaders: rcp.RequestHeaders = {};
+      const hKeys: Array<string> = Object.keys(headers);
+      for (let i = 0; i < hKeys.length; i++) {
+        rcpHeaders[hKeys[i].toLowerCase()] = headers[hKeys[i]];
+      }
+      const stat: fs.Stat = fs.statSync(sourcePath);
+      const fileNameIdx: number = sourcePath.lastIndexOf('/');
+      const remoteFileName: string = fileNameIdx >= 0 ? sourcePath.slice(fileNameIdx + 1) : 'upload.bin';
+      let content: rcp.RequestContent;
+      let targetUrl: string;
+      if (useMultipart) {
+        const fields: rcp.MultipartFormFields = {};
+        if (paramsObj !== undefined && !chunkedMode) {
+          const pKeys: Array<string> = Object.keys(paramsObj);
+          for (let i = 0; i < pKeys.length; i++) {
+            const pk: string = pKeys[i];
+            const pv: Object | undefined = paramsObj[pk];
+            if (pv !== undefined) {
+              fields[pk] = Array.isArray(pv)
+                ? (pv as Array<Object>).map((x: Object) => String(x)).join(',')
+                : String(pv);
+            }
+          }
+        }
+        fields[fileKey] = {
+          contentType: mimeType,
+          remoteFileName,
+          contentOrPath: sourcePath
+        };
+        content = new rcp.MultipartForm(fields);
+        targetUrl = chunkedMode ? this.appendQueryParams(rawUrl, paramsObj, shouldEncode) : rawUrl;
+      } else {
+        content = new rcp.UploadFromFile(sourcePath);
+        targetUrl = this.appendQueryParams(rawUrl, paramsObj, shouldEncode);
+      }
+      let lastRcpUpTs: number = 0;
+      const upCfg: rcp.Configuration = {
+        transfer: {
+          autoRedirect: false,
+          timeout: { connectMs: connectTimeout, transferMs: readTimeout }
+        }
+      };
+      if (emitProgress) {
+        upCfg.tracing = {
+          httpEventsHandler: {
+            onUploadProgress: (totalSize: number, transferredSize: number) => {
+              const now: number = Date.now();
+              const complete: boolean = totalSize > 0 && transferredSize >= totalSize;
+              if (complete || now - lastRcpUpTs >= PROGRESS_THROTTLE_MS) {
+                lastRcpUpTs = now;
+                const ev: Record<string, Object> = {};
+                ev['type'] = 'upload';
+                ev['url'] = rawUrl;
+                ev['bytes'] = transferredSize;
+                ev['contentLength'] = totalSize > 0 ? totalSize : stat.size;
+                ev['lengthComputable'] = true;
+                this.notifyListeners('progress', ev);
+              }
+            }
+          }
+        };
+      }
+      const session: rcp.Session = rcp.createSession({ requestConfiguration: upCfg });
+      try {
+        const rcpReq: rcp.Request = new rcp.Request(targetUrl, methodStr, rcpHeaders, content);
+        const resp: rcp.Response = await session.fetch(rcpReq);
+        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          const locObj: Object | undefined = (resp.headers as Record<string, Object>)['location'];
+          const locInfo: string = locObj !== undefined ? ` (Location: ${String(locObj)})` : '';
+          call.reject(`Server responded with HTTP ${resp.statusCode}${locInfo}`, 'OS-PLUG-FLTR-0010');
+          return;
+        }
+        const respHeaders: Record<string, Object> = {};
+        const rawH: Record<string, Object> = resp.headers as Record<string, Object>;
+        const rhKeys: Array<string> = Object.keys(rawH);
+        for (let i = 0; i < rhKeys.length; i++) {
+          const hv: Object | undefined = rawH[rhKeys[i]];
+          if (hv !== undefined) {
+            respHeaders[rhKeys[i]] = Array.isArray(hv) ? (hv as Array<Object>).join(', ') : String(hv);
+          }
+        }
+        const out: Record<string, Object> = {};
+        out['bytesSent'] = stat.size;
+        out['responseCode'] = String(resp.statusCode);
+        out['response'] = resp.toString() ?? '';
+        out['headers'] = respHeaders;
+        call.resolve(out);
+      } catch (err) {
+        const msg: string = ErrorUtils.formatError(err as Object);
+        Logger.warn('FileTransferPlugin', `RCP uploadFile failed: ${msg}`);
+        call.reject(msg, 'OS-PLUG-FLTR-0008');
+      } finally {
+        try { session.close(); } catch { /* ignore */ }
+      }
+      return;
     }
+
+    const reqOptions: http.HttpRequestOptions = {
+      header: headers,
+      expectDataType: http.HttpDataType.STRING,
+      connectTimeout,
+      readTimeout,
+      maxLimit: MAX_TRANSFER_LIMIT_BYTES
+    };
     if (!this.applyMethodOption(reqOptions, methodStr)) {
       call.reject(
         `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,

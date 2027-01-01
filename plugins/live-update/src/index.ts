@@ -2,7 +2,10 @@ export interface DownloadZipOptionsBase {
   /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
   url: string;
   version: string;
-  /** Base64 asymmetric signature (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json) */
+  /**
+   * Base64 asymmetric signature over canonical `{"version":"<version>","sha256":"<lowercase-64-hex>"}`
+   * (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json; binds version to prevent downgrade replay).
+   */
   signature?: string;
   /** Optional SPKI public key (PEM or base64 DER) when not pinned in capacitor.config.json */
   publicKey?: string;

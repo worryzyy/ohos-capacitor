@@ -46,7 +46,7 @@ npx ohos-cap sync
 | :--- | :--- | :---: | :--- |
 | `url` | `string` | 是 | HTTPS URL to `.zip` web bundle containing `index.html` at root |
 | `version` | `string` | 是 | 资源包版本号 |
-| `signature` | `string` | 否 | Base64 asymmetric signature (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json) |
+| `signature` | `string` | 否 | Base64 asymmetric signature over canonical `{"version":"<version>","sha256":"<lowercase-64-hex>"}` (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json; binds version to prevent downgrade replay).  |
 | `publicKey` | `string` | 否 | Optional SPKI public key (PEM or base64 DER) when not pinned in capacitor.config.json |
 | `signatureAlgorithm` | `string` | 否 | CryptoFramework verify algorithm, e.g. `ECC256\|SHA256` (default) or `RSA2048\|PSS\|SHA256\|MGF1_SHA256` |
 
@@ -104,7 +104,10 @@ export interface DownloadZipOptionsBase {
   /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
   url: string;
   version: string;
-  /** Base64 asymmetric signature (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json) */
+  /**
+   * Base64 asymmetric signature over canonical `{"version":"<version>","sha256":"<lowercase-64-hex>"}`
+   * (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json; binds version to prevent downgrade replay).
+   */
   signature?: string;
   /** Optional SPKI public key (PEM or base64 DER) when not pinned in capacitor.config.json */
   publicKey?: string;

@@ -2,6 +2,7 @@ import { util } from '@kit.ArkTS';
 import { webview } from '@kit.ArkWeb';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { http } from '@kit.NetworkKit';
+import { rcp } from '@kit.RemoteCommunicationKit';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
 import { ErrorUtils } from '../core/ErrorUtils';
@@ -125,7 +126,25 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     const maxLimit: number = call.getInt('maxLimit', DEFAULT_MAX_LIMIT_BYTES) ?? DEFAULT_MAX_LIMIT_BYTES;
     const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
 
+    // `@kit.NetworkKit` http.maxRedirects=0 throws BusinessError 2300047 on 3xx instead of returning
+    // statusCode + Location headers, and customMethod requires API 23+. Use HarmonyOS official
+    // `@kit.RemoteCommunicationKit` (`rcp`) with `TransferConfiguration.autoRedirect: false` when needed.
     const mappedMethod: http.RequestMethod | null = CapacitorHttpPlugin.mapMethodOrNull(methodStr);
+    if (disableRedirects || (mappedMethod === null && deviceInfo.sdkApiVersion < 23)) {
+      return this.executeWithRcp(
+        call,
+        finalUrl,
+        safeLogTarget,
+        methodStr,
+        headers,
+        responseType,
+        expectBinary,
+        connectTimeout,
+        readTimeout,
+        disableRedirects
+      );
+    }
+
     const requestOptions: http.HttpRequestOptions = {
       method: mappedMethod ?? http.RequestMethod.POST,
       header: headers,
@@ -134,27 +153,8 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
       maxLimit,
       expectDataType: expectBinary ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING
     };
-    if (disableRedirects) {
-      if (deviceInfo.sdkApiVersion >= 23) {
-        requestOptions.maxRedirects = 0;
-      } else {
-        call.reject(
-          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
-          'UNSUPPORTED_OPTION'
-        );
-        return;
-      }
-    }
     if (mappedMethod === null) {
-      if (deviceInfo.sdkApiVersion >= 23) {
-        requestOptions.customMethod = methodStr;
-      } else {
-        call.reject(
-          `HTTP method "${methodStr}" is not supported on HarmonyOS API ${deviceInfo.sdkApiVersion} (requires API 23+ for HttpRequestOptions.customMethod)`,
-          'UNSUPPORTED_METHOD'
-        );
-        return;
-      }
+      requestOptions.customMethod = methodStr;
     }
 
     const callData: Record<string, Object> = call.getData();
@@ -259,6 +259,156 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
         client.destroy();
       } catch {
         // ignore destroy error
+      }
+    }
+  }
+
+  private async executeWithRcp(
+    call: PluginCall,
+    finalUrl: string,
+    safeLogTarget: string,
+    methodStr: string,
+    headers: Record<string, string>,
+    responseType: string,
+    expectBinary: boolean,
+    connectTimeout: number,
+    readTimeout: number,
+    disableRedirects: boolean
+  ): Promise<void> {
+    if (!canIUse('SystemCapability.Collaboration.RemoteCommunication')) {
+      call.reject(
+        disableRedirects
+          ? 'disableRedirects requires SystemCapability.Collaboration.RemoteCommunication (@kit.RemoteCommunicationKit)'
+          : `HTTP method "${methodStr}" requires HarmonyOS API 23+ or @kit.RemoteCommunicationKit`,
+        disableRedirects ? 'UNSUPPORTED_OPTION' : 'UNSUPPORTED_METHOD'
+      );
+      return;
+    }
+
+    const rcpHeaders: rcp.RequestHeaders = {};
+    const hKeys: Array<string> = Object.keys(headers);
+    for (let i = 0; i < hKeys.length; i++) {
+      rcpHeaders[hKeys[i].toLowerCase()] = headers[hKeys[i]];
+    }
+
+    let rcpContent: rcp.RequestContent | undefined = undefined;
+    const callData: Record<string, Object> = call.getData();
+    const dataType: string = (call.getString('dataType', '') ?? '').toLowerCase();
+    if (Object.keys(callData).includes('data') && methodStr !== 'GET' && methodStr !== 'HEAD') {
+      const bodyVal: Object = callData['data'];
+      const ctVal: string = CapacitorHttpPlugin.getHeaderIgnoreCase(headers, 'content-type').toLowerCase();
+      if (dataType === 'formdata' && Array.isArray(bodyVal)) {
+        const fields: rcp.MultipartFormFields = {};
+        const entries: Array<Record<string, Object>> = bodyVal as Array<Record<string, Object>>;
+        for (let i = 0; i < entries.length; i++) {
+          const item: Record<string, Object> = entries[i];
+          const key: string = typeof item['key'] === 'string' ? item['key'] as string : '';
+          if (key.length === 0) {
+            continue;
+          }
+          const value: string = item['value'] !== undefined ? String(item['value']) : '';
+          const type: string = typeof item['type'] === 'string' ? item['type'] as string : 'string';
+          let fieldVal: rcp.MultipartFormFieldValue;
+          if (type === 'base64File') {
+            const helper: util.Base64Helper = new util.Base64Helper();
+            const cleaned: string = value.includes(',') ? value.slice(value.indexOf(',') + 1) : value;
+            const bytes: Uint8Array = helper.decodeSync(cleaned);
+            const copyBuf: ArrayBuffer = new ArrayBuffer(bytes.byteLength);
+            new Uint8Array(copyBuf).set(bytes);
+            const fileVal: rcp.FormFieldFileValue = {
+              contentType: typeof item['contentType'] === 'string'
+                ? item['contentType'] as string
+                : 'application/octet-stream',
+              remoteFileName: typeof item['fileName'] === 'string' ? item['fileName'] as string : 'upload.bin',
+              contentOrPath: { content: copyBuf }
+            };
+            fieldVal = fileVal;
+          } else {
+            fieldVal = value;
+          }
+          const existingField: rcp.MultipartFormFieldValue | Array<rcp.MultipartFormFieldValue> | undefined = fields[key];
+          if (existingField === undefined) {
+            fields[key] = fieldVal;
+          } else if (Array.isArray(existingField)) {
+            existingField.push(fieldVal);
+          } else {
+            fields[key] = [existingField, fieldVal];
+          }
+        }
+        rcpContent = new rcp.MultipartForm(fields);
+      } else if (
+        ctVal.includes('application/x-www-form-urlencoded') &&
+        typeof bodyVal === 'object' &&
+        bodyVal !== null &&
+        !Array.isArray(bodyVal)
+      ) {
+        const rec: Record<string, Object> = bodyVal as Record<string, Object>;
+        const pairs: Array<string> = [];
+        const keys: Array<string> = Object.keys(rec);
+        for (let i = 0; i < keys.length; i++) {
+          const k: string = keys[i];
+          const v: Object | undefined = rec[k];
+          if (v !== undefined && v !== null) {
+            pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+          }
+        }
+        rcpContent = pairs.join('&');
+      } else if (typeof bodyVal === 'string') {
+        rcpContent = bodyVal;
+      } else {
+        rcpContent = JSON.stringify(bodyVal);
+        if (!CapacitorHttpPlugin.hasHeaderIgnoreCase(headers, 'content-type')) {
+          rcpHeaders['content-type'] = 'application/json';
+        }
+      }
+    }
+
+    const sessionCfg: rcp.SessionConfiguration = {
+      requestConfiguration: {
+        transfer: {
+          autoRedirect: !disableRedirects,
+          timeout: {
+            connectMs: connectTimeout,
+            transferMs: readTimeout
+          }
+        }
+      }
+    };
+    const session: rcp.Session = rcp.createSession(sessionCfg);
+    try {
+      const rcpReq: rcp.Request = new rcp.Request(finalUrl, methodStr, rcpHeaders, rcpContent);
+      const response: rcp.Response = await session.fetch(rcpReq);
+      const respHeaders: Record<string, Object> = CapacitorHttpPlugin.normalizeResponseHeaders(response.headers as Object);
+      CapacitorHttpPlugin.syncResponseCookies(finalUrl, response.headers as Object);
+
+      let responseData: Object = '';
+      if (expectBinary) {
+        if (response.body !== undefined && response.body.byteLength > 0) {
+          const helper: util.Base64Helper = new util.Base64Helper();
+          responseData = helper.encodeToStringSync(new Uint8Array(response.body));
+        } else {
+          responseData = '';
+        }
+      } else {
+        const textBody: string = response.toString() ?? '';
+        responseData = CapacitorHttpPlugin.parseBody(textBody, responseType, respHeaders);
+      }
+
+      const payload: Record<string, Object> = {};
+      payload['data'] = responseData;
+      payload['status'] = response.statusCode;
+      payload['headers'] = respHeaders;
+      payload['url'] = response.effectiveUrl !== undefined ? String(response.effectiveUrl) : finalUrl;
+      call.resolve(payload);
+    } catch (err) {
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('CapacitorHttp', `RCP request failed (${methodStr} ${safeLogTarget}): ${msg}`);
+      call.reject(msg, 'HTTP_ERROR');
+    } finally {
+      try {
+        session.close();
+      } catch {
+        // ignore close error
       }
     }
   }

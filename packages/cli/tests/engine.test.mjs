@@ -302,9 +302,12 @@ test("cmdBuild dryRun constructs valid hvigorw command & parseHdcTargets parses 
   }
 });
 
-test("quoteWinCmdArg neutralizes Windows cmd.exe %VAR% expansion and quotes", () => {
+test("quoteWinCmdArg neutralizes Windows cmd.exe %VAR% expansion, rejects quotes & preserves \\%", () => {
   assert.equal(quoteWinCmdArg("simple"), "simple");
   assert.equal(quoteWinCmdArg("a b"), '"a b"');
   assert.equal(quoteWinCmdArg("%PATH%"), '""^%"PATH"^%""');
+  assert.equal(quoteWinCmdArg("a\\%b"), '"a\\\\"^%"b"');
   assert.ok(!quoteWinCmdArg("100%").includes("%%"));
+  assert.throws(() => quoteWinCmdArg('"&calc'), /double-quote/);
+  assert.throws(() => quoteWinCmdArg("bad\narg"), /control characters/);
 });

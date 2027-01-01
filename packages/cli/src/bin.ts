@@ -162,6 +162,7 @@ async function main(): Promise<number> {
         product: getFlagValue(args, "--product"),
         app: args.includes("--app"),
         daemon: args.includes("--daemon"),
+        allowUnsigned: args.includes("--allow-unsigned"),
       });
       for (const w of res.warnings) {
         console.warn(`Warning: ${w}`);

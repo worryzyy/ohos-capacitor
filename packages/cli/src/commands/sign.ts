@@ -695,24 +695,60 @@ export async function cmdSign(
 
       const appCertPath = path.join(signDir, "debug-app.cer");
       const devCertPem = typeof bundleInfo["development-certificate"] === "string"
-        ? bundleInfo["development-certificate"]
+        ? bundleInfo["development-certificate"].trim()
         : "";
       if (devCertPem) {
-        fs.writeFileSync(appCertPath, devCertPem, "utf8");
+        // hap-sign-tool sign-app requires a verified 3-cert PEM chain:
+        // [development-certificate (leaf), openharmony application ca (sub-CA), openharmony application root ca (root-CA)].
+        const keytoolBin = path.join(
+          path.dirname(toolchain.javaBin),
+          process.platform === "win32" ? "keytool.exe" : "keytool",
+        );
+        const caCerts: string[] = [];
+        for (const caAlias of ["openharmony application ca", "openharmony application root ca"]) {
+          const exp = await runProcess(
+            keytoolBin,
+            [
+              "-exportcert",
+              "-rfc",
+              "-alias",
+              caAlias,
+              "-keystore",
+              sdkP12,
+              "-storetype",
+              "PKCS12",
+              "-storepass",
+              "123456",
+            ],
+            { cwd: signDir, env },
+          );
+          const match = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/.exec(exp.stdout);
+          if (match) {
+            caCerts.push(match[0].trim());
+          }
+        }
+        const fullChain = [devCertPem, ...caCerts].join("\n") + "\n";
+        fs.writeFileSync(appCertPath, fullChain, "utf8");
       }
 
       const cfgName = options.name?.trim() || "default";
+      const openHarmonyAlias = "openharmony application release";
+      const credPath = saveSigningCredentials(cfg.ohosDir, openHarmonyAlias, {
+        keyPassword: "123456",
+        storePassword: "123456",
+        storeFile: sdkP12,
+      });
       const entry: SigningConfigEntry = {
         name: cfgName,
         type: "OpenHarmony",
         material: {
           certpath: appCertPath.replace(/\\/g, "/"),
-          keyAlias: "openharmony application release",
-          keyPassword: "123456",
+          keyAlias: openHarmonyAlias,
+          keyPassword: SIGN_KEY_PASSWORD_PLACEHOLDER,
           profile: signedP7bPath.replace(/\\/g, "/"),
           signAlg: "SHA256withECDSA",
           storeFile: sdkP12.replace(/\\/g, "/"),
-          storePassword: "123456",
+          storePassword: SIGN_STORE_PASSWORD_PLACEHOLDER,
         },
       };
       const nextConfigs = existingConfigs.filter((c) => c?.name !== cfgName);
@@ -733,11 +769,12 @@ export async function cmdSign(
         configuredName: cfgName,
         deviceTarget: dev.target,
         deviceUdid: dev.udid,
-        generatedFiles: [signedP7bPath, appCertPath],
+        generatedFiles: [signedP7bPath, appCertPath, credPath],
         issues: [],
         notes: [
           `Auto-signed OpenHarmony debug profile for "${cfg.bundleName}" using official SDK hap-sign-tool.jar.`,
-          "Note: Commercial HarmonyOS NEXT devices (MatePad/Mate phones) enforce Huawei AGC CA trust; use --type HarmonyOS or DevEco Studio Automatically generate signature for commercial HarmonyOS devices.",
+          `Stored SDK keystore credentials outside build-profile.json5 in gitignored ${credPath} (so hvigorw never rejects plaintext "123456"; \`ohos-cap build\` signs the HAP automatically via hap-sign-tool.jar).`,
+          "Note: Commercial HarmonyOS NEXT devices (MatePad/Mate phones) enforce Huawei AGC CA trust; use --agc or DevEco Studio Automatically generate signature for commercial HarmonyOS devices.",
         ],
       };
     }

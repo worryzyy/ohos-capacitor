@@ -806,6 +806,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
     let dataEnded: boolean = false;
     let totalWritten: number = 0;
     let expectedTotalSize: number = -1;
+    let isCompressedResponse: boolean = false;
     let writeErrorMsg: string = '';
     let resolveDataEnd: (() => void) | null = null;
     const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
@@ -813,6 +814,20 @@ export class FilesystemPlugin extends CapacitorPlugin {
     });
     let waitTimerId: number | null = null;
     try {
+      req.on('headersReceive', (hdrs: Object) => {
+        if (typeof hdrs === 'object' && hdrs !== null) {
+          const rec: Record<string, Object> = hdrs as Record<string, Object>;
+          const keys: Array<string> = Object.keys(rec);
+          for (let i = 0; i < keys.length; i++) {
+            if (keys[i].toLowerCase() === 'content-encoding') {
+              const v: string = String(rec[keys[i]] ?? '').trim().toLowerCase();
+              if (v.length > 0 && v !== 'identity') {
+                isCompressedResponse = true;
+              }
+            }
+          }
+        }
+      });
       req.on('dataReceive', (chunk: ArrayBuffer) => {
         if (fileClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
           return;
@@ -867,7 +882,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
           clearTimeout(waitTimerId);
           waitTimerId = null;
         }
-        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+        if (timedOut && !dataEnded && (isCompressedResponse || expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
           throw new Error(`Timed out waiting for stream dataEnd after ${waitMs}ms`);
         }
       }
@@ -881,7 +896,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
         call.reject(`Download failed with HTTP ${statusCode}`, 'DOWNLOAD_ERROR');
         return;
       }
-      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+      if (!isCompressedResponse && expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
         try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
         call.reject(`Incomplete download: received ${totalWritten} of ${expectedTotalSize} bytes`, 'DOWNLOAD_INCOMPLETE');
         return;
@@ -913,6 +928,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
         clearTimeout(waitTimerId);
         waitTimerId = null;
       }
+      req.off('headersReceive');
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');

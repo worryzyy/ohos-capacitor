@@ -36,7 +36,38 @@ function transpileAndRun(fullPath, mocks) {
 function makeBaseMocks(overrides = {}) {
   let sdkApiVersion = 23;
   let lastHttpOpts = null;
+  let canIUseRcp = true;
+  let lastRcpSessionCfg = null;
+  let rcpResponse = {
+    statusCode: 302,
+    headers: { location: "https://example.com/next" },
+    effectiveUrl: "https://example.com/start",
+    body: new Uint8Array([1, 2, 3]).buffer,
+    toString: () => "Found",
+  };
+  globalThis.canIUse = (syscap) => syscap === "SystemCapability.Collaboration.RemoteCommunication" && canIUseRcp;
   const mocks = {
+    "@kit.RemoteCommunicationKit": {
+      rcp: {
+        Request: class {
+          constructor(url, method, headers, content) {
+            this.url = url;
+            this.method = method;
+            this.headers = headers;
+            this.content = content;
+          }
+        },
+        MultipartForm: class { constructor(fields) { this.fields = fields; } },
+        UploadFromFile: class { constructor(p) { this.fileOrPath = p; } },
+        createSession: (cfg) => {
+          lastRcpSessionCfg = cfg;
+          return {
+            fetch: async () => rcpResponse,
+            close() {},
+          };
+        },
+      },
+    },
     "@kit.PerformanceAnalysisKit": { hilog: { debug() {}, info() {}, warn() {}, error() {} } },
     "@kit.CryptoArchitectureKit": {
       cryptoFramework: {
@@ -153,6 +184,9 @@ function makeBaseMocks(overrides = {}) {
   return {
     mocks,
     setSdkApiVersion(v) { sdkApiVersion = v; },
+    setCanIUseRcp(v) { canIUseRcp = v; },
+    setRcpResponse(v) { rcpResponse = v; },
+    getLastRcpSessionCfg: () => lastRcpSessionCfg,
     getLastHttpOpts: () => lastHttpOpts,
   };
 }
@@ -374,14 +408,16 @@ test("#6 & #25: CapacitorHttp uses customMethod for PATCH on API 23+, errors on 
   assert.equal(env.getLastHttpOpts().customMethod, "PATCH");
   assert.ok(env.getLastHttpOpts().maxLimit >= 50 * 1024 * 1024);
 
-  // API 18 (< 23) -> explicit error instead of silently sending GET
+  // API 18 (< 23) without rcp SysCap -> explicit error instead of silently sending GET
   env.setSdkApiVersion(18);
+  env.setCanIUseRcp(false);
   const err18 = [];
   await httpPlugin.invoke("patch", new rt.PluginCall("2", "CapacitorHttp", "patch", {
     url: "https://api.example.com/item/1",
   }, (r) => err18.push(r)));
   assert.equal(err18[0].success, false);
   assert.equal(err18[0].error.code, "UNSUPPORTED_METHOD");
+  env.setCanIUseRcp(true);
   bridge.destroy();
 });
 
@@ -870,4 +906,164 @@ test("#5 & #13: Camera supports cameraDirection/mediaType enums & MediaResult fi
   assert.equal(Buffer.concat(chunks).toString("utf8"), "456789");
   assert.equal(contentSyncCalled, 0);
   assert.equal(rawFdClosed, 1);
+});
+
+test("#18, #19 & P1/P2: rcp disableRedirects returns 302+Location, fetch binary & XHR FormData, LiveUpdate reset(reload:false), Geolocation coarse fallback", async () => {
+  const env = makeBaseMocks();
+  const rt = loadRuntimeExports(env.mocks);
+  const ctx = { filesDir: "/data/files", cacheDir: "/data/cache", tempDir: "/data/temp" };
+  const bridge = new rt.CapacitorBridge(ctx, new rt.CapacitorConfig({ server: { cleartext: true } }));
+
+  // #18: disableRedirects routes via @kit.RemoteCommunicationKit with autoRedirect:false and returns 302 + Location
+  const httpPlugin = new rt.CapacitorHttpPlugin();
+  bridge.registerPlugin(httpPlugin);
+  const r302 = [];
+  await httpPlugin.invoke(
+    "get",
+    new rt.PluginCall("h302", "CapacitorHttp", "get", {
+      url: "https://example.com/start",
+      disableRedirects: true,
+    }, (r) => r302.push(r)),
+  );
+  assert.equal(r302[0].success, true);
+  assert.equal(r302[0].data.status, 302);
+  assert.equal(r302[0].data.headers.location, "https://example.com/next");
+  assert.equal(env.getLastRcpSessionCfg().requestConfiguration.transfer.autoRedirect, false);
+
+  // #19: NativeBridgeScript fetch requests arraybuffer & decodes 256-byte binary accurately; XHR delegates FormData to orig
+  const script = rt.NativeBridgeScript.build({
+    localUrl: "capacitor://localhost",
+    serverUrl: "capacitor://localhost",
+    authorizedOrigins: ["capacitor://localhost"],
+    portHandshakeToken: "tok_http_test",
+    platform: "ohos",
+    isLoggingEnabled: false,
+    httpPatched: true,
+    pluginHeaders: [{ name: "CapacitorHttp", methods: [{ name: "request", rtype: "promise" }] }],
+  });
+  const bin256 = Uint8Array.from({ length: 256 }, (_, i) => i);
+  let origXhrSentBody = null;
+  class FakeOrigXHR {
+    open() {}
+    setRequestHeader() {}
+    send(body) { origXhrSentBody = body; }
+    abort() {}
+    getResponseHeader() { return null; }
+    getAllResponseHeaders() { return ""; }
+  }
+  const sandbox = {
+    location: { origin: "capacitor://localhost", href: "capacitor://localhost/", protocol: "capacitor:", host: "localhost" },
+    addEventListener() {},
+    document: {},
+    URL,
+    Response,
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    fetch: async () => new Response("fallback"),
+    XMLHttpRequest: FakeOrigXHR,
+    console,
+  };
+  sandbox.window = sandbox;
+  sandbox.top = sandbox;
+  vm.runInNewContext(script, sandbox);
+  sandbox.Capacitor.Plugins.CapacitorHttp.request = async (opts) => {
+    assert.equal(opts.responseType, "arraybuffer");
+    return { status: 200, headers: { "content-type": "application/octet-stream" }, data: Buffer.from(bin256).toString("base64") };
+  };
+  const fetchRes = await sandbox.fetch("https://cdn.example.com/256.bin");
+  const gotBuf = new Uint8Array(await fetchRes.arrayBuffer());
+  assert.equal(gotBuf.byteLength, 256);
+  assert.equal(gotBuf[0], 0);
+  assert.equal(gotBuf[255], 255);
+
+  const fd = { _tag: "FormData" };
+  const xhr = new sandbox.XMLHttpRequest();
+  xhr.open("POST", "https://api.example.com/upload");
+  xhr.send(fd);
+  assert.equal(origXhrSentBody, fd, "Non-string XHR body must delegate to native XHR without String(body)");
+
+  // P2: LiveUpdate.reset({ reload: false }) keeps current active basePath until next reload/cold-start
+  const prefMap = new Map([["active_version", "2.0.0"], ["native_app_version", "1.0.0:100"]]);
+  const luEnv = makeBaseMocks({
+    "@kit.ArkData": {
+      preferences: {
+        getPreferencesSync: () => ({
+          getSync: (k, def) => (prefMap.has(k) ? prefMap.get(k) : def),
+          putSync: (k, v) => prefMap.set(k, v),
+          flushSync() {},
+          async flush() {},
+        }),
+      },
+    },
+    "@kit.CoreFileKit": {
+      fileIo: {
+        OpenMode: { READ_ONLY: 0, WRITE_ONLY: 1, CREATE: 2, TRUNC: 4 },
+        accessSync: (p) => p === "/data/files/ota_bundles/2.0.0/index.html",
+        lstatSync() { throw new Error("none"); },
+      },
+    },
+  });
+  const luRt = loadRuntimeExports(luEnv.mocks);
+  const liveMod = transpileAndRun(
+    path.join(REPO_ROOT, "plugins/live-update/ohos/src/main/ets/LiveUpdatePlugin.ets"),
+    { ...luEnv.mocks, "@ohos-capacitor/runtime": luRt },
+  );
+  const bLu = new luRt.CapacitorBridge(ctx, new luRt.CapacitorConfig());
+  bLu.attachController({ setWebSchemeHandler() {}, clearWebSchemeHandler() {}, refresh() {}, createWebMessagePorts: () => [{ onMessageEvent() {}, postMessageEvent() {}, close() {} }, { close() {} }], postMessage() {} });
+  const lu = new liveMod.LiveUpdatePlugin();
+  bLu.registerPlugin(lu);
+  assert.equal(bLu.localServer.getServerBasePath(), "/data/files/ota_bundles/2.0.0");
+  await lu.invoke("reset", new luRt.PluginCall("rst1", "LiveUpdate", "reset", { reload: false }, () => {}));
+  // Active basePath MUST remain intact until reload or cold start!
+  assert.equal(bLu.localServer.getServerBasePath(), "/data/files/ota_bundles/2.0.0");
+  assert.equal(prefMap.get("next_version"), "builtin");
+  await lu.invoke("reload", new luRt.PluginCall("rld1", "LiveUpdate", "reload", {}, () => {}));
+  assert.equal(bLu.localServer.getServerBasePath(), "");
+  bLu.destroy();
+
+  // P2: Geolocation highAccuracy degrades gracefully to coarse when user grants only APPROXIMATELY_LOCATION
+  let lastSingleLocReq = null;
+  const geoEnv = makeBaseMocks({
+    "@kit.AbilityKit": {
+      bundleManager: {
+        BundleFlag: { GET_BUNDLE_INFO_DEFAULT: 0, GET_BUNDLE_INFO_WITH_APPLICATION: 1 },
+        getBundleInfoForSelfSync: () => ({ versionName: "1.0.0", versionCode: 100, appInfo: { accessTokenId: 123 } }),
+      },
+      abilityAccessCtrl: {
+        GrantStatus: { PERMISSION_DENIED: -1, PERMISSION_GRANTED: 0 },
+        createAtManager: () => ({
+          checkAccessTokenSync: (_tok, perm) => (perm === "ohos.permission.APPROXIMATELY_LOCATION" ? 0 : -1),
+          requestPermissionsFromUser: async (_c, perms) => ({
+            permissions: perms,
+            authResults: perms.map((p) => (p === "ohos.permission.APPROXIMATELY_LOCATION" ? 0 : -1)),
+          }),
+        }),
+      },
+    },
+    "@kit.LocationKit": {
+      geoLocationManager: {
+        LocatingPriority: { PRIORITY_ACCURACY: 1, PRIORITY_LOCATING_SPEED: 2 },
+        UserActivityScenario: { NAVIGATION: 1, DAILY_LIFE_SERVICE: 2 },
+        getCurrentLocation: async (req) => {
+          lastSingleLocReq = req;
+          return { latitude: 31.23, longitude: 121.47, accuracy: 50, altitude: 0, speed: 0, direction: 0, timeStamp: Date.now() };
+        },
+        on() {},
+        off() {},
+      },
+    },
+  });
+  const geoRt = loadRuntimeExports(geoEnv.mocks);
+  const geoMod = transpileAndRun(
+    path.join(REPO_ROOT, "plugins/geolocation/ohos/src/main/ets/GeolocationPlugin.ets"),
+    { ...geoEnv.mocks, "@ohos-capacitor/runtime": geoRt },
+  );
+  const bGeo = new geoRt.CapacitorBridge(ctx, new geoRt.CapacitorConfig());
+  const geo = new geoMod.GeolocationPlugin();
+  bGeo.registerPlugin(geo);
+  const posRes = [];
+  await geo.invoke("getCurrentPosition", new geoRt.PluginCall("g1", "Geolocation", "getCurrentPosition", { enableHighAccuracy: true }, (r) => posRes.push(r)));
+  assert.equal(posRes[0].success, true);
+  assert.equal(lastSingleLocReq.locatingPriority, 2); // PRIORITY_LOCATING_SPEED (coarse fallback)
+  bGeo.destroy();
+  bridge.destroy();
 });

@@ -52,19 +52,20 @@ export function buildToolchainEnv(toolchain: OhosToolchainReport): NodeJS.Proces
 }
 
 export function quoteWinCmdArg(arg: string): string {
-  if (/[\r\n\0]/.test(arg)) {
-    throw new Error("Command argument contains illegal control characters.");
+  if (/[\r\n\0"]/.test(arg)) {
+    throw new Error("Windows batch command argument cannot contain double-quote or control characters.");
   }
   if (arg.length === 0) {
     return '""';
   }
-  if (!/[\s"&|<>^()%!]/.test(arg)) {
+  if (!/[\s&|<>^()%!]/.test(arg)) {
     return arg;
   }
-  // CRT backslash-before-quote escaping, then break out of quotes for `%` (`"^%"`) so
-  // cmd.exe /d /v:off /s /c passes a literal `%` without expanding %ENV_VAR% or doubling `%%`.
+  // Double backslashes immediately preceding `%` (which breaks out of quotes via `"^%"`)
+  // and trailing backslashes before the closing `"`, so Windows CRT + cmd.exe /d /v:off /s /c
+  // pass the exact literal string with zero `%VAR%` expansion or quote escape corruption.
   const escaped = arg
-    .replace(/(\\*)"/g, '$1$1\\"')
+    .replace(/(\\+)%/g, "$1$1%")
     .replace(/(\\+)$/, "$1$1")
     .replace(/%/g, '"^%"');
   return `"${escaped}"`;

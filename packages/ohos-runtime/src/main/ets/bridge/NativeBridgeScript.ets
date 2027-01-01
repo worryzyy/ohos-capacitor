@@ -454,7 +454,7 @@ export class NativeBridgeScript {
           url: urlStr,
           method: (opts.method || 'GET').toUpperCase(),
           headers: headersObj,
-          responseType: 'text'
+          responseType: 'arraybuffer'
         };
         if (opts.redirect === 'manual' || opts.redirect === 'error') {
           reqPayload.disableRedirects = true;
@@ -500,15 +500,31 @@ export class NativeBridgeScript {
               reject(new TypeError('Failed to fetch: redirect mode is error'));
               return;
             }
-            var bodyText = typeof nativeRes.data === 'string'
-              ? nativeRes.data
-              : (nativeRes.data === undefined || nativeRes.data === null ? '' : JSON.stringify(nativeRes.data));
             var respInit = {
               status: statusNum,
               headers: nativeRes.headers || {}
             };
             var noBody = statusNum === 204 || statusNum === 205 || statusNum === 304;
-            resolve(new Response(noBody ? null : bodyText, respInit));
+            if (noBody) {
+              resolve(new Response(null, respInit));
+              return;
+            }
+            var bodyPayload = '';
+            if (typeof nativeRes.data === 'string' && nativeRes.data.length > 0) {
+              try {
+                var binStr = win.atob(nativeRes.data);
+                var bytes = new Uint8Array(binStr.length);
+                for (var bi = 0; bi < binStr.length; bi++) {
+                  bytes[bi] = binStr.charCodeAt(bi);
+                }
+                bodyPayload = bytes;
+              } catch (_) {
+                bodyPayload = nativeRes.data;
+              }
+            } else if (nativeRes.data !== undefined && nativeRes.data !== null && typeof nativeRes.data !== 'string') {
+              bodyPayload = JSON.stringify(nativeRes.data);
+            }
+            resolve(new Response(bodyPayload, respInit));
           }, function(err) {
             cleanupSig();
             if (settled) { return; }
@@ -641,8 +657,10 @@ export class NativeBridgeScript {
       };
       PatchedXHR.prototype.send = function(body) {
         var self = this;
-        // Delegate binary responseType (arraybuffer/blob) to original XHR so binary payloads are never corrupted
-        if (this._native && (this.responseType === 'arraybuffer' || this.responseType === 'blob')) {
+        // Delegate binary responseType (arraybuffer/blob) OR non-string request bodies
+        // (FormData, Blob, ArrayBuffer, TypedArray, URLSearchParams) to original XHR so binary/multipart payloads are never mangled.
+        var hasNonStringBody = body !== undefined && body !== null && typeof body !== 'string';
+        if (this._native && (this.responseType === 'arraybuffer' || this.responseType === 'blob' || hasNonStringBody)) {
           this._native = false;
           this._orig.open(this._method, this._url, this._async);
           var hks = Object.keys(this._headers);
@@ -683,8 +701,8 @@ export class NativeBridgeScript {
           reqPayload.connectTimeout = this.timeout;
           reqPayload.readTimeout = this.timeout;
         }
-        if (body !== undefined && body !== null) {
-          reqPayload.data = typeof body === 'string' ? body : String(body);
+        if (typeof body === 'string') {
+          reqPayload.data = body;
         }
         cap.Plugins.CapacitorHttp.request(reqPayload).then(function(nativeRes) {
           if (self._reqToken !== myToken) { return; }

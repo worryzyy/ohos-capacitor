@@ -17,6 +17,8 @@ export interface BuildCommandOptions {
   app?: boolean;
   daemon?: boolean;
   dryRun?: boolean;
+  /** Explicitly permit unsigned .app output when build-profile.json5 uses placeholder passwords */
+  allowUnsigned?: boolean;
 }
 
 export interface BuiltArtifact {
@@ -33,6 +35,13 @@ export interface BuildCommandResult {
   args: string[];
   artifacts: BuiltArtifact[];
   warnings: string[];
+}
+
+class BuildSigningError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BuildSigningError";
+  }
 }
 
 function findArtifacts(searchDir: string, ext: ".hap" | ".app"): BuiltArtifact[] {
@@ -104,25 +113,33 @@ export async function cmdBuild(
         (isPasswordPlaceholder(activeSign.material.keyPassword) ||
           isPasswordPlaceholder(activeSign.material.storePassword))
       ) {
-        const resolved = resolveSigningMaterialPasswords(cfg.ohosDir, activeSign.material, process.env);
-        if (!resolved.keyPassword || !resolved.storePassword) {
-          throw new Error(
-            `signingConfig "${activeSign.name}" uses password placeholders, but credentials could not be resolved from OHOS_SIGN_* env or ohos/.signing/${activeSign.material.keyAlias}.credentials.json.`,
-          );
-        }
-        deferredSignConfigName = activeSign.name;
-        originalBuildProfileText = rawText;
         if (task === "assembleApp") {
+          if (!options.allowUnsigned) {
+            throw new BuildSigningError(
+              `signingConfig "${activeSign.name}" uses placeholder passwords, so hvigorw assembleApp cannot sign the .app directly (DevEco encrypted signing ciphertext is required for signed .app). Configure signing via DevEco Studio, or re-run with --allow-unsigned to explicitly produce an unsigned .app.`,
+            );
+          }
           warnings.push(
-            `signingConfig "${activeSign.name}" uses placeholder passwords; hvigorw will produce an unsigned .app (sign externally or configure DevEco encrypted signing ciphertext for signed .app).`,
+            `signingConfig "${activeSign.name}" uses placeholder passwords and --allow-unsigned was specified; hvigorw will produce an unsigned .app.`,
           );
+          deferredSignConfigName = activeSign.name;
+          originalBuildProfileText = rawText;
+        } else {
+          const resolved = resolveSigningMaterialPasswords(cfg.ohosDir, activeSign.material, process.env);
+          if (!resolved.keyPassword || !resolved.storePassword) {
+            throw new BuildSigningError(
+              `signingConfig "${activeSign.name}" uses password placeholders, but credentials could not be resolved from OHOS_SIGN_* env or ohos/.signing/${activeSign.material.keyAlias}.credentials.json.`,
+            );
+          }
+          deferredSignConfigName = activeSign.name;
+          originalBuildProfileText = rawText;
         }
       }
     } catch (err) {
-      if (err instanceof Error && err.message.includes("password placeholders")) {
+      if (err instanceof BuildSigningError) {
         throw err;
       }
-      // ignore parse warning
+      // ignore JSON5 parse warning
     }
   }
 

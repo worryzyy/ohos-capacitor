@@ -100,7 +100,7 @@ export class GeolocationPlugin extends CapacitorPlugin {
       return true;
     }
     if (this.permissions === null) {
-      return this.hasLocationPermission(highAccuracy);
+      return this.hasLocationPermission(false);
     }
     try {
       const requested: Array<string> = highAccuracy ? ['location'] : ['coarseLocation'];
@@ -108,15 +108,18 @@ export class GeolocationPlugin extends CapacitorPlugin {
     } catch (err) {
       Logger.warn('GeolocationPlugin', `Auto permission request warning: ${ErrorUtils.formatError(err as Object)}`);
     }
-    return this.hasLocationPermission(highAccuracy);
+    // Graceful degradation: if user granted APPROXIMATELY_LOCATION only (declined fine LOCATION),
+    // allow proceeding and downgrade to coarse accuracy instead of rejecting PERMISSION_DENIED.
+    return this.hasLocationPermission(false);
   }
 
   private async handleGetCurrentPosition(call: PluginCall): Promise<void> {
-    const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
-    if (!(await this.ensureLocationPermission(highAccuracy))) {
+    const requestedHighAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
+    if (!(await this.ensureLocationPermission(requestedHighAccuracy))) {
       call.reject('Location permission not granted.', 'PERMISSION_DENIED');
       return;
     }
+    const highAccuracy: boolean = requestedHighAccuracy && this.hasLocationPermission(true);
     const rawTimeout: number = call.getDouble('timeout', 10000) ?? 10000;
     const timeoutMs: number = Math.max(1000, Math.min(30000, Math.floor(rawTimeout)));
     const maximumAge: number = Math.max(0, Math.floor(call.getDouble('maximumAge', 0) ?? 0));
@@ -157,8 +160,9 @@ export class GeolocationPlugin extends CapacitorPlugin {
     }
     let mergedHighAccuracy: boolean = false;
     let mergedIntervalSec: number = 3600;
+    const fineGranted: boolean = this.hasLocationPermission(true);
     this.watchers.forEach((entry: GeolocationWatcherEntry) => {
-      if (entry.highAccuracy) {
+      if (entry.highAccuracy && fineGranted) {
         mergedHighAccuracy = true;
       }
       if (entry.intervalSec < mergedIntervalSec) {

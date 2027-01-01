@@ -66,6 +66,7 @@ function isArkUiDslFile(src) {
 // runtime/plugin API bugs (e.g. calling nonexistent methods on PermissionManager or CapacitorBridge).
 const HARMONY_KIT_STUBS = `
 declare type Callback<T> = (data: T) => void;
+declare function canIUse(syscap: string): boolean;
 declare function setTimeout(handler: () => void, timeout?: number): number;
 declare function clearTimeout(id?: number): void;
 declare function setInterval(handler: () => void, timeout?: number): number;
@@ -556,6 +557,7 @@ declare module '@kit.NetworkKit' {
     export interface HttpRequest {
       request(url: string, opts?: HttpRequestOptions): Promise<HttpResponse>;
       requestInStream(url: string, opts?: HttpRequestOptions): Promise<number>;
+      on(type: 'headersReceive', cb: Callback<Object>): void;
       on(type: 'dataReceive', cb: Callback<ArrayBuffer>): void;
       on(type: 'dataEnd', cb: Callback<void>): void;
       on(type: 'dataReceiveProgress', cb: Callback<DataReceiveProgressInfo>): void;
@@ -565,6 +567,54 @@ declare module '@kit.NetworkKit' {
     }
     export function createHttp(): HttpRequest;
   }
+}
+
+declare module '@kit.RemoteCommunicationKit' {
+  export namespace rcp {
+    export type HttpMethod = string;
+    export type RequestHeaders = Record<string, string | Array<string> | undefined>;
+    export type ResponseHeaders = Record<string, string | Array<string> | undefined>;
+    export interface Timeout { connectMs?: number; transferMs?: number; }
+    export interface TransferConfiguration { autoRedirect?: boolean; maxAutoRedirects?: number; timeout?: Timeout; }
+    export interface HttpEventsHandler {
+      onDownloadProgress?: (totalSize: number, transferredSize: number) => void;
+      onUploadProgress?: (totalSize: number, transferredSize: number) => void;
+    }
+    export interface TracingConfiguration { httpEventsHandler?: HttpEventsHandler; }
+    export interface Configuration { transfer?: TransferConfiguration; tracing?: TracingConfiguration; }
+    export interface SessionConfiguration { requestConfiguration?: Configuration; headers?: RequestHeaders; }
+    export interface FileContent { content: ArrayBuffer; }
+    export interface FormFieldFileValue { contentType?: string; remoteFileName?: string; contentOrPath: string | FileContent; }
+    export type MultipartFormFieldValue = string | number | boolean | bigint | FormFieldFileValue;
+    export type MultipartFormFields = Record<string, MultipartFormFieldValue | Array<MultipartFormFieldValue>>;
+    export class MultipartForm { constructor(fields: MultipartFormFields); }
+    export class UploadFromFile { constructor(fileOrPath: string); }
+    export type RequestContent = string | ArrayBuffer | MultipartForm | UploadFromFile;
+    export interface DownloadToFile { kind: 'file'; file: string; keepLocal?: boolean; }
+    export class Request {
+      url: Object;
+      method: HttpMethod;
+      headers?: RequestHeaders;
+      content?: RequestContent;
+      destination?: DownloadToFile;
+      constructor(url: string, method?: HttpMethod, headers?: RequestHeaders, content?: RequestContent);
+    }
+    export interface Response {
+      readonly statusCode: number;
+      readonly headers: ResponseHeaders;
+      readonly effectiveUrl?: Object;
+      readonly body?: ArrayBuffer;
+      toString(): string | null;
+    }
+    export interface Session {
+      fetch(request: Request): Promise<Response>;
+      close(): void;
+    }
+    export function createSession(config?: SessionConfiguration): Session;
+  }
+}
+
+declare module '@kit.NetworkKit' {
   export namespace connection {
     export enum NetBearType { BEARER_CELLULAR = 0, BEARER_WIFI = 1, BEARER_ETHERNET = 3 }
     export enum NetCap { NET_CAPABILITY_INTERNET = 12, NET_CAPABILITY_VALIDATED = 16 }

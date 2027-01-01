@@ -125,7 +125,17 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         return;
       }
 
-      // Phase 1 promotion: a bundle queued via set({ reload: false }) now gets its first boot attempt
+      // Phase 1 promotion: a bundle queued via set({ reload: false }) or reset({ reload: false })
+      if (nextVersion === 'builtin') {
+        this.bridge.localServer.setServerBasePath('');
+        this.activeVersion = 'builtin';
+        this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
+        this.store.putSync(KEY_NEXT_VERSION, '');
+        this.store.putSync(KEY_BOOTING_VERSION, '');
+        this.store.flushSync();
+        Logger.info('LiveUpdatePlugin', 'Applied queued reset to builtin bundle on cold start');
+        return;
+      }
       if (nextVersion.length > 0 && this.isValidVersionId(nextVersion)) {
         const nextDir: string = this.getBundleDir(nextVersion);
         if (this.isSafeBundleSubpath(nextDir) && fs.accessSync(`${nextDir}/index.html`)) {
@@ -523,6 +533,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     let lastPct: number = -1;
     let totalWritten: number = 0;
     let expectedTotalSize: number = -1;
+    let isCompressedResponse: boolean = false;
     let writeErrorMsg: string = '';
     let dataEnded: boolean = false;
     let resolveDataEnd: (() => void) | null = null;
@@ -532,6 +543,20 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     let waitTimerId: number | null = null;
 
     try {
+      req.on('headersReceive', (hdrs: Object) => {
+        if (typeof hdrs === 'object' && hdrs !== null) {
+          const rec: Record<string, Object> = hdrs as Record<string, Object>;
+          const keys: Array<string> = Object.keys(rec);
+          for (let i = 0; i < keys.length; i++) {
+            if (keys[i].toLowerCase() === 'content-encoding') {
+              const v: string = String(rec[keys[i]] ?? '').trim().toLowerCase();
+              if (v.length > 0 && v !== 'identity') {
+                isCompressedResponse = true;
+              }
+            }
+          }
+        }
+      });
       req.on('dataReceive', (chunk: ArrayBuffer) => {
         if (zipClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
           return;
@@ -587,7 +612,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
           clearTimeout(waitTimerId);
           waitTimerId = null;
         }
-        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+        if (timedOut && !dataEnded && (isCompressedResponse || expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
           throw new Error(`Timed out waiting for OTA zip stream dataEnd after ${OTA_READ_TIMEOUT_MS}ms`);
         }
       }
@@ -601,18 +626,29 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       if (statusCode < 200 || statusCode >= 300) {
         throw new Error(`HTTP ${statusCode} downloading zip bundle`);
       }
-      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+      if (!isCompressedResponse && expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
         throw new Error(`Incomplete zip download: received ${totalWritten} of ${expectedTotalSize} bytes`);
       }
 
-      const actual: string = await this.sha256File(zipPath);
-      if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
+      const actual: string = (await this.sha256File(zipPath)).toLowerCase();
+      if (actual !== expectedSha256.toLowerCase()) {
         throw new Error(`Zip SHA-256 mismatch: expected ${expectedSha256}, got ${actual}`);
       }
       if (publicKeyInput.length > 0) {
-        const sigValid: boolean = await this.verifyFileSignature(zipPath, signatureB64, publicKeyInput, verifyAlg);
+        // Cryptographically bind BOTH target version and exact zip SHA-256 so an older signed zip
+        // cannot be replayed under a higher version label (anti-downgrade protection).
+        const sigPayloadObj: Record<string, Object> = {};
+        sigPayloadObj['version'] = version;
+        sigPayloadObj['sha256'] = actual;
+        const canonicalPayload: string = JSON.stringify(sigPayloadObj);
+        const sigValid: boolean = await this.verifyBytesSignature(
+          this.textEncoder.encodeInto(canonicalPayload),
+          signatureB64,
+          publicKeyInput,
+          verifyAlg
+        );
         if (!sigValid) {
-          throw new Error('INVALID_SIGNATURE: OTA zip asymmetric signature verification failed');
+          throw new Error('INVALID_SIGNATURE: OTA zip version-bound asymmetric signature verification failed');
         }
       }
 
@@ -655,6 +691,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         clearTimeout(waitTimerId);
         waitTimerId = null;
       }
+      req.off('headersReceive');
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');
@@ -907,7 +944,14 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   private async handleReload(call: PluginCall): Promise<void> {
     if (this.store !== null && this.bridge !== null) {
       const nextVersion: string = String(this.store.getSync(KEY_NEXT_VERSION, ''));
-      if (nextVersion.length > 0 && this.isValidVersionId(nextVersion)) {
+      if (nextVersion === 'builtin') {
+        this.bridge.localServer.setServerBasePath('');
+        this.activeVersion = 'builtin';
+        this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
+        this.store.putSync(KEY_NEXT_VERSION, '');
+        this.store.putSync(KEY_BOOTING_VERSION, '');
+        await this.store.flush();
+      } else if (nextVersion.length > 0 && this.isValidVersionId(nextVersion)) {
         const bundleDir: string = this.getBundleDir(nextVersion);
         if (this.isSafeBundleSubpath(bundleDir) && fs.accessSync(`${bundleDir}/index.html`)) {
           if (this.bridge.localServer.setServerBasePath(bundleDir)) {
@@ -928,6 +972,16 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
   private async handleReset(call: PluginCall): Promise<void> {
     const shouldReload: boolean = call.getBoolean('reload', true) ?? true;
+    if (!shouldReload) {
+      // Queue reset to builtin for next cold start or explicit reload() so the live page's
+      // currently executing JS chunks do not immediately 404 mid-session.
+      if (this.store !== null) {
+        this.store.putSync(KEY_NEXT_VERSION, 'builtin');
+        await this.store.flush();
+      }
+      call.resolve();
+      return;
+    }
     if (this.bridge !== null) {
       this.bridge.localServer.setServerBasePath('');
     }
@@ -938,7 +992,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       this.store.putSync(KEY_BOOTING_VERSION, '');
       await this.store.flush();
     }
-    if (shouldReload && this.bridge !== null) {
+    if (this.bridge !== null) {
       this.bridge.reload();
     }
     call.resolve();
