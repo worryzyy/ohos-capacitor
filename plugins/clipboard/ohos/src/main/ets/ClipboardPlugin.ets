@@ -73,8 +73,9 @@ export class ClipboardPlugin extends CapacitorPlugin {
       if (imgVal !== undefined) {
         const cleanB64: string = imgVal.includes(',') ? imgVal.split(',')[1] : imgVal;
         const decoded: Uint8Array = this.base64.decodeSync(cleanB64);
-        const arrayBuf: ArrayBuffer = decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength);
-        const imgSource: image.ImageSource = image.createImageSource(arrayBuf);
+        const copyBuf: ArrayBuffer = new ArrayBuffer(decoded.byteLength);
+        new Uint8Array(copyBuf).set(decoded);
+        const imgSource: image.ImageSource = image.createImageSource(copyBuf);
         try {
           const pixelMap: image.PixelMap = await imgSource.createPixelMap();
           try {

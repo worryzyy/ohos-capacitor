@@ -299,11 +299,10 @@ export class FilesystemPlugin extends CapacitorPlugin {
   private writeAllBytes(fd: number, payload: Uint8Array): void {
     let offset: number = 0;
     while (offset < payload.byteLength) {
-      const chunk: ArrayBuffer = payload.buffer.slice(
-        payload.byteOffset + offset,
-        payload.byteOffset + payload.byteLength
-      );
-      const written: number = fileIo.writeSync(fd, chunk);
+      const remaining: Uint8Array = payload.subarray(offset);
+      const copy: Uint8Array = new Uint8Array(remaining.byteLength);
+      copy.set(remaining);
+      const written: number = fileIo.writeSync(fd, copy.buffer);
       if (written <= 0) {
         throw new Error('Short write: unable to write remaining bytes');
       }

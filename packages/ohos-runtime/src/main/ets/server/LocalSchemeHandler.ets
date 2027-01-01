@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo } from '@kit.CoreFileKit';
+import { resourceManager } from '@kit.LocalizationKit';
 import { webview, WebNetErrorList } from '@kit.ArkWeb';
 import { CapacitorConfig } from '../core/CapacitorConfig';
 import { Logger } from '../core/Logger';
@@ -11,9 +12,11 @@ const CAPACITOR_FILE_PREFIX: string = '/_capacitor_file_/';
 const STREAM_CHUNK_BYTES: number = 65536;
 
 interface ResolvedAsset {
-  source: 'rawfile' | 'file';
+  source: 'rawfd' | 'rawfile' | 'file';
   path: string;
   size: number;
+  rawPath?: string;
+  rawFd?: resourceManager.RawFileDescriptor;
   bytes?: Uint8Array;
 }
 
@@ -230,24 +233,39 @@ export class LocalSchemeHandler {
       }
     }
 
-    const mime: MimeResolution = MimeTypes.resolve(asset.path);
-    const rangeHeader: string = this.findHeader(request, 'range');
-    const isHead: boolean = method === 'HEAD';
+    try {
+      const mime: MimeResolution = MimeTypes.resolve(asset.path);
+      const rangeHeader: string = this.findHeader(request, 'range');
+      const isHead: boolean = method === 'HEAD';
 
-    if (rangeHeader.length > 0) {
-      const range: ByteRangeResult = RangeParser.parse(rangeHeader, asset.size);
-      if (range.status === 'unsatisfiable') {
-        this.sendRangeNotSatisfiable(request, handler, range.contentRangeHeader);
-        return;
+      if (rangeHeader.length > 0) {
+        const range: ByteRangeResult = RangeParser.parse(rangeHeader, asset.size);
+        if (range.status === 'unsatisfiable') {
+          this.sendRangeNotSatisfiable(request, handler, range.contentRangeHeader);
+          return;
+        }
+        if (range.status === 'ok') {
+          this.streamAssetResponse(request, handler, 206, 'Partial Content', mime, asset, range.start, range.contentLength, isHead, range);
+          return;
+        }
+        // `range.status === 'ignore'` (e.g. multi-range or non-bytes unit): fall through to 200 OK
       }
-      if (range.status === 'ok') {
-        this.streamAssetResponse(request, handler, 206, 'Partial Content', mime, asset, range.start, range.contentLength, isHead, range);
-        return;
-      }
-      // `range.status === 'ignore'` (e.g. multi-range or non-bytes unit): fall through to 200 OK
+
+      this.streamAssetResponse(request, handler, 200, 'OK', mime, asset, 0, asset.size, isHead, null);
+    } finally {
+      this.releaseAsset(asset);
     }
+  }
 
-    this.streamAssetResponse(request, handler, 200, 'OK', mime, asset, 0, asset.size, isHead, null);
+  private releaseAsset(asset: ResolvedAsset): void {
+    if (asset.source === 'rawfd' && asset.rawPath !== undefined) {
+      try {
+        this.context.resourceManager.closeRawFdSync(asset.rawPath);
+      } catch {
+        // Ignore close errors
+      }
+      asset.rawFd = undefined;
+    }
   }
 
   private resolveSandboxFile(rawSubPath: string): ResolvedAsset | null {
@@ -310,6 +328,23 @@ export class LocalSchemeHandler {
     }
 
     const rawPath: string = `${this.assetBaseDir}/${relPath}`;
+    // Prefer zero-copy streaming via RawFileDescriptor (64 KB constant RAM even for large videos)
+    try {
+      const rawFd: resourceManager.RawFileDescriptor = this.context.resourceManager.getRawFdSync(rawPath);
+      if (rawFd !== undefined && rawFd !== null && typeof rawFd.fd === 'number' && typeof rawFd.length === 'number') {
+        return {
+          source: 'rawfd',
+          path: relPath,
+          size: rawFd.length,
+          rawPath,
+          rawFd
+        };
+      }
+    } catch (fdErr) {
+      if (!(fdErr instanceof TypeError)) {
+        return null;
+      }
+    }
     try {
       const bytes: Uint8Array = this.context.resourceManager.getRawFileContentSync(rawPath);
       return {
@@ -399,6 +434,48 @@ export class LocalSchemeHandler {
       if (isHead || length <= 0) {
         handler.didReceiveResponse(resp);
         handler.didFinish();
+        return;
+      }
+
+      if (asset.source === 'rawfd' && asset.rawFd !== undefined) {
+        const rawFd: resourceManager.RawFileDescriptor = asset.rawFd;
+        let headersSent: boolean = false;
+        try {
+          handler.didReceiveResponse(resp);
+          headersSent = true;
+          let remaining: number = length;
+          let currentOffset: number = offset;
+          while (remaining > 0 && this.inFlightRequests.has(request)) {
+            const chunkLen: number = Math.min(STREAM_CHUNK_BYTES, remaining);
+            const buf: ArrayBuffer = new ArrayBuffer(chunkLen);
+            const readBytes: number = fileIo.readSync(rawFd.fd, buf, {
+              offset: rawFd.offset + currentOffset,
+              length: chunkLen
+            });
+            if (readBytes <= 0) {
+              Logger.warn('LocalSchemeHandler', `Premature EOF streaming rawfile ${asset.path} (${remaining} bytes short)`);
+              handler.didFail(WebNetErrorList.ERR_FAILED);
+              return;
+            }
+            handler.didReceiveResponseBody(readBytes === chunkLen ? buf : buf.slice(0, readBytes));
+            currentOffset += readBytes;
+            remaining -= readBytes;
+          }
+          if (this.inFlightRequests.has(request)) {
+            handler.didFinish();
+          }
+        } catch (rawStreamErr) {
+          Logger.error('LocalSchemeHandler', `RawFD stream failure for ${asset.path}: ${String(rawStreamErr)}`);
+          if (!headersSent) {
+            this.sendSimpleStatus(request, handler, 500, 'Internal Server Error', 'Failed to read rawfile asset');
+          } else if (this.inFlightRequests.has(request)) {
+            try {
+              handler.didFail(WebNetErrorList.ERR_FAILED);
+            } catch {
+              // ignore if already stopped
+            }
+          }
+        }
         return;
       }
 

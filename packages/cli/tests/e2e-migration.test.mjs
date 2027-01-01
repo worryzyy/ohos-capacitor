@@ -26,7 +26,7 @@ test("E2E zero-modification migration: upstream Capacitor 8 app autolinks pure A
             "@capacitor/camera": "^8.0.0",
             "@capacitor/barcode-scanner": "^2.0.0",
             "@capacitor-community/privacy-screen": "^7.0.0",
-            "@capgo/capacitor-updater": "^7.0.0",
+            "@capacitor/file-transfer": "^2.0.0",
           },
         },
         null,
@@ -72,7 +72,7 @@ test("E2E zero-modification migration: upstream Capacitor 8 app autolinks pure A
       "CameraPlugin",
       "BarcodeScannerPlugin",
       "PrivacyScreenPlugin",
-      "LiveUpdatePlugin",
+      "FileTransferPlugin",
     ]) {
       assert.ok(registrySrc.includes(cls), `Expected ${cls} in CapacitorPluginRegistry.ets`);
     }
@@ -89,8 +89,14 @@ test("E2E zero-modification migration: upstream Capacitor 8 app autolinks pure A
     // 5. Verify root build-profile.json5 links all 11 local HAR modules (runtime + 10 plugins)
     const buildProfile = fs.readFileSync(path.join(addRes.ohosDir, "build-profile.json5"), "utf8");
     assert.ok(buildProfile.includes("capacitor_runtime"));
-    assert.ok(buildProfile.includes("cap_live_update"));
+    assert.ok(buildProfile.includes("cap_file_transfer"));
     assert.ok(buildProfile.includes("cap_barcode_scanner"));
+
+    // 6. Verify secure release default: webContentsDebuggingEnabled defaults to false
+    const syncedCapConfig = JSON.parse(
+      fs.readFileSync(path.join(addRes.ohosDir, "entry", "src", "main", "resources", "rawfile", "capacitor.config.json"), "utf8"),
+    );
+    assert.equal(syncedCapConfig.ohos.webContentsDebuggingEnabled, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

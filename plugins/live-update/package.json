@@ -28,9 +28,7 @@
           "className": "LiveUpdatePlugin"
         }
       ],
-      "replaces": [
-        "@capgo/capacitor-updater"
-      ],
+      "replaces": [],
       "permissions": [
         {
           "name": "ohos.permission.INTERNET"

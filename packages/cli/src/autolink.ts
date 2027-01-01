@@ -36,9 +36,7 @@ export const DEFAULT_CAPACITOR_OHOS_ALIASES: Readonly<Record<string, string>> = 
   "@capacitor/local-notifications": "@ohos-capacitor/local-notifications",
   "@capacitor/push-notifications": "@ohos-capacitor/push-notifications",
   "@capacitor/barcode-scanner": "@ohos-capacitor/barcode-scanner",
-  "@capacitor-mlkit/barcode-scanning": "@ohos-capacitor/barcode-scanner",
   "@capacitor/file-transfer": "@ohos-capacitor/file-transfer",
-  "@capgo/capacitor-updater": "@ohos-capacitor/live-update",
 });
 
 export interface DiscoveredOhosPlugin {

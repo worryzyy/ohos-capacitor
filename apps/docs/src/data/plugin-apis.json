@@ -1247,9 +1247,15 @@
             "description": "窗口高度（px / vp）"
           },
           {
+            "name": "cameraDirection",
+            "required": false,
+            "type": "CameraDirection | number | string",
+            "description": "摄像头方向（前置 / 后置）"
+          },
+          {
             "name": "direction",
             "required": false,
-            "type": "CameraDirection | string",
+            "type": "CameraDirection | number | string",
             "description": "配置或返回字段"
           },
           {
@@ -1290,7 +1296,7 @@
           {
             "name": "mediaType",
             "required": false,
-            "type": "\"PHOTO\" | \"VIDEO\" | \"ALL\" | string",
+            "type": "\"PHOTO\" | \"VIDEO\" | \"ALL\" | number | string",
             "description": "配置或返回字段"
           },
           {
@@ -1329,9 +1335,15 @@
             "description": "配置或返回字段"
           },
           {
+            "name": "cameraDirection",
+            "required": false,
+            "type": "CameraDirection | number | string",
+            "description": "摄像头方向（前置 / 后置）"
+          },
+          {
             "name": "direction",
             "required": false,
-            "type": "CameraDirection | string",
+            "type": "CameraDirection | number | string",
             "description": "配置或返回字段"
           },
           {
@@ -1349,8 +1361,43 @@
         ]
       },
       {
+        "name": "MediaMetadata",
+        "fields": [
+          {
+            "name": "format",
+            "required": false,
+            "type": "string",
+            "description": "识别到的条码格式"
+          },
+          {
+            "name": "fileSize",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "resolution",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "duration",
+            "required": false,
+            "type": "number",
+            "description": "显示时长（short / long）"
+          }
+        ]
+      },
+      {
         "name": "MediaResult",
         "fields": [
+          {
+            "name": "type",
+            "required": true,
+            "type": "\"photo\" | \"video\"",
+            "description": "配置或返回字段"
+          },
           {
             "name": "uri",
             "required": true,
@@ -1382,9 +1429,9 @@
             "description": "配置或返回字段"
           },
           {
-            "name": "mediaType",
+            "name": "metadata",
             "required": false,
-            "type": "\"image\" | \"video\"",
+            "type": "MediaMetadata",
             "description": "配置或返回字段"
           },
           {

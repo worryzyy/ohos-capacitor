@@ -66,8 +66,6 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     if (ctx === null || this.bridge === null) {
       return;
     }
-    // Register upstream @capgo/capacitor-updater native plugin name alias
-    this.bridge.registerPluginAlias('CapacitorUpdater', this);
 
     this.nativeVersion = this.resolveNativeAppVersion();
     try {

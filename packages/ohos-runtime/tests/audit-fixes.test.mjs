@@ -455,11 +455,12 @@ test("#2, #3, #4, #5, #23, #24: LiveUpdate hardens path traversal, mandatory sha
     return b;
   };
 
-  // Boot 1: register LiveUpdate -> CapacitorUpdater alias present
+  // Boot 1: LiveUpdate is registered as first-party LiveUpdate (does NOT partially shadow @capgo/capacitor-updater)
   const b1 = makeBridge();
   const lu1 = new liveMod.LiveUpdatePlugin();
   b1.registerPlugin(lu1);
-  assert.ok(b1.getPluginHeaders().some((h) => h.name === "CapacitorUpdater"));
+  assert.ok(b1.getPluginHeaders().some((h) => h.name === "LiveUpdate"));
+  assert.equal(b1.getPluginHeaders().some((h) => h.name === "CapacitorUpdater"), false);
 
   // #3: reject '..' in delete & download
   const delDotDot = [];
@@ -530,6 +531,7 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
   let reminderShouldFail = false;
   let geoOffCount = 0;
 
+  let validReminderInfos = [];
   const env = makeBaseMocks({
     "@kit.ArkData": {
       preferences: {
@@ -545,13 +547,19 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
       reminderAgentManager: {
         ReminderType: { REMINDER_TYPE_TIMER: 0, REMINDER_TYPE_CALENDAR: 1 },
         publishReminder: async (req) => {
-          if (reminderShouldFail) throw new Error("201 permission denied");
+          if (reminderShouldFail) throw { code: 201, message: "Permission denied" };
           publishedReminders.push(req);
-          return 100 + publishedReminders.length;
+          const id = 100 + publishedReminders.length;
+          validReminderInfos.push({ reminderId: id, reminderReq: req });
+          return id;
         },
-        cancelReminder: async (id) => { cancelledReminders.push(id); },
-        cancelAllReminders: async () => {},
-        getValidReminders: async () => publishedReminders,
+        cancelReminder: async (id) => {
+          cancelledReminders.push(id);
+          validReminderInfos = validReminderInfos.filter((r) => r.reminderId !== id);
+        },
+        cancelAllReminders: async () => { validReminderInfos = []; },
+        getValidReminders: async () => validReminderInfos.map((r) => r.reminderReq),
+        getAllValidReminders: async () => validReminderInfos,
       },
     },
     "@kit.NotificationKit": {
@@ -641,15 +649,30 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
   assert.deepEqual(publishedReminders[0].daysOfWeek, [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(publishedReminders[0].wantAgent.pkgName, "com.example.app");
 
-  // every: 'second' and 'two-weeks' schedule reminders instead of immediate publish
-  await ln.invoke("schedule", new rt.PluginCall("ln2", "LocalNotifications", "schedule", {
-    notifications: [
-      { id: 11, title: "Sec", body: "1s", schedule: { every: "second" } },
-      { id: 12, title: "2W", body: "14d", schedule: { every: "two-weeks" } },
-    ],
-  }, () => {}));
-  assert.equal(publishedReminders[1].triggerTimeInSeconds, 1);
-  assert.equal(publishedReminders[2].triggerTimeInSeconds, 14 * 86400);
+  // #7: every: 'second'/'minute'/'hour' explicitly rejected (never silently fires once)
+  const secRes = [];
+  await ln.invoke("schedule", new rt.PluginCall("ln2a", "LocalNotifications", "schedule", {
+    notifications: [{ id: 11, title: "Sec", body: "1s", schedule: { every: "second" } }],
+  }, (r) => secRes.push(r)));
+  assert.equal(secRes[0].success, false);
+  assert.equal(secRes[0].error.code, "OS-PLUG-LNOT-0007");
+
+  // #7: every: 'two-weeks' rejected on API 23, uses repeatInterval on API 26+
+  env.setSdkApiVersion(23);
+  const twoW23 = [];
+  await ln.invoke("schedule", new rt.PluginCall("ln2b", "LocalNotifications", "schedule", {
+    notifications: [{ id: 12, title: "2W", body: "14d", schedule: { every: "two-weeks" } }],
+  }, (r) => twoW23.push(r)));
+  assert.equal(twoW23[0].success, false);
+  assert.equal(twoW23[0].error.code, "OS-PLUG-LNOT-0007");
+
+  env.setSdkApiVersion(26);
+  const twoW26 = [];
+  await ln.invoke("schedule", new rt.PluginCall("ln2c", "LocalNotifications", "schedule", {
+    notifications: [{ id: 12, title: "2W", body: "14d", schedule: { every: "two-weeks" } }],
+  }, (r) => twoW26.push(r)));
+  assert.equal(twoW26[0].success, true);
+  assert.equal(publishedReminders[1].repeatInterval, 14 * 86400);
 
   // #15: removeDeliveredNotifications does NOT cancel pending reminder #10
   await ln.invoke("removeDeliveredNotifications", new rt.PluginCall("ln3", "LocalNotifications", "removeDeliveredNotifications", {
@@ -658,16 +681,18 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
   assert.deepEqual(cancelledNotifications, [10]);
   assert.deepEqual(cancelledReminders, []);
 
-  // #16: pending notifications survive restart via preferences
+  // #8 & #16: getPending survives restart AND prunes fired reminders not in getAllValidReminders()
+  validReminderInfos = validReminderInfos.filter((r) => r.reminderId !== 101); // simulate reminder #10 (id 101) already fired
   const bRestart = new rt.CapacitorBridge(ctx, new rt.CapacitorConfig());
   const lnRestart = new lnMod.LocalNotificationsPlugin();
   bRestart.registerPlugin(lnRestart);
   const pendR = [];
-  lnRestart.invoke("getPending", new rt.PluginCall("ln4", "LocalNotifications", "getPending", {}, (r) => pendR.push(r)));
-  assert.equal(pendR[0].data.notifications.length, 3);
+  await lnRestart.invoke("getPending", new rt.PluginCall("ln4", "LocalNotifications", "getPending", {}, (r) => pendR.push(r)));
+  assert.equal(pendR[0].data.notifications.length, 1);
+  assert.equal(pendR[0].data.notifications[0].id, 12);
   bRestart.destroy();
 
-  // #8: reminderAgent failure rejects explicitly (no silent timer fallback)
+  // #6 & #8: reminderAgent BusinessError formats code+message (never "[object Object]")
   reminderShouldFail = true;
   const failR = [];
   await ln.invoke("schedule", new rt.PluginCall("ln5", "LocalNotifications", "schedule", {
@@ -675,6 +700,147 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
   }, (r) => failR.push(r)));
   assert.equal(failR[0].success, false);
   assert.equal(failR[0].error.code, "OS-PLUG-LNOT-0006");
+  assert.ok(failR[0].error.message.includes("code=201: Permission denied"));
+  assert.equal(failR[0].error.message.includes("[object Object]"), false);
 
   bridge.destroy();
+});
+
+test("#5 & #13: Camera supports cameraDirection/mediaType enums & MediaResult fields; LocalSchemeHandler streams rawfile via RawFD", async () => {
+  const pickedCameraProfiles = [];
+  const pickedGalleryOpts = [];
+  const env = makeBaseMocks({
+    "@kit.CameraKit": {
+      camera: { CameraPosition: { CAMERA_POSITION_BACK: 1, CAMERA_POSITION_FRONT: 2 } },
+      cameraPicker: {
+        PickerMediaType: { PHOTO: "photo", VIDEO: "video" },
+        pick: async (_ctx, types, profile) => {
+          pickedCameraProfiles.push({ types, profile });
+          const isVid = types[0] === "video";
+          return { resultCode: 0, resultUri: isVid ? "file://com.app/data/cache/v.mp4" : "file://com.app/data/cache/p.jpg" };
+        },
+      },
+    },
+    "@kit.MediaLibraryKit": {
+      photoAccessHelper: {
+        PhotoViewMIMETypes: { IMAGE_TYPE: "image/*", VIDEO_TYPE: "video/*", IMAGE_VIDEO_TYPE: "*/*" },
+        PhotoSelectOptions: class {},
+        PhotoViewPicker: class {
+          async select(opts) {
+            pickedGalleryOpts.push(opts);
+            return { photoUris: ["file://com.app/data/cache/clip.mp4"] };
+          }
+        },
+      },
+    },
+    "@kit.ImageKit": { image: {} },
+    "@kit.CoreFileKit": {
+      fileIo: {
+        OpenMode: { READ_ONLY: 0, WRITE_ONLY: 1, READ_WRITE: 2, CREATE: 64, TRUNC: 512 },
+        openSync: () => ({ fd: 7 }),
+        closeSync() {},
+        statSync: () => ({ size: 1234 }),
+        readSync: (_fd, buf, opts) => {
+          const src = Buffer.from("0123456789ABCDEF");
+          const start = (opts?.offset ?? 0) - 100;
+          const len = Math.min(opts?.length ?? buf.byteLength, Math.max(0, src.length - start));
+          new Uint8Array(buf).set(src.subarray(start, start + len));
+          return len;
+        },
+        writeSync: () => 0,
+      },
+      fileUri: { getUriFromPath: (p) => `file://com.app${p}` },
+    },
+  });
+
+  const rt = loadRuntimeExports(env.mocks);
+  const camMod = transpileAndRun(
+    path.join(REPO_ROOT, "plugins/camera/ohos/src/main/ets/CameraPlugin.ets"),
+    { ...env.mocks, "@ohos-capacitor/runtime": rt },
+  );
+  const ctx = { filesDir: "/data/files", cacheDir: "/data/cache", tempDir: "/data/temp" };
+  const bridge = new rt.CapacitorBridge(ctx, new rt.CapacitorConfig());
+  const cam = new camMod.CameraPlugin();
+  bridge.registerPlugin(cam);
+
+  // Front camera via numeric cameraDirection=1
+  const photoRes = [];
+  await cam.invoke("takePhoto", new rt.PluginCall("c1", "Camera", "takePhoto", { cameraDirection: 1, quality: 100 }, (r) => photoRes.push(r)));
+  assert.equal(photoRes[0].success, true);
+  assert.equal(pickedCameraProfiles[0].profile.cameraPosition, 2); // CAMERA_POSITION_FRONT
+  assert.equal(photoRes[0].data.type, "photo");
+  assert.ok(String(photoRes[0].data.webPath).includes("/_capacitor_file_/data/cache/p.jpg"));
+
+  // Gallery video selection via numeric mediaType=1 and default ALL
+  const galRes = [];
+  await cam.invoke("chooseFromGallery", new rt.PluginCall("c2", "Camera", "chooseFromGallery", { mediaType: 1 }, (r) => galRes.push(r)));
+  assert.equal(pickedGalleryOpts[0].MIMEType, "video/*");
+  assert.equal(galRes[0].data.results[0].type, "video");
+
+  await cam.invoke("chooseFromGallery", new rt.PluginCall("c3", "Camera", "chooseFromGallery", {}, () => {}));
+  assert.equal(pickedGalleryOpts[1].MIMEType, "*/*");
+  bridge.destroy();
+
+  // #13: LocalSchemeHandler streams rawfile via getRawFdSync + closeRawFdSync (never reads whole file into RAM)
+  let rawFdClosed = 0;
+  let contentSyncCalled = 0;
+  let attachedHandler = null;
+  const streamEnv = makeBaseMocks({
+    "@kit.CoreFileKit": env.mocks["@kit.CoreFileKit"],
+    "@kit.ArkWeb": {
+      WebNetErrorList: { ERR_FAILED: -2 },
+      webview: {
+        WebSchemeHandler: class {
+          onRequestStart(cb) { this._onStart = cb; }
+          onRequestStop(cb) { this._onStop = cb; }
+        },
+        WebSchemeHandlerResponse: class {
+          setStatus(c) { this.status = c; }
+          setStatusText() {}
+          setMimeType() {}
+          setEncoding() {}
+          setHeaderByName() {}
+        },
+        WebviewController: { customizeSchemes() {}, setWebDebuggingAccess() {} },
+      },
+    },
+  });
+  const streamRt = loadRuntimeExports(streamEnv.mocks);
+  const { LocalSchemeHandler } = transpileAndRun(path.join(ETS_ROOT, "server/LocalSchemeHandler.ets"), streamEnv.mocks);
+  const rawCtx = {
+    filesDir: "/data/files",
+    cacheDir: "/data/cache",
+    tempDir: "/data/temp",
+    resourceManager: {
+      getRawFdSync: (p) => {
+        if (p === "public/video.mp4") return { fd: 7, offset: 100, length: 16 };
+        throw new Error("ENOENT");
+      },
+      closeRawFdSync: () => { rawFdClosed += 1; },
+      getRawFileContentSync: () => { contentSyncCalled += 1; throw new Error("SHOULD_NOT_BE_CALLED"); },
+    },
+  };
+  const cfg = new streamRt.CapacitorConfig();
+  const server = new LocalSchemeHandler(rawCtx, cfg, new streamRt.SecurityPolicy(cfg.scheme, cfg.hostname));
+  server.attachToController({ setWebSchemeHandler(_s, h) { attachedHandler = h; } });
+
+  let status = 0;
+  const chunks = [];
+  const req = {
+    getRequestUrl: () => "capacitor://localhost/video.mp4",
+    getRequestMethod: () => "GET",
+    isMainFrame: () => false,
+    getFrameUrl: () => "capacitor://localhost/",
+    getHeader: () => [{ headerKey: "Range", headerValue: "bytes=4-9" }],
+  };
+  attachedHandler._onStart(req, {
+    didReceiveResponse: (r) => { status = r.status; },
+    didReceiveResponseBody: (b) => { chunks.push(Buffer.from(b)); },
+    didFinish() {},
+  });
+  attachedHandler._onStop(req);
+  assert.equal(status, 206);
+  assert.equal(Buffer.concat(chunks).toString("utf8"), "456789");
+  assert.equal(contentSyncCalled, 0);
+  assert.equal(rawFdClosed, 1);
 });

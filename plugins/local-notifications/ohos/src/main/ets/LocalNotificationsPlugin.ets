@@ -1,6 +1,7 @@
 import { common, Want, wantAgent, WantAgent } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
@@ -51,6 +52,8 @@ interface StoredPendingEntry {
   title: string;
   body: string;
   reminderId: number;
+  triggerAtMs?: number;
+  repeats?: boolean;
   extra?: Record<string, Object>;
 }
 
@@ -136,16 +139,86 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     } catch (err) {
       Logger.warn('LocalNotificationsPlugin', `Failed to parse persisted pending notifications: ${String(err)}`);
     }
-    // Reconcile against OS valid reminders if store has entries
+    // Reconcile against OS valid reminders by exact reminderId so fired one-shot reminders never linger
     if (this.pendingMap.size > 0) {
-      reminderAgentManager.getValidReminders().then((valid: Array<reminderAgentManager.ReminderRequest>) => {
-        if (valid.length === 0 && this.pendingMap.size > 0) {
-          this.pendingMap.clear();
-          this.persistPendingToStore();
-        }
-      }).catch(() => {
+      this.reconcilePendingWithSystem().catch(() => {
         // Keep persisted entries if system query is unavailable
       });
+    }
+  }
+
+  static formatError(err: Object): string {
+    if (err instanceof Error) {
+      return err.message;
+    }
+    if (typeof err === 'object' && err !== null) {
+      const rec: Record<string, Object> = err as Record<string, Object>;
+      const code: Object | undefined = rec['code'];
+      const msg: Object | undefined = rec['message'];
+      if (code !== undefined && msg !== undefined) {
+        return `code=${String(code)}: ${String(msg)}`;
+      }
+      if (code !== undefined) {
+        return `code=${String(code)}`;
+      }
+      if (msg !== undefined) {
+        return String(msg);
+      }
+      try {
+        return JSON.stringify(err);
+      } catch {
+        return String(err);
+      }
+    }
+    return String(err);
+  }
+
+  private async reconcilePendingWithSystem(): Promise<void> {
+    if (this.pendingMap.size === 0) {
+      return;
+    }
+    let changed: boolean = false;
+    try {
+      const allValid: Array<reminderAgentManager.ReminderInfo> = await reminderAgentManager.getAllValidReminders();
+      const validIds: Set<number> = new Set<number>();
+      for (let i = 0; i < allValid.length; i++) {
+        validIds.add(allValid[i].reminderId);
+      }
+      const staleKeys: Array<number> = [];
+      this.pendingMap.forEach((entry: StoredPendingEntry, key: number) => {
+        if (entry.reminderId >= 0 && !validIds.has(entry.reminderId)) {
+          staleKeys.push(key);
+        }
+      });
+      for (let i = 0; i < staleKeys.length; i++) {
+        this.pendingMap.delete(staleKeys[i]);
+        changed = true;
+      }
+    } catch {
+      try {
+        const valid: Array<reminderAgentManager.ReminderRequest> = await reminderAgentManager.getValidReminders();
+        if (valid.length === 0) {
+          this.pendingMap.clear();
+          changed = true;
+        } else {
+          const nowMs: number = Date.now();
+          const expiredKeys: Array<number> = [];
+          this.pendingMap.forEach((entry: StoredPendingEntry, key: number) => {
+            if (entry.repeats !== true && entry.triggerAtMs !== undefined && entry.triggerAtMs <= nowMs) {
+              expiredKeys.push(key);
+            }
+          });
+          for (let i = 0; i < expiredKeys.length; i++) {
+            this.pendingMap.delete(expiredKeys[i]);
+            changed = true;
+          }
+        }
+      } catch {
+        // Ignore if reminder agent query is unavailable
+      }
+    }
+    if (changed) {
+      this.persistPendingToStore();
     }
   }
 
@@ -170,8 +243,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       return this.handleSchedule(call, methodName === 'update');
     }
     if (methodName === 'getPending') {
-      this.resolvePendingList(call);
-      return;
+      return this.handleGetPending(call);
     }
     if (methodName === 'registerActionTypes') {
       const types: Array<LocalActionTypeGroup> | undefined = call.getArray<LocalActionTypeGroup>('types');
@@ -534,6 +606,33 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       return calReminder;
     }
 
+    if (every === 'second' || every === 'minute' || every === 'hour') {
+      throw new Error(
+        `UNSUPPORTED_REPEAT: HarmonyOS reminderAgentManager does not support OS-level repeating for every="${every}". Supported repeating intervals are "day", "week", "month", "year" (and "two-weeks" on API 26+).`
+      );
+    }
+
+    if (every === 'two-weeks') {
+      if (deviceInfo.sdkApiVersion < 26) {
+        throw new Error(
+          `UNSUPPORTED_REPEAT: every="two-weeks" repeating requires HarmonyOS API 26+ (current API ${deviceInfo.sdkApiVersion}).`
+        );
+      }
+      const twoWeeksSec: number = 14 * 24 * 3600;
+      const target: Date = this.resolveTargetDate(schedule);
+      const delaySec: number = Math.max(1, Math.round((target.getTime() - Date.now()) / 1000));
+      const repeatingTimer: reminderAgentManager.ReminderRequestTimer = {
+        reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+        triggerTimeInSeconds: delaySec,
+        repeatInterval: twoWeeksSec,
+        repeatCount: typeof schedule.count === 'number' && schedule.count > 0 ? Math.trunc(schedule.count) : 0,
+        title,
+        content: body,
+        wantAgent: wantInfo
+      };
+      return repeatingTimer;
+    }
+
     const target: Date = this.resolveTargetDate(schedule);
     const delaySec: number = Math.max(1, Math.round((target.getTime() - Date.now()) / 1000));
     const timerReminder: reminderAgentManager.ReminderRequestTimer = {
@@ -598,22 +697,40 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
         try {
           const reminderReq: reminderAgentManager.ReminderRequest = this.buildScheduledReminder(sched, id, title, body);
           const reminderId: number = await reminderAgentManager.publishReminder(reminderReq);
-          this.pendingMap.set(id, { id, title, body, reminderId, extra: item?.extra });
+          const targetDate: Date = this.resolveTargetDate(sched);
+          const isRepeating: boolean = sched.repeats === true ||
+            (typeof sched.every === 'string' && sched.every.length > 0) ||
+            (sched.on !== undefined && (sched.on.weekday !== undefined || sched.on.day !== undefined));
+          this.pendingMap.set(id, {
+            id,
+            title,
+            body,
+            reminderId,
+            triggerAtMs: targetDate.getTime(),
+            repeats: isRepeating,
+            extra: item?.extra
+          });
           this.persistPendingToStore();
         } catch (remErr) {
-          Logger.warn('LocalNotificationsPlugin', `publishReminder(${id}) failed: ${String(remErr)}`);
-          call.reject(
-            `Failed to schedule agent reminder (ensure ohos.permission.PUBLISH_AGENT_REMINDER is declared and notifications are enabled): ${String(remErr)}`,
-            'OS-PLUG-LNOT-0006'
-          );
+          const formattedErr: string = LocalNotificationsPlugin.formatError(remErr as Object);
+          Logger.warn('LocalNotificationsPlugin', `publishReminder(${id}) failed: ${formattedErr}`);
+          if (formattedErr.startsWith('UNSUPPORTED_REPEAT:')) {
+            call.reject(formattedErr.substring('UNSUPPORTED_REPEAT:'.length).trim(), 'OS-PLUG-LNOT-0007');
+          } else {
+            call.reject(
+              `Failed to schedule agent reminder (ensure ohos.permission.PUBLISH_AGENT_REMINDER is declared/approved in Huawei AGC and notifications are enabled): ${formattedErr}`,
+              'OS-PLUG-LNOT-0006'
+            );
+          }
           return;
         }
       } else {
         try {
           await this.publishImmediate(item, id);
         } catch (err) {
-          Logger.warn('LocalNotificationsPlugin', `publish(${id}) failed: ${String(err)}`);
-          call.reject(String(err), 'OS-PLUG-LNOT-0005');
+          const formattedErr: string = LocalNotificationsPlugin.formatError(err as Object);
+          Logger.warn('LocalNotificationsPlugin', `publish(${id}) failed: ${formattedErr}`);
+          call.reject(formattedErr, 'OS-PLUG-LNOT-0005');
           return;
         }
       }
@@ -624,6 +741,11 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     const res: Record<string, Object> = {};
     res['notifications'] = published;
     call.resolve(res);
+  }
+
+  private async handleGetPending(call: PluginCall): Promise<void> {
+    await this.reconcilePendingWithSystem();
+    this.resolvePendingList(call);
   }
 
   private resolvePendingList(call: PluginCall): void {
@@ -755,6 +877,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
   }
 
   private async handleGetByIds(call: PluginCall): Promise<void> {
+    await this.reconcilePendingWithSystem();
     const ids: Array<number> = call.getArray<number>('ids') ?? [];
     const idSet: Set<number> = new Set<number>(ids);
     const list: Array<Record<string, Object>> = [];
@@ -777,7 +900,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     if (state === 'TRIGGERED') {
       return this.handleGetDelivered(call);
     }
-    this.resolvePendingList(call);
+    return this.handleGetPending(call);
   }
 
   private mapImportanceToSlotType(importance: number): notificationManager.SlotType {

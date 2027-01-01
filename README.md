@@ -181,7 +181,7 @@ Built-in `native/card` and `native/video` factories ship ready to use; register 
 npx ohos-cap sign --check
 
 # Option A: Official Huawei AppGallery Connect Provisioning API (real HarmonyOS devices)
-npx ohos-cap sign --agc --client-id <ID> --client-secret <SECRET>
+npx ohos-cap sign --agc --agc-client-id <ID> --agc-client-secret <SECRET>
 
 # Option B: 100% offline OpenHarmony SDK auto-signing (OpenHarmony devices & emulators)
 npx ohos-cap sign --auto --type OpenHarmony
@@ -201,9 +201,9 @@ npx ohos-cap sign --import-from ../other-app/ohos/build-profile.json5
 | Category | Packages (`@ohos-capacitor/*`) | Upstream Drop-in Alias | HarmonyOS Kit |
 | --- | --- | --- | --- |
 | **Core & Storage** | `app`, `device`, `preferences`, `filesystem`, `network`, `keyboard`, `status-bar`, `splash-screen` | `@capacitor/*` | `AbilityKit`, `BasicServicesKit`, `ArkData`, `CoreFileKit`, `NetworkKit`, `IMEKit`, `ArkUI` |
-| **Hardware & System Pickers** | `camera`, `barcode-scanner`, `geolocation`, `haptics`, `clipboard`, `share`, `browser`, `app-launcher` | `@capacitor/*`, `@capacitor-mlkit/barcode-scanning` | `CameraKit` (`cameraPicker`), `MediaLibraryKit`, `ScanKit`, `LocationKit`, `SensorServiceKit`, `ShareKit` |
+| **Hardware & System Pickers** | `camera`, `barcode-scanner`, `geolocation`, `haptics`, `clipboard`, `share`, `browser`, `app-launcher` | `@capacitor/*` | `CameraKit` (`cameraPicker`), `MediaLibraryKit`, `ScanKit`, `LocationKit`, `SensorServiceKit`, `ShareKit` |
 | **Native UI & Notifications** | `dialog`, `toast`, `action-sheet`, `screen-orientation`, `privacy-screen`, `local-notifications`, `push-notifications` | `@capacitor/*`, `@capacitor-community/privacy-screen` | `ArkUI` (`promptAction`, `window`), `NotificationKit`, `PushKit` |
-| **Transfer, OTA & 2in1 PC** | `file-transfer`, `live-update`, `ohos-window` | `@capacitor/file-transfer`, `@capgo/capacitor-updater` | `NetworkKit`, `CryptoArchitectureKit` (SHA-256), `ArkUI` Multi-Window |
+| **Transfer, OTA & 2in1 PC** | `file-transfer`, `live-update`, `ohos-window` | `@capacitor/file-transfer` (`live-update` & `ohos-window` are first-party HarmonyOS plugins) | `NetworkKit`, `CryptoArchitectureKit` (SHA-256), `ArkUI` Multi-Window |
 
 See the full API 12–26 & device-type matrix in [`docs/COMPATIBILITY.md`](./docs/COMPATIBILITY.md).
 

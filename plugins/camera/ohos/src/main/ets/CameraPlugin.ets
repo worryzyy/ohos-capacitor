@@ -384,6 +384,82 @@ export class CameraPlugin extends CapacitorPlugin {
     return result.resultUri;
   }
 
+  private static resolveCameraDirection(call: PluginCall): 'FRONT' | 'REAR' {
+    const data: Record<string, Object> = call.getData();
+    const raw: Object | undefined = data['cameraDirection'] ?? data['direction'];
+    if (typeof raw === 'number') {
+      return raw === 1 ? 'FRONT' : 'REAR';
+    }
+    if (typeof raw === 'string') {
+      const upper: string = raw.trim().toUpperCase();
+      if (upper === 'FRONT' || upper === '1') {
+        return 'FRONT';
+      }
+    }
+    return 'REAR';
+  }
+
+  private static resolveGalleryMediaType(
+    call: PluginCall,
+    defaultMode: 'PHOTO' | 'VIDEO' | 'ALL'
+  ): 'PHOTO' | 'VIDEO' | 'ALL' {
+    const data: Record<string, Object> = call.getData();
+    const raw: Object | undefined = data['mediaType'];
+    if (typeof raw === 'number') {
+      if (raw === 0) {
+        return 'PHOTO';
+      }
+      if (raw === 1) {
+        return 'VIDEO';
+      }
+      if (raw === 2) {
+        return 'ALL';
+      }
+    }
+    if (typeof raw === 'string') {
+      const upper: string = raw.trim().toUpperCase();
+      if (upper === 'VIDEO' || upper === 'VIDEOS' || upper === '1') {
+        return 'VIDEO';
+      }
+      if (upper === 'ALL' || upper === 'BOTH' || upper === 'IMAGE_VIDEO' || upper === 'ALLMEDIA' || upper === '2') {
+        return 'ALL';
+      }
+      if (upper === 'PHOTO' || upper === 'PHOTOS' || upper === 'IMAGE' || upper === 'PICTURE' || upper === '0') {
+        return 'PHOTO';
+      }
+    }
+    return defaultMode;
+  }
+
+  private async buildMediaMetadata(uri: string, format: string, isVideo: boolean): Promise<Record<string, Object>> {
+    const meta: Record<string, Object> = {};
+    meta['format'] = format;
+    let file: fileIo.File | null = null;
+    let imgSource: image.ImageSource | null = null;
+    try {
+      file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
+      const st: fileIo.Stat = fileIo.statSync(file.fd);
+      meta['fileSize'] = st.size;
+      if (!isVideo) {
+        imgSource = image.createImageSource(file.fd);
+        const info: image.ImageInfo = await imgSource.getImageInfo();
+        if (info.size.width > 0 && info.size.height > 0) {
+          meta['resolution'] = `${info.size.width}x${info.size.height}`;
+        }
+      }
+    } catch {
+      // Metadata lookup is best-effort
+    } finally {
+      if (imgSource !== null) {
+        try { await imgSource.release(); } catch { /* ignore */ }
+      }
+      if (file !== null) {
+        try { fileIo.closeSync(file); } catch { /* ignore */ }
+      }
+    }
+    return meta;
+  }
+
   private async handleGetPhoto(call: PluginCall): Promise<void> {
     const uiCtx = this.getUIAbilityContext();
     if (uiCtx === null) {
@@ -393,7 +469,7 @@ export class CameraPlugin extends CapacitorPlugin {
 
     let source: string = (call.getString('source', 'PROMPT') ?? 'PROMPT').toUpperCase();
     const resultType: string = (call.getString('resultType', 'uri') ?? 'uri').toLowerCase();
-    const direction: string = (call.getString('direction', 'REAR') ?? 'REAR').toUpperCase();
+    const direction: 'FRONT' | 'REAR' = CameraPlugin.resolveCameraDirection(call);
     const quality: number = call.getDouble('quality', 90) ?? 90;
     const width: number = Math.max(0, Math.floor(call.getDouble('width', 0) ?? 0));
     const height: number = Math.max(0, Math.floor(call.getDouble('height', 0) ?? 0));
@@ -465,10 +541,12 @@ export class CameraPlugin extends CapacitorPlugin {
 
   /**
    * Capacitor Camera v8.1+ `takePhoto`: captures a photo directly with the system camera.
+   * Accepts both `cameraDirection` (string or CameraDirection enum 0=Rear/1=Front) and legacy `direction`.
    */
   private async handleTakePhoto(call: PluginCall): Promise<void> {
-    const direction: string = (call.getString('direction', 'REAR') ?? 'REAR').toUpperCase();
+    const direction: 'FRONT' | 'REAR' = CameraPlugin.resolveCameraDirection(call);
     const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
     const quality: number = call.getDouble('quality', 90) ?? 90;
     const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
     const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
@@ -483,12 +561,15 @@ export class CameraPlugin extends CapacitorPlugin {
       const needBytes: boolean = resultType === 'base64' || resultType === 'dataurl';
       const processed: ProcessedPhoto = await this.processImageIfNeeded(captured, quality, width, height, needBytes);
       const res: Record<string, Object> = {};
+      res['type'] = 'photo';
       res['uri'] = processed.uri;
       res['path'] = processed.uri;
       res['webPath'] = processed.webPath;
       res['format'] = processed.format;
       res['saved'] = saveToGallery;
-      res['mediaType'] = 'image';
+      if (includeMetadata) {
+        res['metadata'] = await this.buildMediaMetadata(processed.uri, processed.format, false);
+      }
       if (resultType === 'base64' && processed.bytes !== null) {
         res['base64String'] = this.base64.encodeToStringSync(processed.bytes);
       } else if (resultType === 'dataurl' && processed.bytes !== null) {
@@ -503,14 +584,16 @@ export class CameraPlugin extends CapacitorPlugin {
 
   /**
    * Capacitor Camera v8.1+ `chooseFromGallery`: picks images, videos, or both from the system gallery.
+   * Supports both numeric `MediaType` enum (0=Photo, 1=Video, 2=All) and string values; defaults to ALL.
    */
   private async handleChooseFromGallery(call: PluginCall): Promise<void> {
     const allowMultiple: boolean = call.getBoolean('allowMultipleSelection', false) ?? false;
+    const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
     const rawLimit: number = call.getDouble('limit', 0) ?? call.getDouble('maximumImages', 0) ?? 0;
     const maxSelect: number = allowMultiple
       ? (rawLimit <= 0 ? 20 : Math.max(1, Math.min(20, Math.floor(rawLimit))))
       : 1;
-    const mediaTypeStr: string = (call.getString('mediaType', 'PHOTO') ?? 'PHOTO').toUpperCase();
+    const mediaMode: 'PHOTO' | 'VIDEO' | 'ALL' = CameraPlugin.resolveGalleryMediaType(call, 'ALL');
     const quality: number = call.getDouble('quality', 100) ?? 100;
     const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
     const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
@@ -518,9 +601,9 @@ export class CameraPlugin extends CapacitorPlugin {
     try {
       const picker: photoAccessHelper.PhotoViewPicker = new photoAccessHelper.PhotoViewPicker();
       const opts: photoAccessHelper.PhotoSelectOptions = new photoAccessHelper.PhotoSelectOptions();
-      if (mediaTypeStr === 'VIDEO' || mediaTypeStr === 'VIDEOS') {
+      if (mediaMode === 'VIDEO') {
         opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.VIDEO_TYPE;
-      } else if (mediaTypeStr === 'ALL' || mediaTypeStr === 'BOTH' || mediaTypeStr === 'IMAGE_VIDEO') {
+      } else if (mediaMode === 'ALL') {
         opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_VIDEO_TYPE;
       } else {
         opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
@@ -532,12 +615,17 @@ export class CameraPlugin extends CapacitorPlugin {
       const items: Array<Record<string, Object>> = [];
       for (let i = 0; i < uris.length; i++) {
         const processed: ProcessedPhoto = await this.processImageIfNeeded(uris[i], quality, width, height, false);
+        const isVid: boolean = CameraPlugin.isVideoFormat(processed.format);
         const item: Record<string, Object> = {};
+        item['type'] = isVid ? 'video' : 'photo';
         item['uri'] = processed.uri;
         item['path'] = processed.uri;
         item['webPath'] = processed.webPath;
         item['format'] = processed.format;
-        item['mediaType'] = CameraPlugin.isVideoFormat(processed.format) ? 'video' : 'image';
+        item['saved'] = true;
+        if (includeMetadata) {
+          item['metadata'] = await this.buildMediaMetadata(processed.uri, processed.format, isVid);
+        }
         items.push(item);
       }
       const res: Record<string, Object> = {};
@@ -559,8 +647,9 @@ export class CameraPlugin extends CapacitorPlugin {
       call.reject('UIAbilityContext unavailable', 'UNAVAILABLE');
       return;
     }
-    const direction: string = (call.getString('direction', 'REAR') ?? 'REAR').toUpperCase();
+    const direction: 'FRONT' | 'REAR' = CameraPlugin.resolveCameraDirection(call);
     const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
     const maxDuration: number = Math.max(0, Math.floor(call.getDouble('maximumDuration', 0) ?? 0));
 
     try {
@@ -595,12 +684,15 @@ export class CameraPlugin extends CapacitorPlugin {
 
       const webPath: string = this.toWebServeableUri(result.resultUri, 'mp4');
       const res: Record<string, Object> = {};
+      res['type'] = 'video';
       res['uri'] = result.resultUri;
       res['path'] = result.resultUri;
       res['webPath'] = webPath;
       res['format'] = 'mp4';
       res['saved'] = saveToGallery;
-      res['mediaType'] = 'video';
+      if (includeMetadata) {
+        res['metadata'] = await this.buildMediaMetadata(result.resultUri, 'mp4', true);
+      }
       call.resolve(res);
     } catch (err) {
       Logger.warn('CameraPlugin', `recordVideo failed: ${String(err)}`);

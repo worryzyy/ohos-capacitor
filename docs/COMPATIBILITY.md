@@ -47,8 +47,8 @@
 | `screen-orientation` | `@capacitor/screen-orientation` | `@kit.ArkUI` (`display`, `window.setPreferredOrientation`) | None | 12 | ✅ API 26 |
 | `privacy-screen` | `@capacitor-community/privacy-screen` | `@kit.ArkUI` (`window.setWindowPrivacyMode`) | `PRIVACY_WINDOW` | 12 | ✅ API 26 |
 | `app-launcher` | `@capacitor/app-launcher` | `@kit.AbilityKit` (`bundleManager.canOpenLink`, `openLink`) | None | 12 | ✅ API 26 |
-| `local-notifications` | `@capacitor/local-notifications` | `@kit.NotificationKit` (`notificationManager`) | User prompt | 12 | ✅ API 26 |
-| `push-notifications` | `@capacitor/push-notifications` | `@kit.PushKit` (`pushService.getToken`) | `INTERNET` | 12 | ✅ API 26 |
-| `barcode-scanner` | `@capacitor/barcode-scanner`, `@capacitor-mlkit/barcode-scanning` | `@kit.ScanKit` (`scanBarcode.startScanForResult`) | **Zero permission** | 12 | ✅ API 26 |
+| `local-notifications` | `@capacitor/local-notifications` | `@kit.NotificationKit` + `@kit.BackgroundTasksKit` (`reminderAgentManager`) | User prompt + `PUBLISH_AGENT_REMINDER` (scheduled reminders require Huawei AGC agent-reminder capability approval) | 12 | ✅ API 26 |
+| `push-notifications` | `@capacitor/push-notifications` | `@kit.PushKit` (`pushService.getToken`, `receiveMessage`) | `INTERNET` | 12 | ✅ API 26 |
+| `barcode-scanner` | `@capacitor/barcode-scanner` | `@kit.ScanKit` (`scanBarcode.startScanForResult`) | **Zero permission** | 12 | ✅ API 26 |
 | `file-transfer` | `@capacitor/file-transfer` | `@kit.NetworkKit` (`http`) + `@kit.CoreFileKit` (`fileIo`) | `INTERNET` | 12 | ✅ API 26 |
-| `live-update` | `@capgo/capacitor-updater` | `@kit.NetworkKit` + `@kit.CryptoArchitectureKit` (SHA-256) + `@kit.ArkData` + `LocalSchemeHandler` | `INTERNET` | 12 | ✅ API 26 |
+| `live-update` | *(First-party HarmonyOS OTA)* | `@kit.NetworkKit` + `@kit.CryptoArchitectureKit` (SHA-256) + `@kit.ArkData` + `LocalSchemeHandler` | `INTERNET` | 12 | ✅ API 26 |

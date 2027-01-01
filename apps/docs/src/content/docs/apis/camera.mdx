@@ -123,7 +123,8 @@ npx ohos-cap sync
 | `targetHeight` | `number` | 否 | 配置或返回字段 |
 | `width` | `number` | 否 | 窗口宽度（px / vp） |
 | `height` | `number` | 否 | 窗口高度（px / vp） |
-| `direction` | `CameraDirection \| string` | 否 | 配置或返回字段 |
+| `cameraDirection` | `CameraDirection \| number \| string` | 否 | 摄像头方向（前置 / 后置） |
+| `direction` | `CameraDirection \| number \| string` | 否 | 配置或返回字段 |
 | `saveToGallery` | `boolean` | 否 | 配置或返回字段 |
 | `resultType` | `CameraResultType \| string` | 否 | 配置或返回字段 |
 | `includeMetadata` | `boolean` | 否 | 配置或返回字段 |
@@ -134,7 +135,7 @@ npx ohos-cap sync
 | :--- | :--- | :---: | :--- |
 | `quality` | `number` | 否 | 配置或返回字段 |
 | `allowMultipleSelection` | `boolean` | 否 | 配置或返回字段 |
-| `mediaType` | `"PHOTO" \| "VIDEO" \| "ALL" \| string` | 否 | 配置或返回字段 |
+| `mediaType` | `"PHOTO" \| "VIDEO" \| "ALL" \| number \| string` | 否 | 配置或返回字段 |
 | `limit` | `number` | 否 | 配置或返回字段 |
 | `targetWidth` | `number` | 否 | 配置或返回字段 |
 | `targetHeight` | `number` | 否 | 配置或返回字段 |
@@ -145,20 +146,31 @@ npx ohos-cap sync
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
 | `maximumDuration` | `number` | 否 | 配置或返回字段 |
-| `direction` | `CameraDirection \| string` | 否 | 配置或返回字段 |
+| `cameraDirection` | `CameraDirection \| number \| string` | 否 | 摄像头方向（前置 / 后置） |
+| `direction` | `CameraDirection \| number \| string` | 否 | 配置或返回字段 |
 | `saveToGallery` | `boolean` | 否 | 配置或返回字段 |
 | `includeMetadata` | `boolean` | 否 | 配置或返回字段 |
+
+### `MediaMetadata`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `format` | `string` | 否 | 识别到的条码格式 |
+| `fileSize` | `number` | 否 | 配置或返回字段 |
+| `resolution` | `string` | 否 | 配置或返回字段 |
+| `duration` | `number` | 否 | 显示时长（short / long） |
 
 ### `MediaResult`
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
+| `type` | `"photo" \| "video"` | 是 | 配置或返回字段 |
 | `uri` | `string` | 是 | 配置或返回字段 |
 | `path` | `string` | 否 | 沙箱内文件路径 |
 | `webPath` | `string` | 否 | 配置或返回字段 |
 | `format` | `string` | 是 | 识别到的条码格式 |
 | `saved` | `boolean` | 否 | 配置或返回字段 |
-| `mediaType` | `"image" \| "video"` | 否 | 配置或返回字段 |
+| `metadata` | `MediaMetadata` | 否 | 配置或返回字段 |
 | `base64String` | `string` | 否 | 配置或返回字段 |
 | `dataUrl` | `string` | 否 | 配置或返回字段 |
 
@@ -304,7 +316,8 @@ export interface TakePhotoOptions {
   targetHeight?: number;
   width?: number;
   height?: number;
-  direction?: CameraDirection | string;
+  cameraDirection?: CameraDirection | number | string;
+  direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
   resultType?: CameraResultType | string;
   includeMetadata?: boolean;
@@ -313,7 +326,7 @@ export interface TakePhotoOptions {
 export interface ChooseFromGalleryOptions {
   quality?: number;
   allowMultipleSelection?: boolean;
-  mediaType?: "PHOTO" | "VIDEO" | "ALL" | string;
+  mediaType?: "PHOTO" | "VIDEO" | "ALL" | number | string;
   limit?: number;
   targetWidth?: number;
   targetHeight?: number;
@@ -322,18 +335,27 @@ export interface ChooseFromGalleryOptions {
 
 export interface RecordVideoOptions {
   maximumDuration?: number;
-  direction?: CameraDirection | string;
+  cameraDirection?: CameraDirection | number | string;
+  direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
   includeMetadata?: boolean;
 }
 
+export interface MediaMetadata {
+  format?: string;
+  fileSize?: number;
+  resolution?: string;
+  duration?: number;
+}
+
 export interface MediaResult {
+  type: "photo" | "video";
   uri: string;
   path?: string;
   webPath?: string;
   format: string;
   saved?: boolean;
-  mediaType?: "image" | "video";
+  metadata?: MediaMetadata;
   base64String?: string;
   dataUrl?: string;
 }

@@ -29,8 +29,46 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run full workspace check (typecheck + build + unit & e2e migration tests)
+      - name: Run full workspace check (typecheck + build + ArkTS/permission check + unit & e2e tests)
         run: pnpm run check
 
       - name: Run npm & OHPM release readiness check
         run: pnpm run release:check
+
+  hvigor-arkts-build:
+    name: Real HarmonyOS hvigorw ArkTS Compile (optional Command Line Tools)
+    runs-on: ubuntu-latest
+    if: ${{ vars.OHOS_CMDLINE_TOOLS_URL != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies & build CLI/apps
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Download & extract HarmonyOS Command Line Tools (Linux)
+        env:
+          TOOLS_URL: ${{ vars.OHOS_CMDLINE_TOOLS_URL }}
+        run: |
+          mkdir -p "$HOME/ohos-cmdline-tools"
+          curl -fsSL "$TOOLS_URL" -o /tmp/ohos-cmdline-tools.zip
+          unzip -q /tmp/ohos-cmdline-tools.zip -d "$HOME/ohos-cmdline-tools"
+          echo "DEVECO_SDK_HOME=$HOME/ohos-cmdline-tools/command-line-tools/sdk" >> "$GITHUB_ENV"
+          echo "$HOME/ohos-cmdline-tools/command-line-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Sync & compile all 28 HarmonyOS ArkTS modules via hvigorw
+        run: |
+          node packages/cli/dist/bin.js add --cwd apps/ionic-react --force
+          node packages/cli/dist/bin.js sync --cwd apps/ionic-react
+          node packages/cli/dist/bin.js build --mode debug --cwd apps/ionic-react

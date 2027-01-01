@@ -16,7 +16,7 @@ export class CameraWeb implements CameraPlugin {
     return { format: "jpeg", saved: false, webPath: "" };
   }
   async takePhoto(_options?: TakePhotoOptions): Promise<MediaResult> {
-    return { uri: "", format: "jpeg", saved: false, webPath: "", mediaType: "image" };
+    return { type: "photo", uri: "", format: "jpeg", saved: false, webPath: "" };
   }
   async chooseFromGallery(_options?: ChooseFromGalleryOptions): Promise<MediaResults> {
     return { results: [], photos: [] };

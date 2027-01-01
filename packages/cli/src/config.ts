@@ -233,7 +233,7 @@ export function resolveConfigObject(
     runtimeOS,
     scheme,
     hostname,
-    webContentsDebuggingEnabled: ohos.webContentsDebuggingEnabled ?? true,
+    webContentsDebuggingEnabled: ohos.webContentsDebuggingEnabled ?? false,
     keyboardAvoidMode,
     server,
     plugins: rawInput.plugins ?? {},

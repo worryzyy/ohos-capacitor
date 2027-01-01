@@ -104,7 +104,8 @@ export interface TakePhotoOptions {
   targetHeight?: number;
   width?: number;
   height?: number;
-  direction?: CameraDirection | string;
+  cameraDirection?: CameraDirection | number | string;
+  direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
   resultType?: CameraResultType | string;
   includeMetadata?: boolean;
@@ -113,7 +114,7 @@ export interface TakePhotoOptions {
 export interface ChooseFromGalleryOptions {
   quality?: number;
   allowMultipleSelection?: boolean;
-  mediaType?: "PHOTO" | "VIDEO" | "ALL" | string;
+  mediaType?: "PHOTO" | "VIDEO" | "ALL" | number | string;
   limit?: number;
   targetWidth?: number;
   targetHeight?: number;
@@ -122,18 +123,27 @@ export interface ChooseFromGalleryOptions {
 
 export interface RecordVideoOptions {
   maximumDuration?: number;
-  direction?: CameraDirection | string;
+  cameraDirection?: CameraDirection | number | string;
+  direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
   includeMetadata?: boolean;
 }
 
+export interface MediaMetadata {
+  format?: string;
+  fileSize?: number;
+  resolution?: string;
+  duration?: number;
+}
+
 export interface MediaResult {
+  type: "photo" | "video";
   uri: string;
   path?: string;
   webPath?: string;
   format: string;
   saved?: boolean;
-  mediaType?: "image" | "video";
+  metadata?: MediaMetadata;
   base64String?: string;
   dataUrl?: string;
 }
