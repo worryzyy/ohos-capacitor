@@ -80,7 +80,14 @@ declare module '@kit.AbilityKit' {
     entities?: Array<string>;
     uri?: string;
     type?: string;
+    flags?: number;
     parameters?: Record<string, Object>;
+  }
+  export namespace wantConstant {
+    export enum Flags {
+      FLAG_AUTH_READ_URI_PERMISSION = 0x00000001,
+      FLAG_AUTH_WRITE_URI_PERMISSION = 0x00000002
+    }
   }
   export interface Configuration {
     colorMode?: number;
@@ -440,6 +447,7 @@ declare module '@kit.CoreFileKit' {
     export function rmdirSync(path: string): void;
     export function unlinkSync(path: string): void;
     export function renameSync(oldPath: string, newPath: string): void;
+    export function copyFile(src: string | number, dst: string | number): Promise<void>;
     export function copyFileSync(src: string, dst: string): void;
     export function copyDirSync(src: string, dst: string, mode?: number): void;
     export function listFileSync(path: string): Array<string>;

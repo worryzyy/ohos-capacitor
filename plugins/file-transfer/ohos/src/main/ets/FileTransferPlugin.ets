@@ -6,7 +6,6 @@ import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } fro
 const PROGRESS_THROTTLE_MS: number = 100;
 const MAX_TRANSFER_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
 const MAX_RAW_UPLOAD_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard for non-multipart in-memory body
-const DATA_END_GRACE_MS: number = 2000;
 
 /**
  * 1:1 Pure ArkTS `@ohos-capacitor/file-transfer` plugin (official `@capacitor/file-transfer` v8 parity).
@@ -189,10 +188,12 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const emitProgress: boolean = call.getBoolean('progress', false) ?? false;
     const methodStr: string = (call.getString('method', 'GET') ?? 'GET').toUpperCase();
 
+    const connectTimeout: number = call.getInt('connectTimeout', 60000) ?? 60000;
+    const readTimeout: number = call.getInt('readTimeout', 60000) ?? 60000;
     const reqOptions: http.HttpRequestOptions = {
       header: headers,
-      connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-      readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
+      connectTimeout,
+      readTimeout,
       maxLimit: MAX_TRANSFER_LIMIT_BYTES
     };
     if (!this.applyMethodOption(reqOptions, methodStr)) {
@@ -210,17 +211,25 @@ export class FileTransferPlugin extends CapacitorPlugin {
     let fileClosed: boolean = false;
     let lastProgressTs: number = 0;
     let totalWritten: number = 0;
+    let expectedTotalSize: number = -1;
+    let writeErrorMsg: string = '';
     let dataEnded: boolean = false;
     let resolveDataEnd: (() => void) | null = null;
     const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
       resolveDataEnd = resolve;
     });
+    let waitTimerId: number | null = null;
 
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (!fileClosed && chunk.byteLength > 0) {
+        if (fileClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
+          return;
+        }
+        try {
           fs.writeSync(file.fd, chunk);
           totalWritten += chunk.byteLength;
+        } catch (wErr) {
+          writeErrorMsg = String(wErr);
         }
       });
       req.on('dataEnd', () => {
@@ -231,8 +240,11 @@ export class FileTransferPlugin extends CapacitorPlugin {
         }
       });
 
-      if (emitProgress) {
-        req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+      req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+        if (info.totalSize > 0) {
+          expectedTotalSize = info.totalSize;
+        }
+        if (emitProgress) {
           const now: number = Date.now();
           const complete: boolean = info.totalSize > 0 && info.receiveSize >= info.totalSize;
           if (complete || now - lastProgressTs >= PROGRESS_THROTTLE_MS) {
@@ -245,20 +257,34 @@ export class FileTransferPlugin extends CapacitorPlugin {
             ev['lengthComputable'] = info.totalSize > 0;
             this.notifyListeners('progress', ev);
           }
-        });
-      }
+        }
+      });
 
       const statusCode: number = await req.requestInStream(url, reqOptions);
 
       if (!dataEnded) {
+        let timedOut: boolean = false;
+        const waitMs: number = Math.max(5000, readTimeout);
         await Promise.race([
           dataEndPromise,
           new Promise<void>((resolve: () => void) => {
-            setTimeout(() => {
+            waitTimerId = setTimeout(() => {
+              waitTimerId = null;
+              timedOut = true;
               resolve();
-            }, DATA_END_GRACE_MS);
+            }, waitMs);
           })
         ]);
+        if (waitTimerId !== null) {
+          clearTimeout(waitTimerId);
+          waitTimerId = null;
+        }
+        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+          throw new Error(`Timed out waiting for stream dataEnd after ${waitMs}ms`);
+        }
+      }
+      if (writeErrorMsg.length > 0) {
+        throw new Error(writeErrorMsg);
       }
 
       fs.closeSync(file);
@@ -272,6 +298,11 @@ export class FileTransferPlugin extends CapacitorPlugin {
       if (statusCode < 200 || statusCode >= 300) {
         try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
         call.reject(`Server responded with HTTP ${statusCode}`, 'OS-PLUG-FLTR-0010');
+        return;
+      }
+      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+        try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
+        call.reject(`Incomplete download: received ${totalWritten} of ${expectedTotalSize} bytes`, 'OS-PLUG-FLTR-0008');
         return;
       }
 
@@ -307,6 +338,10 @@ export class FileTransferPlugin extends CapacitorPlugin {
       Logger.warn('FileTransferPlugin', `downloadFile failed: ${String(err)}`);
       call.reject(String(err), 'OS-PLUG-FLTR-0008');
     } finally {
+      if (waitTimerId !== null) {
+        clearTimeout(waitTimerId);
+        waitTimerId = null;
+      }
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');

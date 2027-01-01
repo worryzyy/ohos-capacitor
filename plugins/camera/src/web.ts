@@ -1,14 +1,15 @@
-import type {
-  CameraPermissionStatus,
-  CameraPlugin,
-  ChooseFromGalleryOptions,
-  GalleryPhotos,
-  ImageOptions,
-  MediaResult,
-  MediaResults,
-  Photo,
-  RecordVideoOptions,
-  TakePhotoOptions,
+import {
+  MediaType,
+  type CameraPermissionStatus,
+  type CameraPlugin,
+  type ChooseFromGalleryOptions,
+  type GalleryPhotos,
+  type ImageOptions,
+  type MediaResult,
+  type MediaResults,
+  type Photo,
+  type RecordVideoOptions,
+  type TakePhotoOptions,
 } from "./definitions.js";
 
 export class CameraWeb implements CameraPlugin {
@@ -16,7 +17,7 @@ export class CameraWeb implements CameraPlugin {
     return { format: "jpeg", saved: false, webPath: "" };
   }
   async takePhoto(_options?: TakePhotoOptions): Promise<MediaResult> {
-    return { type: "photo", uri: "", format: "jpeg", saved: false, webPath: "" };
+    return { type: MediaType.Photo, uri: "", format: "jpeg", saved: false, webPath: "" };
   }
   async chooseFromGallery(_options?: ChooseFromGalleryOptions): Promise<MediaResults> {
     return { results: [], photos: [] };

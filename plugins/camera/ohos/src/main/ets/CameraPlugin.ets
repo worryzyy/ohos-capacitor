@@ -1,4 +1,4 @@
-import { Want } from '@kit.AbilityKit';
+import { Want, wantConstant } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { promptAction } from '@kit.ArkUI';
 import { camera, cameraPicker } from '@kit.CameraKit';
@@ -8,6 +8,10 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const MAX_PHOTO_BYTES: number = 16 * 1024 * 1024; // 16 MB OOM guard for base64/dataUrl encoding
+const MAX_STAGE_COPY_BYTES: number = 100 * 1024 * 1024; // 100 MB guard for async cache staging
+const MAX_CACHED_STAGED_FILES: number = 24;
+const MEDIA_TYPE_PHOTO: number = 0;
+const MEDIA_TYPE_VIDEO: number = 1;
 
 interface ProcessedPhoto {
   uri: string;
@@ -102,11 +106,52 @@ export class CameraPlugin extends CapacitorPlugin {
     return roots;
   }
 
+  private pruneStagedCache(cacheDir: string): void {
+    try {
+      const entries: Array<string> = fileIo.listFileSync(cacheDir);
+      const staged: Array<string> = [];
+      for (let i = 0; i < entries.length; i++) {
+        const name: string = entries[i];
+        if (name.startsWith('cap_media_') || name.startsWith('cap_photo_')) {
+          staged.push(name);
+        }
+      }
+      if (staged.length <= MAX_CACHED_STAGED_FILES) {
+        return;
+      }
+      staged.sort();
+      const toRemove: number = staged.length - MAX_CACHED_STAGED_FILES;
+      for (let i = 0; i < toRemove; i++) {
+        try {
+          fileIo.unlinkSync(`${cacheDir}/${staged[i]}`);
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore cache cleanup failures
+    }
+  }
+
+  private safeUnlink(filePath: string): void {
+    if (filePath.length === 0) {
+      return;
+    }
+    try {
+      if (fileIo.accessSync(filePath)) {
+        fileIo.unlinkSync(filePath);
+      }
+    } catch {
+      // ignore cleanup error
+    }
+  }
+
   /**
    * Ensures a media URI (which may be an external `file://media/Photo/...` picker URI) is accessible
    * inside app sandbox so `LocalSchemeHandler`'s `/_capacitor_file_/` can serve it to ArkWeb.
+   * Uses async `fileIo.copyFile(srcFd, dstFd)` off the main thread with size cap and cache pruning.
    */
-  private toWebServeableUri(rawUri: string, format: string): string {
+  private async toWebServeableUri(rawUri: string, format: string): Promise<string> {
     const ctx = this.getContext();
     if (ctx === null || rawUri.length === 0) {
       return rawUri;
@@ -116,7 +161,6 @@ export class CameraPlugin extends CapacitorPlugin {
     if (plainPath.startsWith('/') && SecurityPolicy.isWithinAllowedRoots(plainPath, roots)) {
       return this.bridge !== null ? this.bridge.convertFileSrc(plainPath) : rawUri;
     }
-    // Copy external picker URI into sandbox cacheDir so LocalSchemeHandler can serve it
     this.mediaSeq += 1;
     const ext: string = format.length > 0 ? format : 'jpg';
     const destPath: string = `${ctx.cacheDir}/cap_media_${Date.now()}_${this.mediaSeq}.${ext}`;
@@ -124,21 +168,20 @@ export class CameraPlugin extends CapacitorPlugin {
     let dstFile: fileIo.File | null = null;
     try {
       srcFile = fileIo.openSync(rawUri, fileIo.OpenMode.READ_ONLY);
+      const st: fileIo.Stat = fileIo.statSync(srcFile.fd);
+      if (st.size > MAX_STAGE_COPY_BYTES) {
+        Logger.warn('CameraPlugin', `Media file (${st.size} bytes) exceeds ${MAX_STAGE_COPY_BYTES} byte webPath staging cap`);
+        return rawUri;
+      }
       dstFile = fileIo.openSync(
         destPath,
         fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC
       );
-      const buf: ArrayBuffer = new ArrayBuffer(65536);
-      while (true) {
-        const n: number = fileIo.readSync(srcFile.fd, buf);
-        if (n <= 0) {
-          break;
-        }
-        const chunk: ArrayBuffer = n === buf.byteLength ? buf : buf.slice(0, n);
-        fileIo.writeSync(dstFile.fd, chunk);
-      }
+      await fileIo.copyFile(srcFile.fd, dstFile.fd);
+      this.pruneStagedCache(ctx.cacheDir);
       return this.bridge !== null ? this.bridge.convertFileSrc(destPath) : fileUri.getUriFromPath(destPath);
     } catch (err) {
+      this.safeUnlink(destPath);
       Logger.warn('CameraPlugin', `Failed to stage media URI to cache for webPath: ${String(err)}`);
       return this.bridge !== null ? this.bridge.convertFileSrc(rawUri) : rawUri;
     } finally {
@@ -262,7 +305,7 @@ export class CameraPlugin extends CapacitorPlugin {
     if (!shouldTransform) {
       return {
         uri,
-        webPath: needBytes ? '' : this.toWebServeableUri(uri, origFormat),
+        webPath: needBytes ? '' : await this.toWebServeableUri(uri, origFormat),
         format: origFormat,
         bytes: needBytes ? this.readUriBytes(uri) : null
       };
@@ -329,7 +372,7 @@ export class CameraPlugin extends CapacitorPlugin {
       Logger.warn('CameraPlugin', `ImageKit transform fallback to original: ${String(err)}`);
       return {
         uri,
-        webPath: needBytes ? '' : this.toWebServeableUri(uri, origFormat),
+        webPath: needBytes ? '' : await this.toWebServeableUri(uri, origFormat),
         format: origFormat,
         bytes: needBytes ? this.readUriBytes(uri) : null
       };
@@ -351,7 +394,8 @@ export class CameraPlugin extends CapacitorPlugin {
 
   private async capturePhotoFromCamera(
     direction: string,
-    saveToGallery: boolean
+    saveToGallery: boolean,
+    isPersistent: boolean = false
   ): Promise<string | null> {
     const uiCtx = this.getUIAbilityContext();
     if (uiCtx === null) {
@@ -362,26 +406,34 @@ export class CameraPlugin extends CapacitorPlugin {
         ? camera.CameraPosition.CAMERA_POSITION_FRONT
         : camera.CameraPosition.CAMERA_POSITION_BACK
     };
+    let preCreatedPath: string = '';
     if (!saveToGallery) {
       this.mediaSeq += 1;
-      const sandboxPath: string = `${uiCtx.cacheDir}/cap_cam_${Date.now()}_${this.mediaSeq}.jpg`;
+      const baseDir: string = isPersistent ? uiCtx.filesDir : uiCtx.cacheDir;
+      preCreatedPath = `${baseDir}/cap_cam_${Date.now()}_${this.mediaSeq}.jpg`;
       const touchFile: fileIo.File = fileIo.openSync(
-        sandboxPath,
+        preCreatedPath,
         fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
       );
       fileIo.closeSync(touchFile);
-      profile.saveUri = fileUri.getUriFromPath(sandboxPath);
+      profile.saveUri = fileUri.getUriFromPath(preCreatedPath);
     }
 
-    const result: cameraPicker.PickerResult = await cameraPicker.pick(
-      uiCtx,
-      [cameraPicker.PickerMediaType.PHOTO],
-      profile
-    );
-    if (result.resultCode !== 0 || result.resultUri.length === 0) {
-      return null;
+    try {
+      const result: cameraPicker.PickerResult = await cameraPicker.pick(
+        uiCtx,
+        [cameraPicker.PickerMediaType.PHOTO],
+        profile
+      );
+      if (result.resultCode !== 0 || result.resultUri.length === 0) {
+        this.safeUnlink(preCreatedPath);
+        return null;
+      }
+      return result.resultUri;
+    } catch (err) {
+      this.safeUnlink(preCreatedPath);
+      throw err instanceof Error ? err : new Error(String(err));
     }
-    return result.resultUri;
   }
 
   private static resolveCameraDirection(call: PluginCall): 'FRONT' | 'REAR' {
@@ -439,7 +491,7 @@ export class CameraPlugin extends CapacitorPlugin {
     try {
       file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
       const st: fileIo.Stat = fileIo.statSync(file.fd);
-      meta['fileSize'] = st.size;
+      meta['size'] = st.size;
       if (!isVideo) {
         imgSource = image.createImageSource(file.fd);
         const info: image.ImageInfo = await imgSource.getImageInfo();
@@ -546,14 +598,17 @@ export class CameraPlugin extends CapacitorPlugin {
   private async handleTakePhoto(call: PluginCall): Promise<void> {
     const direction: 'FRONT' | 'REAR' = CameraPlugin.resolveCameraDirection(call);
     const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const isPersistent: boolean = call.getBoolean('isPersistent', true) ?? true;
     const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
-    const quality: number = call.getDouble('quality', 90) ?? 90;
-    const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
-    const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
+    const quality: number = call.getDouble('quality', 100) ?? 100;
+    const rawW: number | undefined = call.getDouble('targetWidth') ?? call.getDouble('width');
+    const rawH: number | undefined = call.getDouble('targetHeight') ?? call.getDouble('height');
+    const width: number = rawW !== undefined ? Math.max(0, Math.floor(rawW)) : 0;
+    const height: number = rawH !== undefined ? Math.max(0, Math.floor(rawH)) : 0;
     const resultType: string = (call.getString('resultType', 'uri') ?? 'uri').toLowerCase();
 
     try {
-      const captured: string | null = await this.capturePhotoFromCamera(direction, saveToGallery);
+      const captured: string | null = await this.capturePhotoFromCamera(direction, saveToGallery, isPersistent);
       if (captured === null) {
         call.reject('User cancelled camera capture', 'CANCELLED');
         return;
@@ -561,7 +616,7 @@ export class CameraPlugin extends CapacitorPlugin {
       const needBytes: boolean = resultType === 'base64' || resultType === 'dataurl';
       const processed: ProcessedPhoto = await this.processImageIfNeeded(captured, quality, width, height, needBytes);
       const res: Record<string, Object> = {};
-      res['type'] = 'photo';
+      res['type'] = MEDIA_TYPE_PHOTO;
       res['uri'] = processed.uri;
       res['path'] = processed.uri;
       res['webPath'] = processed.webPath;
@@ -584,19 +639,22 @@ export class CameraPlugin extends CapacitorPlugin {
 
   /**
    * Capacitor Camera v8.1+ `chooseFromGallery`: picks images, videos, or both from the system gallery.
-   * Supports both numeric `MediaType` enum (0=Photo, 1=Video, 2=All) and string values; defaults to ALL.
+   * Supports both numeric `MediaTypeSelection` enum (0=Photo, 1=Video, 2=All) and string values.
    */
   private async handleChooseFromGallery(call: PluginCall): Promise<void> {
     const allowMultiple: boolean = call.getBoolean('allowMultipleSelection', false) ?? false;
     const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
-    const rawLimit: number = call.getDouble('limit', 0) ?? call.getDouble('maximumImages', 0) ?? 0;
+    const rawLimitVal: number | undefined = call.getDouble('limit') ?? call.getDouble('maximumImages');
+    const rawLimit: number = rawLimitVal ?? 0;
     const maxSelect: number = allowMultiple
       ? (rawLimit <= 0 ? 20 : Math.max(1, Math.min(20, Math.floor(rawLimit))))
       : 1;
     const mediaMode: 'PHOTO' | 'VIDEO' | 'ALL' = CameraPlugin.resolveGalleryMediaType(call, 'ALL');
     const quality: number = call.getDouble('quality', 100) ?? 100;
-    const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
-    const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
+    const rawW: number | undefined = call.getDouble('targetWidth') ?? call.getDouble('width');
+    const rawH: number | undefined = call.getDouble('targetHeight') ?? call.getDouble('height');
+    const width: number = rawW !== undefined ? Math.max(0, Math.floor(rawW)) : 0;
+    const height: number = rawH !== undefined ? Math.max(0, Math.floor(rawH)) : 0;
 
     try {
       const picker: photoAccessHelper.PhotoViewPicker = new photoAccessHelper.PhotoViewPicker();
@@ -617,12 +675,12 @@ export class CameraPlugin extends CapacitorPlugin {
         const processed: ProcessedPhoto = await this.processImageIfNeeded(uris[i], quality, width, height, false);
         const isVid: boolean = CameraPlugin.isVideoFormat(processed.format);
         const item: Record<string, Object> = {};
-        item['type'] = isVid ? 'video' : 'photo';
+        item['type'] = isVid ? MEDIA_TYPE_VIDEO : MEDIA_TYPE_PHOTO;
         item['uri'] = processed.uri;
         item['path'] = processed.uri;
         item['webPath'] = processed.webPath;
         item['format'] = processed.format;
-        item['saved'] = true;
+        item['saved'] = false;
         if (includeMetadata) {
           item['metadata'] = await this.buildMediaMetadata(processed.uri, processed.format, isVid);
         }
@@ -649,8 +707,10 @@ export class CameraPlugin extends CapacitorPlugin {
     }
     const direction: 'FRONT' | 'REAR' = CameraPlugin.resolveCameraDirection(call);
     const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const isPersistent: boolean = call.getBoolean('isPersistent', true) ?? true;
     const includeMetadata: boolean = call.getBoolean('includeMetadata', false) ?? false;
     const maxDuration: number = Math.max(0, Math.floor(call.getDouble('maximumDuration', 0) ?? 0));
+    let preCreatedPath: string = '';
 
     try {
       const profile: cameraPicker.PickerProfile = {
@@ -663,13 +723,14 @@ export class CameraPlugin extends CapacitorPlugin {
       }
       if (!saveToGallery) {
         this.mediaSeq += 1;
-        const sandboxPath: string = `${uiCtx.cacheDir}/cap_vid_${Date.now()}_${this.mediaSeq}.mp4`;
+        const baseDir: string = isPersistent ? uiCtx.filesDir : uiCtx.cacheDir;
+        preCreatedPath = `${baseDir}/cap_vid_${Date.now()}_${this.mediaSeq}.mp4`;
         const touchFile: fileIo.File = fileIo.openSync(
-          sandboxPath,
+          preCreatedPath,
           fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
         );
         fileIo.closeSync(touchFile);
-        profile.saveUri = fileUri.getUriFromPath(sandboxPath);
+        profile.saveUri = fileUri.getUriFromPath(preCreatedPath);
       }
 
       const result: cameraPicker.PickerResult = await cameraPicker.pick(
@@ -678,13 +739,14 @@ export class CameraPlugin extends CapacitorPlugin {
         profile
       );
       if (result.resultCode !== 0 || result.resultUri.length === 0) {
+        this.safeUnlink(preCreatedPath);
         call.reject('User cancelled video recording', 'CANCELLED');
         return;
       }
 
-      const webPath: string = this.toWebServeableUri(result.resultUri, 'mp4');
+      const webPath: string = await this.toWebServeableUri(result.resultUri, 'mp4');
       const res: Record<string, Object> = {};
-      res['type'] = 'video';
+      res['type'] = MEDIA_TYPE_VIDEO;
       res['uri'] = result.resultUri;
       res['path'] = result.resultUri;
       res['webPath'] = webPath;
@@ -695,13 +757,15 @@ export class CameraPlugin extends CapacitorPlugin {
       }
       call.resolve(res);
     } catch (err) {
+      this.safeUnlink(preCreatedPath);
       Logger.warn('CameraPlugin', `recordVideo failed: ${String(err)}`);
       call.reject(String(err), 'VIDEO_ERROR');
     }
   }
 
   /**
-   * Capacitor Camera v8.1+ `playVideo`: launches HarmonyOS native video player via `viewData` Want.
+   * Capacitor Camera v8.1+ `playVideo`: launches HarmonyOS native video player via `viewData` Want
+   * with `FLAG_AUTH_READ_URI_PERMISSION` so external players can read sandbox `file://` videos.
    */
   private async handlePlayVideo(call: PluginCall): Promise<void> {
     const uiCtx = this.getUIAbilityContext();
@@ -723,6 +787,9 @@ export class CameraPlugin extends CapacitorPlugin {
         uri: targetUri,
         type: 'video/*'
       };
+      if (targetUri.startsWith('file://')) {
+        want.flags = wantConstant.Flags.FLAG_AUTH_READ_URI_PERMISSION;
+      }
       await uiCtx.startAbility(want);
       call.resolve();
     } catch (err) {

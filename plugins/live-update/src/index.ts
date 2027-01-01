@@ -1,14 +1,16 @@
-export interface DownloadZipOptions {
+export interface DownloadZipOptionsBase {
   /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
   url: string;
   version: string;
-  /** Optional SHA-256 hex digest of the `.zip` archive */
-  checksum?: string;
-  sha256?: string;
 }
 
+/** Mandatory 64-char hex SHA-256 integrity hash (supply `checksum` or `sha256`). */
+export type DownloadZipOptions =
+  | (DownloadZipOptionsBase & { checksum: string; sha256?: string })
+  | (DownloadZipOptionsBase & { sha256: string; checksum?: string });
+
 export interface DownloadManifestOptions {
-  /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` */
+  /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`) */
   url: string;
 }
 

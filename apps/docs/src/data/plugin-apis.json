@@ -1265,6 +1265,12 @@
             "description": "配置或返回字段"
           },
           {
+            "name": "isPersistent",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
             "name": "resultType",
             "required": false,
             "type": "CameraResultType | string",
@@ -1296,11 +1302,17 @@
           {
             "name": "mediaType",
             "required": false,
-            "type": "\"PHOTO\" | \"VIDEO\" | \"ALL\" | number | string",
+            "type": "MediaTypeSelection | \"PHOTO\" | \"VIDEO\" | \"ALL\" | number | string",
             "description": "配置或返回字段"
           },
           {
             "name": "limit",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "maximumImages",
             "required": false,
             "type": "number",
             "description": "配置或返回字段"
@@ -1353,6 +1365,12 @@
             "description": "配置或返回字段"
           },
           {
+            "name": "isPersistent",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
             "name": "includeMetadata",
             "required": false,
             "type": "boolean",
@@ -1370,7 +1388,7 @@
             "description": "识别到的条码格式"
           },
           {
-            "name": "fileSize",
+            "name": "size",
             "required": false,
             "type": "number",
             "description": "配置或返回字段"
@@ -1395,7 +1413,7 @@
           {
             "name": "type",
             "required": true,
-            "type": "\"photo\" | \"video\"",
+            "type": "MediaType",
             "description": "配置或返回字段"
           },
           {
@@ -1511,6 +1529,36 @@
           {
             "key": "Front",
             "value": "\"FRONT\""
+          }
+        ]
+      },
+      {
+        "name": "MediaType",
+        "members": [
+          {
+            "key": "Photo",
+            "value": "0"
+          },
+          {
+            "key": "Video",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "name": "MediaTypeSelection",
+        "members": [
+          {
+            "key": "Photo",
+            "value": "0"
+          },
+          {
+            "key": "Video",
+            "value": "1"
+          },
+          {
+            "key": "All",
+            "value": "2"
           }
         ]
       }
@@ -2598,7 +2646,7 @@
     ],
     "interfaces": [
       {
-        "name": "DownloadZipOptions",
+        "name": "DownloadZipOptionsBase",
         "fields": [
           {
             "name": "url",
@@ -2611,18 +2659,6 @@
             "required": true,
             "type": "string",
             "description": "资源包版本号"
-          },
-          {
-            "name": "checksum",
-            "required": false,
-            "type": "string",
-            "description": "Optional SHA-256 hex digest of the `.zip` archive"
-          },
-          {
-            "name": "sha256",
-            "required": false,
-            "type": "string",
-            "description": "SHA-256 校验值"
           }
         ]
       },
@@ -2633,7 +2669,7 @@
             "name": "url",
             "required": true,
             "type": "string",
-            "description": "HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }`"
+            "description": "HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`)"
           }
         ]
       },

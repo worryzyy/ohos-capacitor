@@ -96,6 +96,17 @@ export interface CameraPermissionStatus {
   photos: CameraPermissionState | string;
 }
 
+export enum MediaType {
+  Photo = 0,
+  Video = 1,
+}
+
+export enum MediaTypeSelection {
+  Photo = 0,
+  Video = 1,
+  All = 2,
+}
+
 export interface TakePhotoOptions {
   quality?: number;
   allowEditing?: boolean;
@@ -107,6 +118,7 @@ export interface TakePhotoOptions {
   cameraDirection?: CameraDirection | number | string;
   direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
+  isPersistent?: boolean;
   resultType?: CameraResultType | string;
   includeMetadata?: boolean;
 }
@@ -114,8 +126,9 @@ export interface TakePhotoOptions {
 export interface ChooseFromGalleryOptions {
   quality?: number;
   allowMultipleSelection?: boolean;
-  mediaType?: "PHOTO" | "VIDEO" | "ALL" | number | string;
+  mediaType?: MediaTypeSelection | "PHOTO" | "VIDEO" | "ALL" | number | string;
   limit?: number;
+  maximumImages?: number;
   targetWidth?: number;
   targetHeight?: number;
   includeMetadata?: boolean;
@@ -126,18 +139,19 @@ export interface RecordVideoOptions {
   cameraDirection?: CameraDirection | number | string;
   direction?: CameraDirection | number | string;
   saveToGallery?: boolean;
+  isPersistent?: boolean;
   includeMetadata?: boolean;
 }
 
 export interface MediaMetadata {
   format?: string;
-  fileSize?: number;
+  size?: number;
   resolution?: string;
   duration?: number;
 }
 
 export interface MediaResult {
-  type: "photo" | "video";
+  type: MediaType;
   uri: string;
   path?: string;
   webPath?: string;

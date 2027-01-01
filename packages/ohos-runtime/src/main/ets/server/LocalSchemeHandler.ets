@@ -172,23 +172,36 @@ export class LocalSchemeHandler {
     });
   }
 
-  private isFrameOriginAuthorized(request: webview.WebSchemeHandlerRequest): boolean {
+  private isFrameOriginAuthorized(request: webview.WebSchemeHandlerRequest, isSandboxFile: boolean): boolean {
     const frameUrl: string = request.getFrameUrl();
     if (frameUrl && frameUrl.length > 0) {
       return this.policy.isAuthorizedBridgeOrigin(frameUrl);
     }
-    const originHeader: string = this.findHeader(request, 'origin');
-    if (originHeader.length > 0 && originHeader !== 'null') {
+    const originHeader: string = this.findHeader(request, 'origin').trim();
+    if (originHeader.length > 0) {
+      // Explicitly reject opaque/sandboxed iframe origins (`Origin: null`)
+      if (originHeader.toLowerCase() === 'null') {
+        return false;
+      }
       return this.policy.isAuthorizedBridgeOrigin(originHeader);
     }
-    const refererHeader: string = this.findHeader(request, 'referer');
+    const refererHeader: string = this.findHeader(request, 'referer').trim();
     if (refererHeader.length > 0) {
       return this.policy.isAuthorizedBridgeOrigin(refererHeader);
     }
-    // ArkWeb intermittently returns an empty getFrameUrl() for cold-start subresource
-    // requests (e.g., initial ES module main.js / Vite chunks) and pre-commit main frames.
-    // Any cross-origin page/iframe provides a non-empty frameUrl, Origin, or Referer and is
-    // rejected above; the target URL itself is already validated by isLocalAssetRequest().
+    const secFetchSite: string = this.findHeader(request, 'sec-fetch-site').trim().toLowerCase();
+    if (secFetchSite.length > 0 && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+      return false;
+    }
+    if (request.isMainFrame()) {
+      return true;
+    }
+    // Never allow /_capacitor_file_/ sandbox reads without a verified frame/Origin/Referer
+    if (isSandboxFile) {
+      return false;
+    }
+    // ArkWeb intermittently returns an empty getFrameUrl() for cold-start app bundle subresources
+    // (e.g. initial ES module main.js / Vite chunks) before main-frame commit completes.
     return true;
   }
 
@@ -212,7 +225,7 @@ export class LocalSchemeHandler {
     }
 
     const isSandboxFile: boolean = parsed.pathname.startsWith(CAPACITOR_FILE_PREFIX);
-    if (!this.isFrameOriginAuthorized(request)) {
+    if (!this.isFrameOriginAuthorized(request, isSandboxFile)) {
       Logger.warn('LocalSchemeHandler', `Blocked cross-origin local asset/file request from frame: ${request.getFrameUrl()}`);
       this.sendSimpleStatus(request, handler, 403, 'Forbidden', 'Cross-origin access denied');
       return;
@@ -341,9 +354,7 @@ export class LocalSchemeHandler {
         };
       }
     } catch (fdErr) {
-      if (!(fdErr instanceof TypeError)) {
-        return null;
-      }
+      Logger.debug('LocalSchemeHandler', `getRawFdSync fallback for ${rawPath}: ${String(fdErr)}`);
     }
     try {
       const bytes: Uint8Array = this.context.resourceManager.getRawFileContentSync(rawPath);

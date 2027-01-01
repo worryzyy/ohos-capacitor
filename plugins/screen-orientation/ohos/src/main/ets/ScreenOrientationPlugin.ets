@@ -107,7 +107,7 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
   private async handleLock(call: PluginCall): Promise<void> {
     const om = this.bridge?.getOrientationManager() ?? null;
     const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
-    if (win === null && om === null) {
+    if (win === null || (om !== null && !om.isAttached())) {
       call.reject('Main window is unavailable', 'UNAVAILABLE');
       return;
     }
@@ -116,7 +116,7 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
     try {
       if (om !== null) {
         await om.request('screen_orientation_plugin', target);
-      } else if (win !== null) {
+      } else {
         await win.setPreferredOrientation(target);
       }
       call.resolve();
@@ -129,14 +129,14 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
   private async handleUnlock(call: PluginCall): Promise<void> {
     const om = this.bridge?.getOrientationManager() ?? null;
     const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
-    if (win === null && om === null) {
+    if (win === null || (om !== null && !om.isAttached())) {
       call.reject('Main window is unavailable', 'UNAVAILABLE');
       return;
     }
     try {
       if (om !== null) {
         await om.release('screen_orientation_plugin');
-      } else if (win !== null) {
+      } else {
         await win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED);
       }
       call.resolve();

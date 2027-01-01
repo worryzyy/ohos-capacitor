@@ -1,4 +1,5 @@
 import { common, UIAbility, Want } from '@kit.AbilityKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { pushCommon, pushService } from '@kit.PushKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
@@ -12,12 +13,17 @@ interface DeliveredPushInput {
  * - Full official method set (`register`, `unregister`, `getDeliveredNotifications`, `removeDeliveredNotifications`,
  *   `removeAllDeliveredNotifications`, `createChannel`, `deleteChannel`, `listChannels`, `checkPermissions`, `requestPermissions`)
  * - All 4 official events: `registration`, `registrationError`, `pushNotificationReceived`, `pushNotificationActionPerformed`
- * - Binds `pushService.receiveMessage('DEFAULT', ability, ...)` in `load()` to emit `pushNotificationReceived`
+ * - Binds `pushService.receiveMessage('DEFAULT', ability, ...)` on API 14+ using a per-UIAbility singleton
+ *   dispatcher so recreating CapacitorHost never triggers duplicate-registration error 1000900005
  * - Listens for cold-start launch Want and `handleOnNewWant` push click payloads
  */
 export class PushNotificationsPlugin extends CapacitorPlugin {
+  private static readonly activeAbilityReceivers: Map<UIAbility, PushNotificationsPlugin> =
+    new Map<UIAbility, PushNotificationsPlugin>();
+  private static readonly boundAbilities: Set<UIAbility> = new Set<UIAbility>();
+
   private readonly channelsMap: Map<string, Record<string, Object>> = new Map<string, Record<string, Object>>();
-  private messageReceiverBound: boolean = false;
+  private boundAbility: UIAbility | null = null;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -46,21 +52,48 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
   }
 
   private bindReceiveMessage(): void {
-    if (this.messageReceiverBound || this.bridge === null) {
+    if (this.bridge === null) {
       return;
     }
     const ability: UIAbility | null = this.bridge.getAbility();
     if (ability === null) {
       return;
     }
+    // PushType 'DEFAULT' foreground notification reception was introduced in HarmonyOS 5.0.2 (API 14)
+    if (deviceInfo.sdkApiVersion < 14) {
+      Logger.info(
+        'PushNotificationsPlugin',
+        `Skipping pushService.receiveMessage('DEFAULT') on API ${deviceInfo.sdkApiVersion} (requires API 14+)`
+      );
+      return;
+    }
+    this.boundAbility = ability;
+    PushNotificationsPlugin.activeAbilityReceivers.set(ability, this);
+    if (PushNotificationsPlugin.boundAbilities.has(ability)) {
+      return;
+    }
     try {
       pushService.receiveMessage('DEFAULT', ability, (payload: pushCommon.PushPayload) => {
-        this.handleIncomingPushPayload(payload);
+        const target: PushNotificationsPlugin | undefined =
+          PushNotificationsPlugin.activeAbilityReceivers.get(ability);
+        if (target !== undefined) {
+          target.handleIncomingPushPayload(payload);
+        }
       });
-      this.messageReceiverBound = true;
+      PushNotificationsPlugin.boundAbilities.add(ability);
     } catch (err) {
       Logger.warn('PushNotificationsPlugin', `pushService.receiveMessage('DEFAULT') bind warning: ${String(err)}`);
     }
+  }
+
+  onDestroy(): void {
+    if (this.boundAbility !== null) {
+      if (PushNotificationsPlugin.activeAbilityReceivers.get(this.boundAbility) === this) {
+        PushNotificationsPlugin.activeAbilityReceivers.delete(this.boundAbility);
+      }
+      this.boundAbility = null;
+    }
+    super.onDestroy();
   }
 
   private handleIncomingPushPayload(payload: pushCommon.PushPayload): void {

@@ -40,20 +40,18 @@ npx ohos-cap sync
 
 ## 参数与返回类型（Options / Props / Results）
 
-### `DownloadZipOptions`
+### `DownloadZipOptionsBase`
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
 | `url` | `string` | 是 | HTTPS URL to `.zip` web bundle containing `index.html` at root |
 | `version` | `string` | 是 | 资源包版本号 |
-| `checksum` | `string` | 否 | Optional SHA-256 hex digest of the `.zip` archive |
-| `sha256` | `string` | 否 | SHA-256 校验值 |
 
 ### `DownloadManifestOptions`
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
-| `url` | `string` | 是 | HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` |
+| `url` | `string` | 是 | HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`) |
 
 ### `DownloadManifestResult`
 
@@ -93,17 +91,17 @@ npx ohos-cap sync
 ## TypeScript 类型声明
 
 ```ts
-export interface DownloadZipOptions {
+export type DownloadZipOptions =
+  | (DownloadZipOptionsBase & { checksum: string;
+
+export interface DownloadZipOptionsBase {
   /** HTTPS URL to `.zip` web bundle containing `index.html` at root */
   url: string;
   version: string;
-  /** Optional SHA-256 hex digest of the `.zip` archive */
-  checksum?: string;
-  sha256?: string;
 }
 
 export interface DownloadManifestOptions {
-  /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256? }] }` */
+  /** HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`) */
   url: string;
 }
 

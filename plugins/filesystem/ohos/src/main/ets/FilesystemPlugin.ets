@@ -5,7 +5,6 @@ import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } fro
 
 const MAX_READ_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard
 const MAX_DOWNLOAD_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
-const DATA_END_GRACE_MS: number = 2000;
 
 /**
  * Pure ArkTS `@ohos-capacitor/filesystem` plugin (drop-in replacement for `@capacitor/filesystem`).
@@ -657,6 +656,8 @@ export class FilesystemPlugin extends CapacitorPlugin {
     }
 
     const emitProgress: boolean = call.getBoolean('progress', false) ?? false;
+    const connectTimeout: number = call.getInt('connectTimeout', 60000) ?? 60000;
+    const readTimeout: number = call.getInt('readTimeout', 60000) ?? 60000;
     const tempPath: string = `${target}.dl_${Date.now()}`;
     const file: fileIo.File = fileIo.openSync(
       tempPath,
@@ -665,14 +666,24 @@ export class FilesystemPlugin extends CapacitorPlugin {
     const req: http.HttpRequest = http.createHttp();
     let fileClosed: boolean = false;
     let dataEnded: boolean = false;
+    let totalWritten: number = 0;
+    let expectedTotalSize: number = -1;
+    let writeErrorMsg: string = '';
     let resolveDataEnd: (() => void) | null = null;
     const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
       resolveDataEnd = resolve;
     });
+    let waitTimerId: number | null = null;
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (!fileClosed && chunk.byteLength > 0) {
+        if (fileClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
+          return;
+        }
+        try {
           fileIo.writeSync(file.fd, chunk);
+          totalWritten += chunk.byteLength;
+        } catch (wErr) {
+          writeErrorMsg = String(wErr);
         }
       });
       req.on('dataEnd', () => {
@@ -682,37 +693,59 @@ export class FilesystemPlugin extends CapacitorPlugin {
           resolveDataEnd = null;
         }
       });
-      if (emitProgress) {
-        req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+      req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
+        if (info.totalSize > 0) {
+          expectedTotalSize = info.totalSize;
+        }
+        if (emitProgress) {
           const ev: Record<string, Object> = {};
           ev['url'] = rawUrl;
           ev['bytes'] = info.receiveSize;
           ev['contentLength'] = info.totalSize > 0 ? info.totalSize : 0;
           this.notifyListeners('progress', ev);
-        });
-      }
+        }
+      });
       const statusCode: number = await req.requestInStream(rawUrl, {
         method: http.RequestMethod.GET,
         header: headers,
-        connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-        readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
+        connectTimeout,
+        readTimeout,
         maxLimit: MAX_DOWNLOAD_LIMIT_BYTES
       });
       if (!dataEnded) {
+        let timedOut: boolean = false;
+        const waitMs: number = Math.max(5000, readTimeout);
         await Promise.race([
           dataEndPromise,
           new Promise<void>((resolve: () => void) => {
-            setTimeout(() => {
+            waitTimerId = setTimeout(() => {
+              waitTimerId = null;
+              timedOut = true;
               resolve();
-            }, DATA_END_GRACE_MS);
+            }, waitMs);
           })
         ]);
+        if (waitTimerId !== null) {
+          clearTimeout(waitTimerId);
+          waitTimerId = null;
+        }
+        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+          throw new Error(`Timed out waiting for stream dataEnd after ${waitMs}ms`);
+        }
+      }
+      if (writeErrorMsg.length > 0) {
+        throw new Error(writeErrorMsg);
       }
       fileIo.closeSync(file);
       fileClosed = true;
       if (statusCode < 200 || statusCode >= 300) {
         try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
         call.reject(`Download failed with HTTP ${statusCode}`, 'DOWNLOAD_ERROR');
+        return;
+      }
+      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+        try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
+        call.reject(`Incomplete download: received ${totalWritten} of ${expectedTotalSize} bytes`, 'DOWNLOAD_INCOMPLETE');
         return;
       }
       try {
@@ -738,6 +771,10 @@ export class FilesystemPlugin extends CapacitorPlugin {
       try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
       call.reject(String(err), 'DOWNLOAD_ERROR');
     } finally {
+      if (waitTimerId !== null) {
+        clearTimeout(waitTimerId);
+        waitTimerId = null;
+      }
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');

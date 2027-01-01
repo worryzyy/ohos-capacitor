@@ -4,7 +4,7 @@ import { zlib } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 interface OtaManifestFile {
   path?: string;
@@ -25,7 +25,7 @@ const KEY_NEXT_VERSION: string = 'next_version';
 const KEY_BOOTING_VERSION: string = 'booting_version';
 const KEY_NATIVE_APP_VERSION: string = 'native_app_version';
 const MAX_OTA_DOWNLOAD_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
-const DATA_END_GRACE_MS: number = 2000;
+const OTA_READ_TIMEOUT_MS: number = 120000;
 
 /**
  * Pure ArkTS `@ohos-capacitor/live-update` OTA Hot-Update Plugin.
@@ -306,6 +306,30 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     }
   }
 
+  private isAllowedRemoteUrl(rawUrl: string, requiredOrigin?: string): boolean {
+    const parsed: ParsedUrl | null = SecurityPolicy.parseUrl(rawUrl);
+    if (parsed === null) {
+      return false;
+    }
+    if (parsed.scheme !== 'https' && !(parsed.scheme === 'http' && this.bridge?.config.cleartext)) {
+      return false;
+    }
+    const h: string = parsed.host.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      h === '0.0.0.0' ||
+      h === '::' ||
+      h === 'metadata.google.internal' ||
+      h.startsWith('169.254.') ||
+      h.startsWith('fe80:')
+    ) {
+      return false;
+    }
+    if (requiredOrigin !== undefined && requiredOrigin.length > 0 && parsed.origin !== requiredOrigin) {
+      return false;
+    }
+    return true;
+  }
+
   private async fetchBuffer(url: string): Promise<ArrayBuffer> {
     const req: http.HttpRequest = http.createHttp();
     try {
@@ -354,8 +378,8 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     const rawSha256: string = (call.getString('sha256') ?? '').trim();
     const expectedSha256: string = rawChecksum.length > 0 ? rawChecksum : rawSha256;
 
-    if (!url.startsWith('https://') && !(url.startsWith('http://') && this.bridge?.config.cleartext)) {
-      call.reject('Bundle URL must use https:// (or cleartext must be enabled)', 'INVALID_URL');
+    if (!this.isAllowedRemoteUrl(url)) {
+      call.reject('Bundle URL must use https:// (or cleartext must be enabled) and cannot target metadata/unspecified hosts', 'INVALID_URL');
       return;
     }
     if (!this.isValidVersionId(version)) {
@@ -386,16 +410,26 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     const zipFile: fs.File = fs.openSync(zipPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
     let zipClosed: boolean = false;
     let lastPct: number = -1;
+    let totalWritten: number = 0;
+    let expectedTotalSize: number = -1;
+    let writeErrorMsg: string = '';
     let dataEnded: boolean = false;
     let resolveDataEnd: (() => void) | null = null;
     const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
       resolveDataEnd = resolve;
     });
+    let waitTimerId: number | null = null;
 
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (!zipClosed && chunk.byteLength > 0) {
+        if (zipClosed || writeErrorMsg.length > 0 || chunk.byteLength <= 0) {
+          return;
+        }
+        try {
           fs.writeSync(zipFile.fd, chunk);
+          totalWritten += chunk.byteLength;
+        } catch (wErr) {
+          writeErrorMsg = String(wErr);
         }
       });
       req.on('dataEnd', () => {
@@ -407,6 +441,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       });
       req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
         if (info.totalSize > 0) {
+          expectedTotalSize = info.totalSize;
           const pct: number = Math.min(99, Math.round((info.receiveSize / info.totalSize) * 100));
           if (pct !== lastPct) {
             lastPct = pct;
@@ -421,19 +456,32 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       const statusCode: number = await req.requestInStream(url, {
         method: http.RequestMethod.GET,
         connectTimeout: 20000,
-        readTimeout: 120000,
+        readTimeout: OTA_READ_TIMEOUT_MS,
         maxLimit: MAX_OTA_DOWNLOAD_BYTES
       });
 
       if (!dataEnded) {
+        let timedOut: boolean = false;
         await Promise.race([
           dataEndPromise,
           new Promise<void>((resolve: () => void) => {
-            setTimeout(() => {
+            waitTimerId = setTimeout(() => {
+              waitTimerId = null;
+              timedOut = true;
               resolve();
-            }, DATA_END_GRACE_MS);
+            }, OTA_READ_TIMEOUT_MS);
           })
         ]);
+        if (waitTimerId !== null) {
+          clearTimeout(waitTimerId);
+          waitTimerId = null;
+        }
+        if (timedOut && !dataEnded && (expectedTotalSize < 0 || totalWritten < expectedTotalSize)) {
+          throw new Error(`Timed out waiting for OTA zip stream dataEnd after ${OTA_READ_TIMEOUT_MS}ms`);
+        }
+      }
+      if (writeErrorMsg.length > 0) {
+        throw new Error(writeErrorMsg);
       }
 
       fs.closeSync(zipFile);
@@ -441,6 +489,9 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
       if (statusCode < 200 || statusCode >= 300) {
         throw new Error(`HTTP ${statusCode} downloading zip bundle`);
+      }
+      if (expectedTotalSize > 0 && totalWritten < expectedTotalSize) {
+        throw new Error(`Incomplete zip download: received ${totalWritten} of ${expectedTotalSize} bytes`);
       }
 
       const actual: string = await this.sha256File(zipPath);
@@ -483,6 +534,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       Logger.error('LiveUpdatePlugin', `download zip failed: ${String(err)}`);
       call.reject(String(err), 'DOWNLOAD_FAILED');
     } finally {
+      if (waitTimerId !== null) {
+        clearTimeout(waitTimerId);
+        waitTimerId = null;
+      }
       req.off('dataReceive');
       req.off('dataEnd');
       req.off('dataReceiveProgress');
@@ -496,10 +551,12 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
    */
   private async handleDownloadManifest(call: PluginCall): Promise<void> {
     const manifestUrl: string = (call.getString('url', '') ?? '').trim();
-    if (!manifestUrl.startsWith('https://') && !(manifestUrl.startsWith('http://') && this.bridge?.config.cleartext)) {
-      call.reject('Manifest URL must use https:// (or cleartext must be enabled)', 'INVALID_URL');
+    const parsedManifestUrl: ParsedUrl | null = SecurityPolicy.parseUrl(manifestUrl);
+    if (parsedManifestUrl === null || !this.isAllowedRemoteUrl(manifestUrl)) {
+      call.reject('Manifest URL must use https:// (or cleartext must be enabled) and cannot target metadata/unspecified hosts', 'INVALID_URL');
       return;
     }
+    const manifestOrigin: string = parsedManifestUrl.origin;
     let stagingDir: string = '';
     try {
       const manifest: OtaManifestPayload = await this.fetchJson(manifestUrl);
@@ -520,6 +577,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       const baseUrl: string = typeof manifest.baseUrl === 'string'
         ? manifest.baseUrl.replace(/\/+$/, '')
         : manifestUrl.slice(0, manifestUrl.lastIndexOf('/'));
+      if (!this.isAllowedRemoteUrl(baseUrl, manifestOrigin)) {
+        call.reject('Manifest baseUrl must match manifest origin and satisfy HTTPS/cleartext policy', 'INVALID_MANIFEST');
+        return;
+      }
 
       stagingDir = `${this.getBundlesRoot()}/.__staging_${version}_${Date.now()}`;
       const finalDir: string = this.getBundleDir(version);
@@ -577,6 +638,9 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
           const fileUrl: string = typeof entry.url === 'string' && entry.url.length > 0
             ? entry.url
             : `${baseUrl}/${relPath}`;
+          if (!this.isAllowedRemoteUrl(fileUrl, manifestOrigin)) {
+            throw new Error(`Blocked manifest file URL (must match manifest origin and HTTPS policy): ${relPath}`);
+          }
           const data: ArrayBuffer = await this.fetchBuffer(fileUrl);
           const actual: string = await this.sha256Hex(data);
           if (actual.toLowerCase() !== expectedSha.toLowerCase()) {
@@ -687,6 +751,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
   private async handleReset(call: PluginCall): Promise<void> {
     const shouldReload: boolean = call.getBoolean('reload', true) ?? true;
+    if (this.bridge !== null) {
+      this.bridge.localServer.setServerBasePath('');
+    }
+    this.activeVersion = 'builtin';
     if (this.store !== null) {
       this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
       this.store.putSync(KEY_NEXT_VERSION, '');
@@ -694,8 +762,6 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       await this.store.flush();
     }
     if (shouldReload && this.bridge !== null) {
-      this.bridge.localServer.setServerBasePath('');
-      this.activeVersion = 'builtin';
       this.bridge.reload();
     }
     call.resolve();

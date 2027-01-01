@@ -177,6 +177,11 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     if (this.pendingMap.size === 0) {
       return;
     }
+    // Snapshot entries BEFORE awaiting OS queries so reminders scheduled mid-await are never clobbered
+    const snapshot: Array<StoredPendingEntry> = [];
+    this.pendingMap.forEach((entry: StoredPendingEntry) => {
+      snapshot.push(entry);
+    });
     let changed: boolean = false;
     try {
       const allValid: Array<reminderAgentManager.ReminderInfo> = await reminderAgentManager.getAllValidReminders();
@@ -184,32 +189,26 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       for (let i = 0; i < allValid.length; i++) {
         validIds.add(allValid[i].reminderId);
       }
-      const staleKeys: Array<number> = [];
-      this.pendingMap.forEach((entry: StoredPendingEntry, key: number) => {
-        if (entry.reminderId >= 0 && !validIds.has(entry.reminderId)) {
-          staleKeys.push(key);
+      for (let i = 0; i < snapshot.length; i++) {
+        const snap: StoredPendingEntry = snapshot[i];
+        const current: StoredPendingEntry | undefined = this.pendingMap.get(snap.id);
+        if (current !== undefined && current.reminderId === snap.reminderId && snap.reminderId >= 0 && !validIds.has(snap.reminderId)) {
+          this.pendingMap.delete(snap.id);
+          changed = true;
         }
-      });
-      for (let i = 0; i < staleKeys.length; i++) {
-        this.pendingMap.delete(staleKeys[i]);
-        changed = true;
       }
     } catch {
       try {
         const valid: Array<reminderAgentManager.ReminderRequest> = await reminderAgentManager.getValidReminders();
-        if (valid.length === 0) {
-          this.pendingMap.clear();
-          changed = true;
-        } else {
-          const nowMs: number = Date.now();
-          const expiredKeys: Array<number> = [];
-          this.pendingMap.forEach((entry: StoredPendingEntry, key: number) => {
-            if (entry.repeats !== true && entry.triggerAtMs !== undefined && entry.triggerAtMs <= nowMs) {
-              expiredKeys.push(key);
-            }
-          });
-          for (let i = 0; i < expiredKeys.length; i++) {
-            this.pendingMap.delete(expiredKeys[i]);
+        const nowMs: number = Date.now();
+        for (let i = 0; i < snapshot.length; i++) {
+          const snap: StoredPendingEntry = snapshot[i];
+          const current: StoredPendingEntry | undefined = this.pendingMap.get(snap.id);
+          if (current === undefined || current.reminderId !== snap.reminderId) {
+            continue;
+          }
+          if (valid.length === 0 || (snap.repeats !== true && snap.triggerAtMs !== undefined && snap.triggerAtMs <= nowMs)) {
+            this.pendingMap.delete(snap.id);
             changed = true;
           }
         }
@@ -688,15 +687,20 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       if (updateOnly && !this.pendingMap.has(id)) {
         continue;
       }
-      this.cancelPendingEntry(id);
+      const previousEntry: StoredPendingEntry | undefined = this.pendingMap.get(id);
       const title: string = typeof item?.title === 'string' ? item.title : '';
       const body: string = typeof item?.body === 'string' ? item.body : '';
       const sched: LocalScheduleInput | undefined = item?.schedule;
 
       if (sched !== undefined && this.shouldUseReminderSchedule(sched)) {
         try {
+          // Validate, build, and publish the new reminder BEFORE cancelling any previous one
+          // so failed updates/unsupported intervals never destroy existing valid reminders.
           const reminderReq: reminderAgentManager.ReminderRequest = this.buildScheduledReminder(sched, id, title, body);
           const reminderId: number = await reminderAgentManager.publishReminder(reminderReq);
+          if (previousEntry !== undefined && previousEntry.reminderId >= 0 && previousEntry.reminderId !== reminderId) {
+            reminderAgentManager.cancelReminder(previousEntry.reminderId).catch(() => {});
+          }
           const targetDate: Date = this.resolveTargetDate(sched);
           const isRepeating: boolean = sched.repeats === true ||
             (typeof sched.every === 'string' && sched.every.length > 0) ||
@@ -727,6 +731,10 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       } else {
         try {
           await this.publishImmediate(item, id);
+          if (previousEntry !== undefined) {
+            this.cancelPendingEntry(id);
+            this.persistPendingToStore();
+          }
         } catch (err) {
           const formattedErr: string = LocalNotificationsPlugin.formatError(err as Object);
           Logger.warn('LocalNotificationsPlugin', `publish(${id}) failed: ${formattedErr}`);

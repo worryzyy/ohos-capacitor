@@ -320,14 +320,33 @@ test("Cold-start empty getFrameUrl() allows same-origin main.js while still bloc
     return status;
   }
 
-  // ArkWeb cold-start quirk: empty getFrameUrl() on subresource main.js -> MUST return 200
+  // ArkWeb cold-start quirk: empty getFrameUrl() on app bundle main.js -> MUST return 200
   assert.equal(reqSubresource(""), 200);
-  // Cross-origin frameUrl, Origin header, or Referer header -> MUST still return 403
+  // Cross-origin frameUrl, Origin: null, Origin header, Referer header, or cross-site Sec-Fetch-Site -> MUST return 403
   assert.equal(reqSubresource("https://evil.example/page"), 403);
+  assert.equal(reqSubresource("", [{ headerKey: "Origin", headerValue: "null" }]), 403);
   assert.equal(reqSubresource("", [{ headerKey: "Origin", headerValue: "https://evil.example" }]), 403);
   assert.equal(reqSubresource("", [{ headerKey: "Referer", headerValue: "https://evil.example/index.html" }]), 403);
+  assert.equal(reqSubresource("", [{ headerKey: "Sec-Fetch-Site", headerValue: "cross-site" }]), 403);
   // Authorized Origin/Referer with empty frameUrl -> 200
   assert.equal(reqSubresource("", [{ headerKey: "Referer", headerValue: "capacitor://localhost/" }]), 200);
+
+  // /_capacitor_file_/ sandbox read with empty frameUrl/Origin/Referer -> MUST return 403!
+  let sandboxStatus = 0;
+  const sReq = {
+    getRequestUrl: () => "capacitor://localhost/_capacitor_file_/data/files/secret.txt",
+    getRequestMethod: () => "GET",
+    isMainFrame: () => false,
+    getFrameUrl: () => "",
+    getHeader: () => [],
+  };
+  attachedHandler._onStart(sReq, {
+    didReceiveResponse: (r) => { sandboxStatus = r.status; },
+    didReceiveResponseBody() {},
+    didFinish() {},
+  });
+  attachedHandler._onStop(sReq);
+  assert.equal(sandboxStatus, 403);
 });
 
 test("#6 & #25: CapacitorHttp uses customMethod for PATCH on API 23+, errors on API < 23, and sets maxLimit > 5MB", async () => {
@@ -763,19 +782,19 @@ test("#5 & #13: Camera supports cameraDirection/mediaType enums & MediaResult fi
   const cam = new camMod.CameraPlugin();
   bridge.registerPlugin(cam);
 
-  // Front camera via numeric cameraDirection=1
+  // Front camera via numeric cameraDirection=1 (MediaType.Photo === 0)
   const photoRes = [];
   await cam.invoke("takePhoto", new rt.PluginCall("c1", "Camera", "takePhoto", { cameraDirection: 1, quality: 100 }, (r) => photoRes.push(r)));
   assert.equal(photoRes[0].success, true);
   assert.equal(pickedCameraProfiles[0].profile.cameraPosition, 2); // CAMERA_POSITION_FRONT
-  assert.equal(photoRes[0].data.type, "photo");
+  assert.equal(photoRes[0].data.type, 0);
   assert.ok(String(photoRes[0].data.webPath).includes("/_capacitor_file_/data/cache/p.jpg"));
 
-  // Gallery video selection via numeric mediaType=1 and default ALL
+  // Gallery video selection via numeric mediaType=1 (MediaType.Video === 1) and default ALL
   const galRes = [];
   await cam.invoke("chooseFromGallery", new rt.PluginCall("c2", "Camera", "chooseFromGallery", { mediaType: 1 }, (r) => galRes.push(r)));
   assert.equal(pickedGalleryOpts[0].MIMEType, "video/*");
-  assert.equal(galRes[0].data.results[0].type, "video");
+  assert.equal(galRes[0].data.results[0].type, 1);
 
   await cam.invoke("chooseFromGallery", new rt.PluginCall("c3", "Camera", "chooseFromGallery", {}, () => {}));
   assert.equal(pickedGalleryOpts[1].MIMEType, "*/*");

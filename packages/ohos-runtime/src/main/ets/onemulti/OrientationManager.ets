@@ -24,6 +24,10 @@ export class OrientationManager {
   private readonly stack: Array<OrientationRequestEntry> = [];
   private opChain: Promise<void> = Promise.resolve();
 
+  isAttached(): boolean {
+    return this.mainWindow !== null;
+  }
+
   attachWindow(win: window.Window): void {
     this.windowGeneration += 1;
     this.mainWindow = win;
