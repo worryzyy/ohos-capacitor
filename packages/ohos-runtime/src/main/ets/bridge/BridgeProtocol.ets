@@ -55,5 +55,6 @@ export interface BridgeHandshakePayload {
   portHandshakeToken: string;
   platform: string;
   isLoggingEnabled: boolean;
+  httpPatched?: boolean;
   pluginHeaders: Array<PluginHeader>;
 }

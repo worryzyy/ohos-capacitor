@@ -8,6 +8,22 @@ export class FilesystemWeb implements FilesystemPlugin {
     if (val === undefined) throw new Error("File does not exist");
     return { data: val };
   }
+  async readFileInChunks(
+    options: { path: string; directory?: string; chunkSize?: number },
+    callback: (chunk: ReadFileResult | null, err?: unknown) => void,
+  ): Promise<string> {
+    const val = this.files.get(this.key(options.path, options.directory));
+    if (val === undefined) {
+      callback(null, new Error("File does not exist"));
+      return "web-chunk";
+    }
+    const size = Math.max(1, options.chunkSize ?? 65536);
+    for (let i = 0; i < val.length; i += size) {
+      callback({ data: val.slice(i, i + size) });
+    }
+    callback({ data: "" });
+    return "web-chunk";
+  }
   async writeFile(options: WriteFileOptions): Promise<WriteFileResult> {
     const k = this.key(options.path, options.directory);
     this.files.set(k, options.data);

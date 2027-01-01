@@ -1,5 +1,5 @@
 import { preferences } from '@kit.ArkData';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 const DEFAULT_PREF_GROUP: string = 'CapacitorStorage';
 
@@ -98,7 +98,7 @@ export class PreferencesPlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.error('PreferencesPlugin', `get("${key}") failed: ${String(err)}`);
-      call.reject(String(err), 'PREFERENCES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PREFERENCES_ERROR');
     }
   }
 
@@ -116,7 +116,7 @@ export class PreferencesPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.error('PreferencesPlugin', `set("${key}") failed: ${String(err)}`);
-      call.reject(String(err), 'PREFERENCES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PREFERENCES_ERROR');
     }
   }
 
@@ -133,7 +133,7 @@ export class PreferencesPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.error('PreferencesPlugin', `remove("${key}") failed: ${String(err)}`);
-      call.reject(String(err), 'PREFERENCES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PREFERENCES_ERROR');
     }
   }
 
@@ -145,7 +145,7 @@ export class PreferencesPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.error('PreferencesPlugin', `clear failed: ${String(err)}`);
-      call.reject(String(err), 'PREFERENCES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PREFERENCES_ERROR');
     }
   }
 
@@ -159,7 +159,7 @@ export class PreferencesPlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.error('PreferencesPlugin', `keys failed: ${String(err)}`);
-      call.reject(String(err), 'PREFERENCES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PREFERENCES_ERROR');
     }
   }
 }

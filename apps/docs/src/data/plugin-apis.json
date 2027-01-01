@@ -1569,9 +1569,7 @@
     "packageName": "@ohos-capacitor/clipboard",
     "upstream": "@capacitor/clipboard",
     "kit": "@kit.BasicServicesKit (pasteboard)",
-    "permissions": [
-      "ohos.permission.READ_PASTEBOARD"
-    ],
+    "permissions": [],
     "methods": [
       {
         "name": "write",
@@ -2659,6 +2657,24 @@
             "required": true,
             "type": "string",
             "description": "资源包版本号"
+          },
+          {
+            "name": "signature",
+            "required": false,
+            "type": "string",
+            "description": "Base64 asymmetric signature (required when `plugins.LiveUpdate.publicKey` is pinned in capacitor.config.json)"
+          },
+          {
+            "name": "publicKey",
+            "required": false,
+            "type": "string",
+            "description": "Optional SPKI public key (PEM or base64 DER) when not pinned in capacitor.config.json"
+          },
+          {
+            "name": "signatureAlgorithm",
+            "required": false,
+            "type": "string",
+            "description": "CryptoFramework verify algorithm, e.g. `ECC256|SHA256` (default) or `RSA2048|PSS|SHA256|MGF1_SHA256`"
           }
         ]
       },
@@ -2669,7 +2685,25 @@
             "name": "url",
             "required": true,
             "type": "string",
-            "description": "HTTPS URL to JSON manifest `{ version, baseUrl?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`)"
+            "description": "HTTPS URL to JSON manifest `{ version, baseUrl?, signature?, files: [{ path, url?, sha256 }] }` (every file requires 64-char hex `sha256`)"
+          },
+          {
+            "name": "signature",
+            "required": false,
+            "type": "string",
+            "description": "Optional detached base64 asymmetric signature over the raw manifest JSON bytes"
+          },
+          {
+            "name": "publicKey",
+            "required": false,
+            "type": "string",
+            "description": "Optional SPKI public key (PEM or base64 DER) when not pinned in capacitor.config.json"
+          },
+          {
+            "name": "signatureAlgorithm",
+            "required": false,
+            "type": "string",
+            "description": "CryptoFramework verify algorithm, e.g. `ECC256|SHA256` (default) or `RSA2048|PSS|SHA256|MGF1_SHA256`"
           }
         ]
       },

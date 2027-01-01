@@ -2,7 +2,7 @@ import { Permissions } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/clipboard` plugin (1:1 Capacitor v8 `@capacitor/clipboard` parity).
@@ -91,7 +91,7 @@ export class ClipboardPlugin extends CapacitorPlugin {
       }
     } catch (err) {
       Logger.warn('ClipboardPlugin', `write failed: ${String(err)}`);
-      call.reject(String(err), 'CLIPBOARD_WRITE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'CLIPBOARD_WRITE_ERROR');
     }
   }
 
@@ -157,7 +157,7 @@ export class ClipboardPlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.warn('ClipboardPlugin', `read failed: ${String(err)}`);
-      call.reject(String(err), 'CLIPBOARD_READ_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'CLIPBOARD_READ_ERROR');
     }
   }
 }

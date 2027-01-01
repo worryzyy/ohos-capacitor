@@ -5,7 +5,7 @@ import { camera, cameraPicker } from '@kit.CameraKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const MAX_PHOTO_BYTES: number = 16 * 1024 * 1024; // 16 MB OOM guard for base64/dataUrl encoding
 const MAX_STAGE_COPY_BYTES: number = 100 * 1024 * 1024; // 100 MB guard for async cache staging
@@ -106,24 +106,50 @@ export class CameraPlugin extends CapacitorPlugin {
     return roots;
   }
 
-  private pruneStagedCache(cacheDir: string): void {
+  private pruneStagedCache(cacheDir: string, keepFileName: string = ''): void {
     try {
       const entries: Array<string> = fileIo.listFileSync(cacheDir);
-      const staged: Array<string> = [];
+      const staged: Array<Record<string, Object>> = [];
       for (let i = 0; i < entries.length; i++) {
         const name: string = entries[i];
-        if (name.startsWith('cap_media_') || name.startsWith('cap_photo_')) {
-          staged.push(name);
+        if (!name.startsWith('cap_media_') && !name.startsWith('cap_photo_')) {
+          continue;
         }
+        let sortKey: number = 0;
+        try {
+          const st: fileIo.Stat = fileIo.statSync(`${cacheDir}/${name}`);
+          sortKey = st.mtime;
+        } catch {
+          const m = /_(\d+)_\d+\./.exec(name);
+          if (m !== null) {
+            sortKey = Number(m[1]);
+          }
+        }
+        const rec: Record<string, Object> = {};
+        rec['name'] = name;
+        rec['sortKey'] = sortKey;
+        staged.push(rec);
       }
       if (staged.length <= MAX_CACHED_STAGED_FILES) {
         return;
       }
-      staged.sort();
-      const toRemove: number = staged.length - MAX_CACHED_STAGED_FILES;
-      for (let i = 0; i < toRemove; i++) {
+      staged.sort((a: Record<string, Object>, b: Record<string, Object>) => {
+        const ka: number = a['sortKey'] as number;
+        const kb: number = b['sortKey'] as number;
+        if (ka !== kb) {
+          return ka - kb;
+        }
+        return (a['name'] as string).localeCompare(b['name'] as string);
+      });
+      let toRemove: number = staged.length - MAX_CACHED_STAGED_FILES;
+      for (let i = 0; i < staged.length && toRemove > 0; i++) {
+        const name: string = staged[i]['name'] as string;
+        if (keepFileName.length > 0 && name === keepFileName) {
+          continue;
+        }
         try {
-          fileIo.unlinkSync(`${cacheDir}/${staged[i]}`);
+          fileIo.unlinkSync(`${cacheDir}/${name}`);
+          toRemove -= 1;
         } catch {
           // ignore
         }
@@ -163,7 +189,8 @@ export class CameraPlugin extends CapacitorPlugin {
     }
     this.mediaSeq += 1;
     const ext: string = format.length > 0 ? format : 'jpg';
-    const destPath: string = `${ctx.cacheDir}/cap_media_${Date.now()}_${this.mediaSeq}.${ext}`;
+    const destName: string = `cap_media_${Date.now()}_${this.mediaSeq}.${ext}`;
+    const destPath: string = `${ctx.cacheDir}/${destName}`;
     let srcFile: fileIo.File | null = null;
     let dstFile: fileIo.File | null = null;
     try {
@@ -178,7 +205,7 @@ export class CameraPlugin extends CapacitorPlugin {
         fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC
       );
       await fileIo.copyFile(srcFile.fd, dstFile.fd);
-      this.pruneStagedCache(ctx.cacheDir);
+      this.pruneStagedCache(ctx.cacheDir, destName);
       return this.bridge !== null ? this.bridge.convertFileSrc(destPath) : fileUri.getUriFromPath(destPath);
     } catch (err) {
       this.safeUnlink(destPath);
@@ -334,10 +361,13 @@ export class CameraPlugin extends CapacitorPlugin {
         }
       }
 
-      const clampedQuality: number = Math.max(10, Math.min(100, Math.floor(quality > 0 ? quality : 90)));
+      const preservePng: boolean = origFormat === 'png';
+      const clampedQuality: number = preservePng
+        ? 100
+        : Math.max(10, Math.min(100, Math.floor(quality > 0 ? quality : 90)));
       packer = image.createImagePacker();
       const packOpts: image.PackingOption = {
-        format: 'image/jpeg',
+        format: preservePng ? 'image/png' : 'image/jpeg',
         quality: clampedQuality
       };
       const packedBuf: ArrayBuffer = await packer.packToData(pixelMap, packOpts);
@@ -348,7 +378,9 @@ export class CameraPlugin extends CapacitorPlugin {
       let outWebPath: string = '';
       if (ctx !== null && !needBytes) {
         this.mediaSeq += 1;
-        const outPath: string = `${ctx.cacheDir}/cap_photo_${Date.now()}_${this.mediaSeq}.jpg`;
+        const outExt: string = preservePng ? 'png' : 'jpg';
+        const outName: string = `cap_photo_${Date.now()}_${this.mediaSeq}.${outExt}`;
+        const outPath: string = `${ctx.cacheDir}/${outName}`;
         const outFile: fileIo.File = fileIo.openSync(
           outPath,
           fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY
@@ -358,6 +390,7 @@ export class CameraPlugin extends CapacitorPlugin {
         } finally {
           fileIo.closeSync(outFile);
         }
+        this.pruneStagedCache(ctx.cacheDir, outName);
         outUri = fileUri.getUriFromPath(outPath);
         outWebPath = this.bridge !== null ? this.bridge.convertFileSrc(outPath) : outUri;
       }
@@ -365,7 +398,7 @@ export class CameraPlugin extends CapacitorPlugin {
       return {
         uri: outUri,
         webPath: outWebPath,
-        format: 'jpeg',
+        format: preservePng ? 'png' : 'jpeg',
         bytes: needBytes ? outBytes : null
       };
     } catch (err) {
@@ -586,8 +619,8 @@ export class CameraPlugin extends CapacitorPlugin {
       }
       call.resolve(res);
     } catch (err) {
-      Logger.warn('CameraPlugin', `getPhoto failed: ${String(err)}`);
-      call.reject(String(err), 'CAMERA_ERROR');
+      Logger.warn('CameraPlugin', `getPhoto failed: ${ErrorUtils.formatError(err as Object)}`);
+      call.reject(ErrorUtils.formatError(err as Object), 'CAMERA_ERROR');
     }
   }
 
@@ -632,8 +665,8 @@ export class CameraPlugin extends CapacitorPlugin {
       }
       call.resolve(res);
     } catch (err) {
-      Logger.warn('CameraPlugin', `takePhoto failed: ${String(err)}`);
-      call.reject(String(err), 'CAMERA_ERROR');
+      Logger.warn('CameraPlugin', `takePhoto failed: ${ErrorUtils.formatError(err as Object)}`);
+      call.reject(ErrorUtils.formatError(err as Object), 'CAMERA_ERROR');
     }
   }
 
@@ -649,7 +682,7 @@ export class CameraPlugin extends CapacitorPlugin {
     const maxSelect: number = allowMultiple
       ? (rawLimit <= 0 ? 20 : Math.max(1, Math.min(20, Math.floor(rawLimit))))
       : 1;
-    const mediaMode: 'PHOTO' | 'VIDEO' | 'ALL' = CameraPlugin.resolveGalleryMediaType(call, 'ALL');
+    const mediaMode: 'PHOTO' | 'VIDEO' | 'ALL' = CameraPlugin.resolveGalleryMediaType(call, 'PHOTO');
     const quality: number = call.getDouble('quality', 100) ?? 100;
     const rawW: number | undefined = call.getDouble('targetWidth') ?? call.getDouble('width');
     const rawH: number | undefined = call.getDouble('targetHeight') ?? call.getDouble('height');
@@ -691,8 +724,8 @@ export class CameraPlugin extends CapacitorPlugin {
       res['photos'] = items;
       call.resolve(res);
     } catch (err) {
-      Logger.warn('CameraPlugin', `chooseFromGallery failed: ${String(err)}`);
-      call.reject(String(err), 'PICK_MEDIA_ERROR');
+      Logger.warn('CameraPlugin', `chooseFromGallery failed: ${ErrorUtils.formatError(err as Object)}`);
+      call.reject(ErrorUtils.formatError(err as Object), 'PICK_MEDIA_ERROR');
     }
   }
 
@@ -759,7 +792,7 @@ export class CameraPlugin extends CapacitorPlugin {
     } catch (err) {
       this.safeUnlink(preCreatedPath);
       Logger.warn('CameraPlugin', `recordVideo failed: ${String(err)}`);
-      call.reject(String(err), 'VIDEO_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'VIDEO_ERROR');
     }
   }
 
@@ -794,7 +827,7 @@ export class CameraPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.warn('CameraPlugin', `playVideo failed: ${String(err)}`);
-      call.reject(String(err), 'PLAY_VIDEO_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PLAY_VIDEO_ERROR');
     }
   }
 
@@ -837,7 +870,7 @@ export class CameraPlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.warn('CameraPlugin', `pickImages failed: ${String(err)}`);
-      call.reject(String(err), 'PICK_IMAGES_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PICK_IMAGES_ERROR');
     }
   }
 }

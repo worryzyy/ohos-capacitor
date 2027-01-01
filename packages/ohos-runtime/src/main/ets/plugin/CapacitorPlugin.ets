@@ -3,6 +3,7 @@ import { window } from '@kit.ArkUI';
 import { BridgePluginHandler, CapacitorBridge } from '../bridge/CapacitorBridge';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
 import { PermissionManager } from './PermissionManager';
 
@@ -227,7 +228,7 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
       call.resolve(status);
     } catch (err) {
       Logger.error(this.getPluginHeader().name, `requestPermissions failed: ${String(err)}`);
-      call.reject(String(err), 'PERMISSION_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PERMISSION_ERROR');
     }
   }
 

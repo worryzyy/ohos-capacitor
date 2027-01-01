@@ -1,16 +1,44 @@
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import {
+  CapacitorPlugin,
+  ErrorUtils,
+  Logger,
+  PluginCall,
+  PluginHeader,
+  SharedSystemBarsState
+} from '@ohos-capacitor/runtime';
 
 const HEX_COLOR_RE: RegExp = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 /**
  * Pure ArkTS `@ohos-capacitor/status-bar` plugin (drop-in replacement for `@capacitor/status-bar`).
+ * Shares unified bar state with built-in `SystemBars` via `CapacitorBridge.getSystemBarsState()`
+ * and adapts `DEFAULT` style to system dark mode (`ConfigurationConstant.ColorMode`).
  */
 export class StatusBarPlugin extends CapacitorPlugin {
-  private visible: boolean = true;
-  private overlays: boolean = false;
-  private style: string = 'DEFAULT';
-  private backgroundColor: string = '#00000000';
+  private readonly fallbackState: SharedSystemBarsState = {
+    statusBarVisible: true,
+    navigationBarVisible: true,
+    navigationBarVisibilitySet: false,
+    statusBarStyle: 'DEFAULT',
+    statusBarBackgroundColor: '#00000000',
+    overlaysWebView: false
+  };
+
+  private getBarsState(): SharedSystemBarsState {
+    return this.bridge !== null ? this.bridge.getSystemBarsState() : this.fallbackState;
+  }
+
+  private isSystemDarkMode(): boolean {
+    try {
+      const uiCtx = this.getUIAbilityContext();
+      const mode: ConfigurationConstant.ColorMode | undefined = uiCtx?.config?.colorMode;
+      return mode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    } catch {
+      return false;
+    }
+  }
 
   getPluginHeader(): PluginHeader {
     return {
@@ -37,11 +65,12 @@ export class StatusBarPlugin extends CapacitorPlugin {
       case 'hide':
         return this.handleSetVisible(call, false);
       case 'getInfo': {
+        const state: SharedSystemBarsState = this.getBarsState();
         const res: Record<string, Object> = {};
-        res['visible'] = this.visible;
-        res['style'] = this.style;
-        res['color'] = this.backgroundColor;
-        res['overlays'] = this.overlays;
+        res['visible'] = state.statusBarVisible;
+        res['style'] = state.statusBarStyle;
+        res['color'] = state.statusBarBackgroundColor;
+        res['overlays'] = state.overlaysWebView;
         call.resolve(res);
         return;
       }
@@ -64,18 +93,16 @@ export class StatusBarPlugin extends CapacitorPlugin {
       return;
     }
     try {
-      if (rawStyle === 'DARK') {
-        await win.setWindowSystemBarProperties({ statusBarContentColor: '#FFFFFF' });
-      } else if (rawStyle === 'LIGHT') {
-        await win.setWindowSystemBarProperties({ statusBarContentColor: '#000000' });
-      } else {
-        await win.setWindowSystemBarProperties({});
-      }
-      this.style = rawStyle;
+      const isLightIcons: boolean = rawStyle === 'DARK' || (rawStyle === 'DEFAULT' && this.isSystemDarkMode());
+      await win.setWindowSystemBarProperties({
+        statusBarContentColor: isLightIcons ? '#FFFFFF' : '#000000'
+      });
+      this.getBarsState().statusBarStyle = rawStyle;
       call.resolve();
     } catch (err) {
-      Logger.warn('StatusBarPlugin', `setStyle failed: ${String(err)}`);
-      call.reject(String(err), 'STATUS_BAR_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('StatusBarPlugin', `setStyle failed: ${msg}`);
+      call.reject(msg, 'STATUS_BAR_ERROR');
     }
   }
 
@@ -92,11 +119,12 @@ export class StatusBarPlugin extends CapacitorPlugin {
     }
     try {
       await win.setWindowSystemBarProperties({ statusBarColor: color });
-      this.backgroundColor = color;
+      this.getBarsState().statusBarBackgroundColor = color;
       call.resolve();
     } catch (err) {
-      Logger.warn('StatusBarPlugin', `setBackgroundColor failed: ${String(err)}`);
-      call.reject(String(err), 'STATUS_BAR_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('StatusBarPlugin', `setBackgroundColor failed: ${msg}`);
+      call.reject(msg, 'STATUS_BAR_ERROR');
     }
   }
 
@@ -107,13 +135,16 @@ export class StatusBarPlugin extends CapacitorPlugin {
       return;
     }
     try {
-      // Preserve navigation bar visibility instead of forcibly re-enabling it
-      let navVisible: boolean = true;
-      try {
-        const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-        navVisible = navArea.visible;
-      } catch {
-        navVisible = true;
+      const state: SharedSystemBarsState = this.getBarsState();
+      let navVisible: boolean = state.navigationBarVisible;
+      if (!state.navigationBarVisibilitySet) {
+        try {
+          const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+          navVisible = navArea.visible;
+          state.navigationBarVisible = navVisible;
+        } catch {
+          navVisible = state.navigationBarVisible;
+        }
       }
       const enabledBars: Array<'status' | 'navigation'> = [];
       if (show) {
@@ -131,11 +162,12 @@ export class StatusBarPlugin extends CapacitorPlugin {
         }
       }
       await win.setWindowSystemBarEnable(enabledBars);
-      this.visible = show;
+      state.statusBarVisible = show;
       call.resolve();
     } catch (err) {
-      Logger.warn('StatusBarPlugin', `setVisible(${show}) failed: ${String(err)}`);
-      call.reject(String(err), 'STATUS_BAR_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('StatusBarPlugin', `setVisible(${show}) failed: ${msg}`);
+      call.reject(msg, 'STATUS_BAR_ERROR');
     }
   }
 
@@ -148,11 +180,12 @@ export class StatusBarPlugin extends CapacitorPlugin {
     const overlay: boolean = call.getBoolean('overlay', true) ?? true;
     try {
       await win.setWindowLayoutFullScreen(overlay);
-      this.overlays = overlay;
+      this.getBarsState().overlaysWebView = overlay;
       call.resolve();
     } catch (err) {
-      Logger.warn('StatusBarPlugin', `setOverlaysWebView(${overlay}) failed: ${String(err)}`);
-      call.reject(String(err), 'STATUS_BAR_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('StatusBarPlugin', `setOverlaysWebView(${overlay}) failed: ${msg}`);
+      call.reject(msg, 'STATUS_BAR_ERROR');
     }
   }
 }

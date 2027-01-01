@@ -23,18 +23,7 @@
       "replaces": [
         "@capacitor/clipboard"
       ],
-      "permissions": [
-        {
-          "name": "ohos.permission.READ_PASTEBOARD",
-          "reason": "$string:module_desc",
-          "usedScene": {
-            "abilities": [
-              "EntryAbility"
-            ],
-            "when": "inuse"
-          }
-        }
-      ]
+      "permissions": []
     }
   },
   "scripts": {

@@ -49,21 +49,23 @@ export function buildToolchainEnv(toolchain: OhosToolchainReport): NodeJS.Proces
   return env;
 }
 
-function quoteWinCmdArg(arg: string): string {
+export function quoteWinCmdArg(arg: string): string {
   if (/[\r\n\0]/.test(arg)) {
     throw new Error("Command argument contains illegal control characters.");
   }
   if (arg.length === 0) {
     return '""';
   }
-  // Escape percent signs to prevent cmd.exe environment variable expansion,
-  // and properly double backslashes preceding double-quotes or end-of-string.
-  let safe = arg.replace(/%/g, "%%");
-  if (!/[\s"&|<>^()%!]/.test(safe)) {
-    return safe;
+  if (!/[\s"&|<>^()%!]/.test(arg)) {
+    return arg;
   }
-  safe = safe.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1");
-  return `"${safe}"`;
+  // CRT backslash-before-quote escaping, then break out of quotes for `%` (`"^%"`) so
+  // cmd.exe /d /v:off /s /c passes a literal `%` without expanding %ENV_VAR% or doubling `%%`.
+  const escaped = arg
+    .replace(/(\\*)"/g, '$1$1\\"')
+    .replace(/(\\+)$/, "$1$1")
+    .replace(/%/g, '"^%"');
+  return `"${escaped}"`;
 }
 
 /**

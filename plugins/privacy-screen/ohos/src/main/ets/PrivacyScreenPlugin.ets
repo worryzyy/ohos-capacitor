@@ -1,5 +1,5 @@
 import { window } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/privacy-screen` plugin (anti-screenshot & anti-screen-recording).
@@ -50,7 +50,7 @@ export class PrivacyScreenPlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.warn('PrivacyScreenPlugin', `setWindowPrivacyMode(${isPrivacy}) failed: ${String(err)}`);
-      call.reject(String(err), 'PRIVACY_MODE_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'PRIVACY_MODE_FAILED');
     }
   }
 }

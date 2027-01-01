@@ -3,7 +3,7 @@ import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 interface LocalScheduleOnInput {
   year?: number;
@@ -148,9 +148,6 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
   }
 
   static formatError(err: Object): string {
-    if (err instanceof Error) {
-      return err.message;
-    }
     if (typeof err === 'object' && err !== null) {
       const rec: Record<string, Object> = err as Record<string, Object>;
       const code: Object | undefined = rec['code'];
@@ -160,6 +157,9 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       }
       if (code !== undefined) {
         return `code=${String(code)}`;
+      }
+      if (err instanceof Error) {
+        return err.message;
       }
       if (msg !== undefined) {
         return String(msg);
@@ -412,11 +412,8 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
 
     const req: notificationManager.NotificationRequest = {
       id,
-      wantAgent: agent,
       isOngoing: item.ongoing === true,
       tapDismissed: item.autoCancel !== false,
-      badgeNumber: typeof item.badgeNumber === 'number' ? item.badgeNumber : undefined,
-      actionButtons: actionButtons.length > 0 ? actionButtons : undefined,
       content: largeBody.length > 0
         ? {
             notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_LONG_TEXT,
@@ -438,6 +435,15 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
             }
           }
     };
+    if (agent !== undefined) {
+      req.wantAgent = agent;
+    }
+    if (typeof item.badgeNumber === 'number') {
+      req.badgeNumber = item.badgeNumber;
+    }
+    if (actionButtons.length > 0) {
+      req.actionButtons = actionButtons;
+    }
     await notificationManager.publish(req);
     const ev: Record<string, Object> = {};
     ev['id'] = id;
@@ -845,7 +851,7 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       await notificationManager.cancelAll();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'CANCEL_ALL_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'CANCEL_ALL_FAILED');
     }
   }
 
@@ -870,8 +876,13 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
         const req: notificationManager.NotificationRequest = active[i];
         const entry: Record<string, Object> = {};
         entry['id'] = req.id ?? 0;
-        entry['title'] = req.content?.normal?.title ?? '';
-        entry['body'] = req.content?.normal?.text ?? '';
+        const normal = req.content?.normal;
+        const longText = req.content?.longText;
+        entry['title'] = normal?.title ?? longText?.title ?? '';
+        entry['body'] = normal?.text ?? longText?.text ?? '';
+        if (longText?.longText !== undefined && longText.longText.length > 0) {
+          entry['largeBody'] = longText.longText;
+        }
         list.push(entry);
       }
       const res: Record<string, Object> = {};

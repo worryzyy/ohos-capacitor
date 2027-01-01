@@ -141,6 +141,96 @@ function validateFileRef(
   return resolved.replace(/\\/g, "/");
 }
 
+export const SIGN_KEY_PASSWORD_PLACEHOLDER = "${OHOS_SIGN_KEY_PASSWORD}";
+export const SIGN_STORE_PASSWORD_PLACEHOLDER = "${OHOS_SIGN_STORE_PASSWORD}";
+
+export interface StoredSigningCredentials {
+  keyAlias: string;
+  keyPassword: string;
+  storePassword: string;
+  storeFile?: string;
+  updatedAt: string;
+}
+
+export function isPasswordPlaceholder(value: string | undefined): boolean {
+  return /^\$\{[A-Z0-9_]+\}$/.test((value ?? "").trim());
+}
+
+export function isDevEcoEncryptedPassword(value: string | undefined): boolean {
+  return /^0000001[A-F0-9]{16,}$/i.test((value ?? "").trim());
+}
+
+function sanitizeCredentialAlias(alias: string): string {
+  const cleaned = alias.trim().replace(/[^A-Za-z0-9._-]/g, "_");
+  return cleaned.length > 0 ? cleaned : "default";
+}
+
+export function getSigningCredentialsPath(ohosDir: string, keyAlias: string): string {
+  return path.join(ohosDir, ".signing", `${sanitizeCredentialAlias(keyAlias)}.credentials.json`);
+}
+
+export function saveSigningCredentials(
+  ohosDir: string,
+  keyAlias: string,
+  creds: { keyPassword: string; storePassword: string; storeFile?: string },
+): string {
+  const signDir = path.join(ohosDir, ".signing");
+  fs.mkdirSync(signDir, { recursive: true });
+  ensureSigningGitignore(ohosDir);
+  const credPath = getSigningCredentialsPath(ohosDir, keyAlias);
+  const payload: StoredSigningCredentials = {
+    keyAlias,
+    keyPassword: creds.keyPassword,
+    storePassword: creds.storePassword,
+    storeFile: creds.storeFile ? creds.storeFile.replace(/\\/g, "/") : undefined,
+    updatedAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(credPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  return credPath;
+}
+
+export function readSigningCredentials(ohosDir: string, keyAlias: string): StoredSigningCredentials | null {
+  const credPath = getSigningCredentialsPath(ohosDir, keyAlias);
+  if (!fs.existsSync(credPath)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(credPath, "utf8")) as Partial<StoredSigningCredentials>;
+    if (typeof parsed.keyPassword === "string" && typeof parsed.storePassword === "string") {
+      return {
+        keyAlias: typeof parsed.keyAlias === "string" ? parsed.keyAlias : keyAlias,
+        keyPassword: parsed.keyPassword,
+        storePassword: parsed.storePassword,
+        storeFile: typeof parsed.storeFile === "string" ? parsed.storeFile : undefined,
+        updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+      };
+    }
+  } catch {
+    // Ignore corrupt credentials file
+  }
+  return null;
+}
+
+export function resolveSigningMaterialPasswords(
+  ohosDir: string,
+  mat: Partial<SigningMaterial> | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): { keyPassword: string; storePassword: string; usesPlaceholders: boolean } {
+  const rawKey = mat?.keyPassword ?? "";
+  const rawStore = mat?.storePassword ?? "";
+  const keyIsPlaceholder = isPasswordPlaceholder(rawKey);
+  const storeIsPlaceholder = isPasswordPlaceholder(rawStore);
+  const usesPlaceholders = keyIsPlaceholder || storeIsPlaceholder;
+
+  const saved = mat?.keyAlias ? readSigningCredentials(ohosDir, mat.keyAlias) : null;
+  const envKey = env["OHOS_SIGN_KEY_PASSWORD"] ?? env["OHOS_SIGN_KEYPASSWORD"];
+  const envStore = env["OHOS_SIGN_STORE_PASSWORD"] ?? env["OHOS_SIGN_STOREPASSWORD"];
+
+  const keyPassword = keyIsPlaceholder ? (envKey ?? saved?.keyPassword ?? "") : rawKey;
+  const storePassword = storeIsPlaceholder ? (envStore ?? saved?.storePassword ?? "") : rawStore;
+  return { keyPassword, storePassword, usesPlaceholders };
+}
+
 function readSigningFromEnv(env: NodeJS.ProcessEnv): Partial<SignCommandOptions> {
   const rawType = env["OHOS_SIGN_TYPE"]?.trim();
   return {
@@ -150,8 +240,8 @@ function readSigningFromEnv(env: NodeJS.ProcessEnv): Partial<SignCommandOptions>
     profile: env["OHOS_SIGN_PROFILE"]?.trim(),
     storeFile: env["OHOS_SIGN_STOREFILE"]?.trim(),
     keyAlias: env["OHOS_SIGN_KEYALIAS"]?.trim(),
-    keyPassword: env["OHOS_SIGN_KEYPASSWORD"],
-    storePassword: env["OHOS_SIGN_STOREPASSWORD"],
+    keyPassword: env["OHOS_SIGN_KEYPASSWORD"] ?? env["OHOS_SIGN_KEY_PASSWORD"],
+    storePassword: env["OHOS_SIGN_STOREPASSWORD"] ?? env["OHOS_SIGN_STORE_PASSWORD"],
     signAlg: env["OHOS_SIGN_ALG"]?.trim() || undefined,
   };
 }
@@ -494,11 +584,17 @@ export async function cmdSign(
       throw new Error(`hap-sign-tool generate-csr failed: ${csrRes.stderr || csrRes.stdout}`);
     }
 
+    const credPath = saveSigningCredentials(cfg.ohosDir, alias, {
+      keyPassword: pwd,
+      storePassword: pwd,
+      storeFile: p12Path,
+    });
     const dev = await queryConnectedDeviceUdid(options.target);
     const notes = [
       `Generated ECC NIST-P-256 keystore: ${p12Path}`,
       `Generated CSR for Huawei AGC upload: ${csrPath}`,
-      "Added ohos/.signing/ to ohos/.gitignore so keys are never committed.",
+      `Saved keystore/key credentials (mode 0600, gitignored): ${credPath}`,
+      "Added ohos/.signing/ to ohos/.gitignore so keys and credentials are never committed.",
     ];
     if (dev.udid) {
       notes.push(`Connected device UDID (register in AGC Devices): ${dev.udid}`);
@@ -511,7 +607,7 @@ export async function cmdSign(
       signingConfigCount: existingConfigs.length,
       deviceTarget: dev.target,
       deviceUdid: dev.udid,
-      generatedFiles: [p12Path, csrPath],
+      generatedFiles: [p12Path, csrPath, credPath],
       issues: [],
       notes,
     };
@@ -701,12 +797,60 @@ export async function cmdSign(
     ensureSigningGitignore(cfg.ohosDir);
 
     const alias = (options.keyAlias ?? `agc_${profileKind}`).trim();
-    const pwd = options.storePassword ?? options.keyPassword ?? crypto.randomBytes(12).toString("base64url");
     let p12Path = options.storeFile ? path.resolve(projectRoot, options.storeFile) : path.join(signDir, `${alias}.p12`);
     let csrFilePath = options.csrPath ? path.resolve(projectRoot, options.csrPath) : path.join(signDir, `${alias}.csr`);
     const generatedFiles: string[] = [];
 
-    if (!fs.existsSync(p12Path) || !fs.existsSync(csrFilePath)) {
+    const existingMatForAlias = existingConfigs.find(
+      (c) =>
+        c?.material?.keyAlias === alias ||
+        (c?.material?.storeFile && path.resolve(cfg.ohosDir, c.material.storeFile) === path.resolve(p12Path)),
+    )?.material;
+    const savedCreds = readSigningCredentials(cfg.ohosDir, alias);
+    const existingPlainStorePwd =
+      existingMatForAlias?.storePassword &&
+      !isPasswordPlaceholder(existingMatForAlias.storePassword) &&
+      !isDevEcoEncryptedPassword(existingMatForAlias.storePassword)
+        ? existingMatForAlias.storePassword
+        : undefined;
+    const existingPlainKeyPwd =
+      existingMatForAlias?.keyPassword &&
+      !isPasswordPlaceholder(existingMatForAlias.keyPassword) &&
+      !isDevEcoEncryptedPassword(existingMatForAlias.keyPassword)
+        ? existingMatForAlias.keyPassword
+        : undefined;
+
+    const suppliedStorePwd =
+      options.storePassword ??
+      envMap["OHOS_SIGN_STOREPASSWORD"] ??
+      envMap["OHOS_SIGN_STORE_PASSWORD"];
+    const suppliedKeyPwd =
+      options.keyPassword ??
+      envMap["OHOS_SIGN_KEYPASSWORD"] ??
+      envMap["OHOS_SIGN_KEY_PASSWORD"];
+
+    const p12Exists = fs.existsSync(p12Path);
+    let storePwd: string;
+    let keyPwd: string;
+    if (p12Exists) {
+      const resolvedStore =
+        suppliedStorePwd ?? savedCreds?.storePassword ?? existingPlainStorePwd ?? suppliedKeyPwd ?? savedCreds?.keyPassword;
+      const resolvedKey =
+        suppliedKeyPwd ?? savedCreds?.keyPassword ?? existingPlainKeyPwd ?? suppliedStorePwd ?? savedCreds?.storePassword;
+      if (!resolvedStore || !resolvedKey) {
+        throw new Error(
+          `Existing keystore "${p12Path}" found, but its password could not be resolved from CLI flags, OHOS_SIGN_* env, or "${getSigningCredentialsPath(cfg.ohosDir, alias)}". Pass --store-password (and --key-password), or delete "${p12Path}" to generate a fresh keystore.`,
+        );
+      }
+      storePwd = resolvedStore;
+      keyPwd = resolvedKey;
+    } else {
+      const generated = crypto.randomBytes(12).toString("base64url");
+      storePwd = suppliedStorePwd ?? suppliedKeyPwd ?? generated;
+      keyPwd = suppliedKeyPwd ?? suppliedStorePwd ?? generated;
+    }
+
+    if (!p12Exists || !fs.existsSync(csrFilePath)) {
       const toolchain = detectOhosToolchain();
       if (!toolchain.javaBin || !toolchain.hapSignToolJar) {
         throw new Error(
@@ -715,58 +859,70 @@ export async function cmdSign(
       }
       const subject = options.subject ?? `C=CN,O=OHOSCapacitor,OU=AGC,CN=${cfg.bundleName}`;
       const tcEnv = buildToolchainEnv(toolchain);
-      const kpRes = await runProcess(
-        toolchain.javaBin,
-        [
-          "-jar",
-          toolchain.hapSignToolJar,
-          "generate-keypair",
-          "-keyAlias",
-          alias,
-          "-keyPwd",
-          pwd,
-          "-keyAlg",
-          "ECC",
-          "-keySize",
-          "NIST-P-256",
-          "-keystoreFile",
-          p12Path,
-          "-keystorePwd",
-          pwd,
-        ],
-        { cwd: signDir, env: tcEnv },
-      );
-      if (kpRes.exitCode !== 0) {
-        throw new Error(`hap-sign-tool generate-keypair failed: ${kpRes.stderr || kpRes.stdout}`);
+      if (!p12Exists) {
+        const kpRes = await runProcess(
+          toolchain.javaBin,
+          [
+            "-jar",
+            toolchain.hapSignToolJar,
+            "generate-keypair",
+            "-keyAlias",
+            alias,
+            "-keyPwd",
+            keyPwd,
+            "-keyAlg",
+            "ECC",
+            "-keySize",
+            "NIST-P-256",
+            "-keystoreFile",
+            p12Path,
+            "-keystorePwd",
+            storePwd,
+          ],
+          { cwd: signDir, env: tcEnv },
+        );
+        if (kpRes.exitCode !== 0) {
+          throw new Error(`hap-sign-tool generate-keypair failed: ${kpRes.stderr || kpRes.stdout}`);
+        }
+        generatedFiles.push(p12Path);
       }
-      const csrRes = await runProcess(
-        toolchain.javaBin,
-        [
-          "-jar",
-          toolchain.hapSignToolJar,
-          "generate-csr",
-          "-keyAlias",
-          alias,
-          "-keyPwd",
-          pwd,
-          "-subject",
-          subject,
-          "-signAlg",
-          "SHA256withECDSA",
-          "-keystoreFile",
-          p12Path,
-          "-keystorePwd",
-          pwd,
-          "-outFile",
-          csrFilePath,
-        ],
-        { cwd: signDir, env: tcEnv },
-      );
-      if (csrRes.exitCode !== 0) {
-        throw new Error(`hap-sign-tool generate-csr failed: ${csrRes.stderr || csrRes.stdout}`);
+      if (!fs.existsSync(csrFilePath)) {
+        const csrRes = await runProcess(
+          toolchain.javaBin,
+          [
+            "-jar",
+            toolchain.hapSignToolJar,
+            "generate-csr",
+            "-keyAlias",
+            alias,
+            "-keyPwd",
+            keyPwd,
+            "-subject",
+            subject,
+            "-signAlg",
+            "SHA256withECDSA",
+            "-keystoreFile",
+            p12Path,
+            "-keystorePwd",
+            storePwd,
+            "-outFile",
+            csrFilePath,
+          ],
+          { cwd: signDir, env: tcEnv },
+        );
+        if (csrRes.exitCode !== 0) {
+          throw new Error(`hap-sign-tool generate-csr failed: ${csrRes.stderr || csrRes.stdout}`);
+        }
+        generatedFiles.push(csrFilePath);
       }
-      generatedFiles.push(p12Path, csrFilePath);
     }
+
+    const credPath = saveSigningCredentials(cfg.ohosDir, alias, {
+      keyPassword: keyPwd,
+      storePassword: storePwd,
+      storeFile: p12Path,
+    });
+    generatedFiles.push(credPath);
 
     const client = new AgcProvisioningClient({
       credentialsPath: credentialsPath ? path.resolve(projectRoot, credentialsPath) : undefined,
@@ -842,11 +998,11 @@ export async function cmdSign(
       material: {
         certpath: cerPath.replace(/\\/g, "/"),
         keyAlias: alias,
-        keyPassword: pwd,
+        keyPassword: SIGN_KEY_PASSWORD_PLACEHOLDER,
         profile: p7bPath.replace(/\\/g, "/"),
         signAlg: "SHA256withECDSA",
         storeFile: p12Path.replace(/\\/g, "/"),
-        storePassword: pwd,
+        storePassword: SIGN_STORE_PASSWORD_PLACEHOLDER,
       },
     };
     const nextConfigs = existingConfigs.filter((c) => c?.name !== cfgName);
@@ -871,7 +1027,7 @@ export async function cmdSign(
       issues: [],
       notes: [
         `Provisioned HarmonyOS ${profileKind} certificate (${certRes.certId}) and .p7b profile (${profRes.provisionId}) via official Huawei AGC API (appId=${appId}).`,
-        `Saved signing assets under ${signDir} (gitignored) and updated ${buildProfilePath}.`,
+        `Saved signing assets & credentials (mode 0600, gitignored) under ${signDir} and wrote password placeholders to ${buildProfilePath}.`,
       ],
     };
   }
@@ -890,15 +1046,17 @@ export async function cmdSign(
       ? path.resolve(projectRoot, options.outHapPath)
       : inHap.replace(/(-unsigned)?\.hap$/i, "-signed.hap");
 
-    const envMerged = options.fromEnv ? readSigningFromEnv(options.env ?? process.env) : {};
+    const envMap = options.env ?? process.env;
+    const envMerged = options.fromEnv ? readSigningFromEnv(envMap) : {};
     const cfgEntry = existingConfigs.find((c) => c?.name === (options.name ?? "default")) ?? existingConfigs[0];
     const mat = cfgEntry?.material;
+    const resolvedMatPwds = resolveSigningMaterialPasswords(cfg.ohosDir, mat, envMap);
     const certpath = options.certpath ?? envMerged.certpath ?? mat?.certpath ?? "";
     const profileFile = options.profile ?? envMerged.profile ?? mat?.profile ?? "";
     const storeFile = options.storeFile ?? envMerged.storeFile ?? mat?.storeFile ?? "";
     const keyAlias = options.keyAlias ?? envMerged.keyAlias ?? mat?.keyAlias ?? "";
-    const keyPassword = options.keyPassword ?? envMerged.keyPassword ?? mat?.keyPassword ?? "";
-    const storePassword = options.storePassword ?? envMerged.storePassword ?? mat?.storePassword ?? "";
+    const keyPassword = options.keyPassword ?? envMerged.keyPassword ?? resolvedMatPwds.keyPassword;
+    const storePassword = options.storePassword ?? envMerged.storePassword ?? resolvedMatPwds.storePassword;
     const signAlg = options.signAlg ?? envMerged.signAlg ?? mat?.signAlg ?? "SHA256withECDSA";
 
     if (!certpath || !profileFile || !storeFile || !keyAlias || !keyPassword || !storePassword) {
@@ -981,8 +1139,21 @@ export async function cmdSign(
       validateFileRef("profile", mat.profile ?? "", ".p7b", cfg.ohosDir, Boolean(options.skipFileCheck), issues);
       validateFileRef("storeFile", mat.storeFile ?? "", ".p12", cfg.ohosDir, Boolean(options.skipFileCheck), issues);
       if (!mat.keyAlias?.trim()) issues.push(`signingConfig "${name}" is missing material.keyAlias.`);
-      if (!mat.storePassword) issues.push(`signingConfig "${name}" is missing material.storePassword.`);
-      if (!mat.keyPassword) issues.push(`signingConfig "${name}" is missing material.keyPassword.`);
+      const resolvedPwds = resolveSigningMaterialPasswords(cfg.ohosDir, mat, options.env ?? process.env);
+      if (!mat.storePassword) {
+        issues.push(`signingConfig "${name}" is missing material.storePassword.`);
+      } else if (isPasswordPlaceholder(mat.storePassword) && !resolvedPwds.storePassword) {
+        issues.push(
+          `signingConfig "${name}" references placeholder storePassword "${mat.storePassword}" but neither OHOS_SIGN_STORE_PASSWORD nor "${getSigningCredentialsPath(cfg.ohosDir, mat.keyAlias ?? "")}" is available.`,
+        );
+      }
+      if (!mat.keyPassword) {
+        issues.push(`signingConfig "${name}" is missing material.keyPassword.`);
+      } else if (isPasswordPlaceholder(mat.keyPassword) && !resolvedPwds.keyPassword) {
+        issues.push(
+          `signingConfig "${name}" references placeholder keyPassword "${mat.keyPassword}" but neither OHOS_SIGN_KEY_PASSWORD nor "${getSigningCredentialsPath(cfg.ohosDir, mat.keyAlias ?? "")}" is available.`,
+        );
+      }
     }
 
     const targetProduct = options.product?.trim() || "default";
@@ -1035,17 +1206,50 @@ export async function cmdSign(
     throw new Error(`Invalid signing configuration:\n  - ${issues.join("\n  - ")}`);
   }
 
+  const notes: string[] = [];
+  const keyIsPlain = !isPasswordPlaceholder(keyPassword) && !isDevEcoEncryptedPassword(keyPassword);
+  const storeIsPlain = !isPasswordPlaceholder(storePassword) && !isDevEcoEncryptedPassword(storePassword);
+  const shouldStoreOutsideProfile = keyIsPlain || storeIsPlain;
+
+  let profileKeyPassword = keyPassword;
+  let profileStorePassword = storePassword;
+  if (shouldStoreOutsideProfile) {
+    const prevCreds = readSigningCredentials(cfg.ohosDir, keyAlias);
+    const resolvedForSave = resolveSigningMaterialPasswords(
+      cfg.ohosDir,
+      { keyAlias, keyPassword, storePassword },
+      options.env ?? process.env,
+    );
+    const mergedKeyPwd = keyIsPlain ? keyPassword : (resolvedForSave.keyPassword || prevCreds?.keyPassword || "");
+    const mergedStorePwd = storeIsPlain ? storePassword : (resolvedForSave.storePassword || prevCreds?.storePassword || "");
+    if (isPasswordPlaceholder(mergedKeyPwd) || isPasswordPlaceholder(mergedStorePwd)) {
+      throw new Error("Cannot persist unresolved password placeholder into signing credentials file.");
+    }
+    const credPath = saveSigningCredentials(cfg.ohosDir, keyAlias, {
+      keyPassword: mergedKeyPwd,
+      storePassword: mergedStorePwd,
+      storeFile,
+    });
+    if (keyIsPlain) {
+      profileKeyPassword = SIGN_KEY_PASSWORD_PLACEHOLDER;
+    }
+    if (storeIsPlain) {
+      profileStorePassword = SIGN_STORE_PASSWORD_PLACEHOLDER;
+    }
+    notes.push(`Stored signing passwords outside build-profile.json5 in gitignored ${credPath} (mode 0600).`);
+  }
+
   const entry: SigningConfigEntry = {
     name,
     type,
     material: {
       certpath,
       keyAlias,
-      keyPassword,
+      keyPassword: profileKeyPassword,
       profile: profilePath,
       signAlg,
       storeFile,
-      storePassword,
+      storePassword: profileStorePassword,
     },
   };
 
@@ -1068,6 +1272,6 @@ export async function cmdSign(
     signingConfigCount: nextConfigs.length,
     configuredName: name,
     issues: [],
-    notes: [],
+    notes,
   };
 }

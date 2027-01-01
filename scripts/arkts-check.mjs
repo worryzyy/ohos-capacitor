@@ -38,6 +38,10 @@ const USER_GRANT_PERMISSIONS = new Set([
   "ohos.permission.ACTIVITY_MOTION",
 ]);
 
+const RESTRICTED_ACL_PERMISSIONS = new Set([
+  "ohos.permission.READ_PASTEBOARD",
+]);
+
 const VALID_DEVICE_TYPES = new Set(["phone", "tablet", "2in1", "default", "tv", "wearable", "car"]);
 
 function walkEtsFiles(dir, out = []) {
@@ -116,6 +120,7 @@ declare module '@kit.AbilityKit' {
     }
     export interface UIAbilityContext extends Context {
       abilityInfo: AbilityInfo;
+      config?: Configuration;
       startAbility(want: Want): Promise<void>;
       startAbilityForResult(want: Want): Promise<AbilityResult>;
       openLink(link: string, options?: Object): Promise<void>;
@@ -196,7 +201,7 @@ declare module '@kit.ArkTS' {
     }
     export class TextDecoder {
       static create(encoding?: string): TextDecoder;
-      decodeToString(input: Uint8Array): string;
+      decodeToString(input: Uint8Array, options?: { stream?: boolean }): string;
     }
   }
 }
@@ -333,6 +338,8 @@ declare module '@kit.ArkWeb' {
     export class WebviewController {
       static customizeSchemes(list: Array<WebCustomScheme>): void;
       static setWebDebuggingAccess(enabled: boolean): void;
+      static getDefaultUserAgent(): string;
+      getUserAgent(): string;
       setWebSchemeHandler(scheme: string, handler: WebSchemeHandler): void;
       clearWebSchemeHandler(): void;
       createWebMessagePorts(isExt?: boolean): Array<WebMessagePort>;
@@ -441,6 +448,7 @@ declare module '@kit.CoreFileKit' {
     export function closeSync(file: File | number): void;
     export function statSync(pathOrFd: string | number): Stat;
     export function lstatSync(path: string): Stat;
+    export function read(fd: number, buf: ArrayBuffer, opts?: { offset?: number; length?: number }): Promise<number>;
     export function readSync(fd: number, buf: ArrayBuffer, opts?: { offset?: number; length?: number }): number;
     export function writeSync(fd: number, buf: ArrayBufferLike | string): number;
     export function mkdirSync(path: string, recursive?: boolean): void;
@@ -460,8 +468,18 @@ declare module '@kit.CoreFileKit' {
 declare module '@kit.CryptoArchitectureKit' {
   export namespace cryptoFramework {
     export interface DataBlob { data: Uint8Array; }
+    export interface PubKey { getEncoded(): DataBlob; }
+    export interface KeyPair { pubKey: PubKey; }
+    export interface AsyKeyGenerator { convertKey(pubKey: DataBlob | null, priKey: DataBlob | null): Promise<KeyPair>; }
+    export interface Verify {
+      init(pubKey: PubKey): Promise<void>;
+      update(input: DataBlob): Promise<void>;
+      verify(input: DataBlob | null, sig: DataBlob): Promise<boolean>;
+    }
     export interface Md { update(input: DataBlob): Promise<void>; digest(): Promise<DataBlob>; }
     export interface Random { generateRandomSync(len: number): DataBlob; }
+    export function createAsyKeyGenerator(algName: string): AsyKeyGenerator;
+    export function createVerify(algName: string): Verify;
     export function createMd(alg: string): Md;
     export function createRandom(): Random;
   }
@@ -494,6 +512,7 @@ declare module '@kit.LocalizationKit' {
     export class System {
       static getSystemLanguage(): string;
       static getSystemLocale(): string;
+      static getAppPreferredLanguage(): string;
     }
   }
 }
@@ -529,7 +548,7 @@ declare module '@kit.NetworkKit' {
     export interface HttpRequestOptions {
       method?: RequestMethod; customMethod?: string; extraData?: string | Object | ArrayBuffer;
       expectDataType?: HttpDataType; header?: Object; readTimeout?: number; connectTimeout?: number;
-      maxLimit?: number; multiFormDataList?: Array<MultiFormData>;
+      maxLimit?: number; maxRedirects?: number; multiFormDataList?: Array<MultiFormData>;
     }
     export interface HttpResponse { result: string | Object | ArrayBuffer; responseCode: number; header: Object; }
     export interface DataReceiveProgressInfo { receiveSize: number; totalSize: number; }
@@ -570,7 +589,11 @@ declare module '@kit.NotificationKit' {
     export interface NotificationRequest {
       id?: number; wantAgent?: Object; isOngoing?: boolean; tapDismissed?: boolean;
       badgeNumber?: number; actionButtons?: Array<NotificationActionButton>;
-      content?: { notificationContentType: ContentType; normal?: { title: string; text: string; additionalText?: string }; longText?: Object };
+      content?: {
+        notificationContentType: ContentType;
+        normal?: { title: string; text: string; additionalText?: string };
+        longText?: { title?: string; text?: string; additionalText?: string; longText?: string; briefText?: string; expandedTitle?: string };
+      };
     }
     export function publish(req: NotificationRequest): Promise<void>;
     export function cancel(id: number): Promise<void>;
@@ -699,6 +722,11 @@ function runPermissionAndModuleAudit() {
         continue;
       }
       declaredNames.add(p.name);
+      if (RESTRICTED_ACL_PERMISSIONS.has(p.name)) {
+        errors.push(
+          `plugins/${entry.name}/package.json: restricted ACL permission "${p.name}" must NOT be auto-declared in plugin permissions (causes install failure on devices without AGC ACL approval; document manual opt-in instead)`,
+        );
+      }
       if (USER_GRANT_PERMISSIONS.has(p.name)) {
         if (!p.reason || !p.usedScene || !Array.isArray(p.usedScene.abilities) || p.usedScene.abilities.length === 0 || !p.usedScene.when) {
           errors.push(
@@ -715,6 +743,9 @@ function runPermissionAndModuleAudit() {
       const matches = src.matchAll(/['"](ohos\.permission\.[A-Z0-9_]+)['"]/g);
       for (const m of matches) {
         const permName = m[1];
+        if (RESTRICTED_ACL_PERMISSIONS.has(permName)) {
+          continue;
+        }
         if (!declaredNames.has(permName)) {
           errors.push(
             `${path.relative(REPO_ROOT, etsFile)}: references "${permName}" without declaring it in plugins/${entry.name}/package.json capacitor.ohos.permissions`,

@@ -1,9 +1,11 @@
 import { util } from '@kit.ArkTS';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const MAX_READ_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard
+const DEFAULT_CHUNK_BYTES: number = 256 * 1024;
+const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
 const MAX_DOWNLOAD_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
 
 /**
@@ -19,12 +21,14 @@ export class FilesystemPlugin extends CapacitorPlugin {
   private readonly base64: util.Base64Helper = new util.Base64Helper();
   private readonly textEncoder: util.TextEncoder = new util.TextEncoder();
   private readonly textDecoder: util.TextDecoder = util.TextDecoder.create('utf-8');
+  private destroyed: boolean = false;
 
   getPluginHeader(): PluginHeader {
     return {
       name: 'Filesystem',
       methods: [
         { name: 'readFile', rtype: 'promise' },
+        { name: 'readFileInChunks', rtype: 'callback' },
         { name: 'writeFile', rtype: 'promise' },
         { name: 'appendFile', rtype: 'promise' },
         { name: 'deleteFile', rtype: 'promise' },
@@ -47,6 +51,8 @@ export class FilesystemPlugin extends CapacitorPlugin {
       case 'readFile':
         this.handleReadFile(call);
         return;
+      case 'readFileInChunks':
+        return this.handleReadFileInChunks(call);
       case 'writeFile':
         this.handleWriteFile(call, false);
         return;
@@ -368,8 +374,9 @@ export class FilesystemPlugin extends CapacitorPlugin {
       }
       call.resolve(res);
     } catch (err) {
-      Logger.warn('FilesystemPlugin', `readFile failed for ${target}: ${String(err)}`);
-      call.reject(String(err), 'READ_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('FilesystemPlugin', `readFile failed for ${target}: ${msg}`);
+      call.reject(msg, 'READ_ERROR');
     } finally {
       if (file !== null) {
         try {
@@ -379,6 +386,114 @@ export class FilesystemPlugin extends CapacitorPlugin {
         }
       }
     }
+  }
+
+  private async handleReadFileInChunks(call: PluginCall): Promise<void> {
+    const target: string | null = this.resolveSafePath(call.getString('path'), call.getString('directory'));
+    if (target === null) {
+      call.reject('Invalid or out-of-sandbox file path', 'INVALID_PATH');
+      return;
+    }
+    const encoding: string | undefined = call.getString('encoding');
+    const encLower: string = (encoding ?? '').toLowerCase();
+    const rawChunk: number = call.getInt('chunkSize', DEFAULT_CHUNK_BYTES) ?? DEFAULT_CHUNK_BYTES;
+    const isBase64: boolean = encLower !== 'utf8' && encLower !== 'ascii' && encLower !== 'utf16';
+    let chunkSize: number = Math.max(1024, Math.min(MAX_CHUNK_BYTES, rawChunk));
+    if (isBase64) {
+      chunkSize = Math.max(3, Math.floor(chunkSize / 3) * 3);
+    }
+
+    let file: fileIo.File | null = null;
+    call.setKeepAlive(true);
+    try {
+      file = fileIo.openSync(target, fileIo.OpenMode.READ_ONLY);
+      const scratch: ArrayBuffer = new ArrayBuffer(chunkSize);
+      const streamDecoder: util.TextDecoder | null = encLower === 'utf8'
+        ? util.TextDecoder.create('utf-8')
+        : (encLower === 'utf16' ? util.TextDecoder.create('utf-16le') : null);
+      let b64Carry: Uint8Array = new Uint8Array(0);
+
+      while (!this.destroyed) {
+        const readCount: number = await fileIo.read(file.fd, scratch);
+        if (readCount <= 0) {
+          break;
+        }
+        const slice: Uint8Array = new Uint8Array(readCount);
+        slice.set(new Uint8Array(scratch, 0, readCount));
+
+        let outStr: string = '';
+        if (streamDecoder !== null) {
+          outStr = streamDecoder.decodeToString(slice, { stream: true });
+        } else if (encLower === 'ascii') {
+          for (let i = 0; i < slice.byteLength; i++) {
+            outStr += String.fromCharCode(slice[i] & 0x7f);
+          }
+        } else {
+          // Base64: carry 0..2 trailing bytes across short reads so intermediate chunks never emit '=' padding
+          let combined: Uint8Array = slice;
+          if (b64Carry.byteLength > 0) {
+            combined = new Uint8Array(b64Carry.byteLength + slice.byteLength);
+            combined.set(b64Carry, 0);
+            combined.set(slice, b64Carry.byteLength);
+          }
+          const alignedLen: number = Math.floor(combined.byteLength / 3) * 3;
+          if (alignedLen > 0) {
+            outStr = this.base64.encodeToStringSync(combined.subarray(0, alignedLen));
+          }
+          if (alignedLen < combined.byteLength) {
+            b64Carry = new Uint8Array(combined.byteLength - alignedLen);
+            b64Carry.set(combined.subarray(alignedLen));
+          } else {
+            b64Carry = new Uint8Array(0);
+          }
+        }
+
+        if (outStr.length > 0) {
+          const chunkRes: Record<string, Object> = {};
+          chunkRes['data'] = outStr;
+          call.resolve(chunkRes);
+        }
+      }
+
+      if (!this.destroyed) {
+        if (streamDecoder !== null) {
+          const tail: string = streamDecoder.decodeToString(new Uint8Array(0), { stream: false });
+          if (tail.length > 0) {
+            const tailRes: Record<string, Object> = {};
+            tailRes['data'] = tail;
+            call.resolve(tailRes);
+          }
+        } else if (isBase64 && b64Carry.byteLength > 0) {
+          const tailRes: Record<string, Object> = {};
+          tailRes['data'] = this.base64.encodeToStringSync(b64Carry);
+          call.resolve(tailRes);
+        }
+        call.setKeepAlive(false);
+        const eofRes: Record<string, Object> = {};
+        eofRes['data'] = '';
+        call.resolve(eofRes);
+      } else {
+        call.setKeepAlive(false);
+      }
+    } catch (err) {
+      call.setKeepAlive(false);
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('FilesystemPlugin', `readFileInChunks failed for ${target}: ${msg}`);
+      call.reject(msg, 'READ_ERROR');
+    } finally {
+      if (file !== null) {
+        try {
+          fileIo.closeSync(file);
+        } catch {
+          // ignore close errors
+        }
+      }
+    }
+  }
+
+  onDestroy(): void {
+    this.destroyed = true;
+    super.onDestroy();
   }
 
   private handleWriteFile(call: PluginCall, append: boolean): void {
@@ -428,8 +543,9 @@ export class FilesystemPlugin extends CapacitorPlugin {
       writeRes['uri'] = fileUri.getUriFromPath(target);
       call.resolve(writeRes);
     } catch (err) {
-      Logger.warn('FilesystemPlugin', `writeFile failed for ${target}: ${String(err)}`);
-      call.reject(String(err), 'WRITE_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('FilesystemPlugin', `writeFile failed for ${target}: ${msg}`);
+      call.reject(msg, 'WRITE_ERROR');
     } finally {
       if (file !== null) {
         try {
@@ -451,7 +567,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       fileIo.unlinkSync(target);
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'DELETE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'DELETE_ERROR');
     }
   }
 
@@ -466,7 +582,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       fileIo.mkdirSync(target, recursive);
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'MKDIR_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'MKDIR_ERROR');
     }
   }
 
@@ -504,7 +620,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'RMDIR_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'RMDIR_ERROR');
     }
   }
 
@@ -546,7 +662,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       res['files'] = files;
       call.resolve(res);
     } catch (err) {
-      call.reject(String(err), 'READDIR_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'READDIR_ERROR');
     }
   }
 
@@ -561,7 +677,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       res['uri'] = fileUri.getUriFromPath(target);
       call.resolve(res);
     } catch (err) {
-      call.reject(String(err), 'GET_URI_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'GET_URI_ERROR');
     }
   }
 
@@ -581,7 +697,26 @@ export class FilesystemPlugin extends CapacitorPlugin {
       res['uri'] = fileUri.getUriFromPath(target);
       call.resolve(res);
     } catch (err) {
-      call.reject(String(err), 'STAT_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'STAT_ERROR');
+    }
+  }
+
+  private copyDirContentsRecursive(srcDir: string, dstDir: string): void {
+    this.ensureDirExists(dstDir);
+    const entries: Array<string> = fileIo.listFileSync(srcDir);
+    for (let i = 0; i < entries.length; i++) {
+      const name: string = entries[i];
+      const srcChild: string = `${srcDir}/${name}`;
+      const dstChild: string = `${dstDir}/${name}`;
+      const st: fileIo.Stat = fileIo.lstatSync(srcChild);
+      if (st.isSymbolicLink()) {
+        continue;
+      }
+      if (st.isDirectory()) {
+        this.copyDirContentsRecursive(srcChild, dstChild);
+      } else {
+        fileIo.copyFileSync(srcChild, dstChild);
+      }
     }
   }
 
@@ -606,8 +741,11 @@ export class FilesystemPlugin extends CapacitorPlugin {
       if (isCopy) {
         const srcStat: fileIo.Stat = fileIo.lstatSync(fromPath);
         if (srcStat.isDirectory()) {
-          this.ensureDirExists(toPath);
-          fileIo.copyDirSync(fromPath, toPath, 1);
+          if (toPath === fromPath || toPath.startsWith(`${fromPath}/`)) {
+            call.reject('Cannot copy a directory into itself', 'INVALID_PATH');
+            return;
+          }
+          this.copyDirContentsRecursive(fromPath, toPath);
         } else {
           fileIo.copyFileSync(fromPath, toPath);
         }
@@ -619,7 +757,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
         call.resolve();
       }
     } catch (err) {
-      call.reject(String(err), isCopy ? 'COPY_ERROR' : 'RENAME_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), isCopy ? 'COPY_ERROR' : 'RENAME_ERROR');
     }
   }
 
@@ -769,7 +907,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
         }
       }
       try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
-      call.reject(String(err), 'DOWNLOAD_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'DOWNLOAD_ERROR');
     } finally {
       if (waitTimerId !== null) {
         clearTimeout(waitTimerId);

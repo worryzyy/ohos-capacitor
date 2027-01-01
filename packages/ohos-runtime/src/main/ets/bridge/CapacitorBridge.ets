@@ -3,6 +3,7 @@ import { window } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { CapacitorConfig } from '../core/CapacitorConfig';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
 import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
 import { OrientationManager } from '../onemulti/OrientationManager';
@@ -23,6 +24,18 @@ const STANDARD_EVENT_METHODS: Set<string> = new Set<string>([
   'removeListener',
   'removeAllListeners'
 ]);
+
+/**
+ * Shared state between built-in `SystemBars` and `@ohos-capacitor/status-bar`.
+ */
+export interface SharedSystemBarsState {
+  statusBarVisible: boolean;
+  navigationBarVisible: boolean;
+  navigationBarVisibilitySet: boolean;
+  statusBarStyle: string;
+  statusBarBackgroundColor: string;
+  overlaysWebView: boolean;
+}
 
 /**
  * Minimal plugin contract invoked by CapacitorBridge.
@@ -65,6 +78,14 @@ export class CapacitorBridge {
   private readonly plugins: Map<string, BridgePluginHandler> = new Map<string, BridgePluginHandler>();
   private readonly savedCalls: Map<string, PluginCall> = new Map<string, PluginCall>();
   private readonly pendingOutgoingEvents: Array<string> = [];
+  private readonly systemBarsState: SharedSystemBarsState = {
+    statusBarVisible: true,
+    navigationBarVisible: true,
+    navigationBarVisibilitySet: false,
+    statusBarStyle: 'DEFAULT',
+    statusBarBackgroundColor: '#00000000',
+    overlaysWebView: false
+  };
   private destroyed: boolean = false;
 
   constructor(context: common.Context, config?: CapacitorConfig) {
@@ -137,6 +158,10 @@ export class CapacitorBridge {
 
   getOrientationManager(): OrientationManager | null {
     return this.orientationManager;
+  }
+
+  getSystemBarsState(): SharedSystemBarsState {
+    return this.systemBarsState;
   }
 
   convertFileSrc(filePath: string): string {
@@ -231,6 +256,8 @@ export class CapacitorBridge {
    * Generates the script string for ArkWeb `.javaScriptOnDocumentStart([{ script, scriptRules }])`.
    */
   getDocumentStartScript(): string {
+    const httpCfg: Record<string, Object> = this.config.getPluginConfig('CapacitorHttp');
+    const httpPatched: boolean = httpCfg['enabled'] === true;
     const payload: BridgeHandshakePayload = {
       localUrl: this.config.getLocalUrl(),
       serverUrl: this.config.getStartUrl(),
@@ -238,6 +265,7 @@ export class CapacitorBridge {
       portHandshakeToken: this.portHandshakeToken,
       platform: 'ohos',
       isLoggingEnabled: this.config.webContentsDebuggingEnabled,
+      httpPatched,
       pluginHeaders: this.getPluginHeaders()
     };
     return NativeBridgeScript.build(payload);
@@ -620,14 +648,14 @@ export class CapacitorBridge {
         result.catch((err: Object) => {
           Logger.error('CapacitorBridge', `Async plugin error in ${envelope.pluginId}.${envelope.methodName}: ${String(err)}`);
           if (!call.isSettled()) {
-            call.reject(String(err), 'NATIVE_ERROR');
+            call.reject(ErrorUtils.formatError(err as Object), 'NATIVE_ERROR');
           }
         });
       }
     } catch (err) {
       Logger.error('CapacitorBridge', `Sync plugin error in ${envelope.pluginId}.${envelope.methodName}: ${String(err)}`);
       if (!call.isSettled()) {
-        call.reject(String(err), 'NATIVE_ERROR');
+        call.reject(ErrorUtils.formatError(err as Object), 'NATIVE_ERROR');
       }
     }
   }

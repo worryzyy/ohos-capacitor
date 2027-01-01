@@ -106,10 +106,12 @@ export class NetworkPlugin extends CapacitorPlugin {
         this.emitCurrentStatus();
       });
       nc.on('netLost', () => {
-        this.emitDisconnected();
+        // Re-query the active default network instead of assuming total offline
+        // (e.g. Wi-Fi lost while cellular remains active).
+        this.emitCurrentStatus();
       });
       nc.on('netUnavailable', () => {
-        this.emitDisconnected();
+        this.emitCurrentStatus();
       });
       this.netCon = nc;
       nc.register((err) => {

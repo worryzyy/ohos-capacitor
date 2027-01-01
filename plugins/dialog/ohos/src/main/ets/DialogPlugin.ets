@@ -1,5 +1,5 @@
 import { ComponentContent, promptAction, UIContext } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 class PromptDialogParams {
   title: string;
@@ -132,6 +132,16 @@ export class DialogPlugin extends CapacitorPlugin {
     }
   }
 
+  private static isUserCancelError(err: Object): boolean {
+    const code: number | null = ErrorUtils.getErrorCode(err);
+    // ArkUI promptAction returns no error code or a cancel message when the user taps outside / presses back
+    const lower: string = ErrorUtils.formatError(err).toLowerCase();
+    if (lower.includes('cancel') || lower.includes('dismiss')) {
+      return true;
+    }
+    return code === null && lower.length === 0;
+  }
+
   private async handleAlert(call: PluginCall): Promise<void> {
     const title: string = call.getString('title', '') ?? '';
     const message: string = call.getString('message', '') ?? '';
@@ -153,8 +163,13 @@ export class DialogPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
-      Logger.warn('DialogPlugin', `alert dismissed/failed: ${String(err)}`);
-      call.resolve();
+      if (DialogPlugin.isUserCancelError(err as Object)) {
+        call.resolve();
+        return;
+      }
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('DialogPlugin', `alert failed: ${msg}`);
+      call.reject(msg, 'DIALOG_ERROR');
     }
   }
 
@@ -180,10 +195,15 @@ export class DialogPlugin extends CapacitorPlugin {
       out['value'] = res.index === 1;
       call.resolve(out);
     } catch (err) {
-      Logger.warn('DialogPlugin', `confirm dismissed/failed: ${String(err)}`);
-      const out: Record<string, Object> = {};
-      out['value'] = false;
-      call.resolve(out);
+      if (DialogPlugin.isUserCancelError(err as Object)) {
+        const out: Record<string, Object> = {};
+        out['value'] = false;
+        call.resolve(out);
+        return;
+      }
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('DialogPlugin', `confirm failed: ${msg}`);
+      call.reject(msg, 'DIALOG_ERROR');
     }
   }
 
@@ -246,8 +266,13 @@ export class DialogPlugin extends CapacitorPlugin {
         }
       });
     } catch (err) {
-      Logger.warn('DialogPlugin', `openCustomDialog prompt failed: ${String(err)}`);
-      finish('', true);
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('DialogPlugin', `openCustomDialog prompt failed: ${msg}`);
+      if (!settled) {
+        settled = true;
+        contentNode = null;
+        call.reject(msg, 'DIALOG_ERROR');
+      }
     }
   }
 }

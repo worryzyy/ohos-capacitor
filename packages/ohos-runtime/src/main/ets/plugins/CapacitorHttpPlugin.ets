@@ -4,6 +4,7 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { http } from '@kit.NetworkKit';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
 import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
 import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
@@ -122,6 +123,7 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     const connectTimeout: number = call.getInt('connectTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
     const readTimeout: number = call.getInt('readTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
     const maxLimit: number = call.getInt('maxLimit', DEFAULT_MAX_LIMIT_BYTES) ?? DEFAULT_MAX_LIMIT_BYTES;
+    const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
 
     const mappedMethod: http.RequestMethod | null = CapacitorHttpPlugin.mapMethodOrNull(methodStr);
     const requestOptions: http.HttpRequestOptions = {
@@ -132,6 +134,17 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
       maxLimit,
       expectDataType: expectBinary ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING
     };
+    if (disableRedirects) {
+      if (deviceInfo.sdkApiVersion >= 23) {
+        requestOptions.maxRedirects = 0;
+      } else {
+        call.reject(
+          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+          'UNSUPPORTED_OPTION'
+        );
+        return;
+      }
+    }
     if (mappedMethod === null) {
       if (deviceInfo.sdkApiVersion >= 23) {
         requestOptions.customMethod = methodStr;
@@ -238,8 +251,9 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
       call.resolve(payload);
     } catch (err) {
       // Never log raw query string (may contain tokens/API keys) to public HiLog
-      Logger.error('CapacitorHttp', `Request failed (${methodStr} ${safeLogTarget}): ${String(err)}`);
-      call.reject(String(err), 'HTTP_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('CapacitorHttp', `Request failed (${methodStr} ${safeLogTarget}): ${msg}`);
+      call.reject(msg, 'HTTP_ERROR');
     } finally {
       try {
         client.destroy();

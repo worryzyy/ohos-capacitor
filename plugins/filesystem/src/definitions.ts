@@ -28,6 +28,8 @@ export interface DownloadFileOptions {
 export interface DownloadFileResult { path?: string; blob?: Blob; }
 export interface ReadFileOptions { path: string; directory?: Directory; encoding?: Encoding; }
 export interface ReadFileResult { data: string; }
+export interface ReadFileInChunksOptions extends ReadFileOptions { chunkSize?: number; }
+export type ReadFileInChunksCallback = (chunk: ReadFileResult | null, err?: unknown) => void;
 export interface WriteFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; recursive?: boolean; }
 export interface WriteFileResult { uri: string; }
 export interface AppendFileOptions { path: string; data: string; directory?: Directory; encoding?: Encoding; }
@@ -47,6 +49,7 @@ export interface CopyResult { uri: string; }
 
 export interface FilesystemPlugin {
   readFile(options: ReadFileOptions): Promise<ReadFileResult>;
+  readFileInChunks(options: ReadFileInChunksOptions, callback: ReadFileInChunksCallback): Promise<string>;
   writeFile(options: WriteFileOptions): Promise<WriteFileResult>;
   appendFile(options: AppendFileOptions): Promise<void>;
   deleteFile(options: DeleteFileOptions): Promise<void>;

@@ -21,6 +21,10 @@ export class AppWeb implements AppPlugin {
     return { url: typeof location === "undefined" ? undefined : location.href };
   }
   async minimizeApp(): Promise<void> {}
+  async toggleBackButtonHandler(_options: { enabled: boolean }): Promise<void> {}
+  async getAppLanguage(): Promise<{ value: string }> {
+    return { value: typeof navigator !== "undefined" ? navigator.language : "en-US" };
+  }
   async addListener(eventName: "appStateChange", listenerFunc: (state: AppState) => void): Promise<PluginListenerHandle>;
   async addListener(eventName: "appUrlOpen", listenerFunc: (event: URLOpenListenerEvent) => void): Promise<PluginListenerHandle>;
   async addListener(eventName: "appRestoredResult", listenerFunc: (event: RestoredListenerEvent) => void): Promise<PluginListenerHandle>;

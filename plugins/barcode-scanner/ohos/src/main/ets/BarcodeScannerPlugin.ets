@@ -1,5 +1,5 @@
 import { scanBarcode, scanCore } from '@kit.ScanKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * 1:1 Pure ArkTS `@ohos-capacitor/barcode-scanner` plugin (official `@capacitor/barcode-scanner` v8 parity).
@@ -143,7 +143,7 @@ export class BarcodeScannerPlugin extends CapacitorPlugin {
       call.resolve(out);
     } catch (err) {
       Logger.warn('BarcodeScannerPlugin', `startScanForResult cancelled/failed: ${String(err)}`);
-      call.reject(String(err), 'SCAN_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'SCAN_FAILED');
     }
   }
 }

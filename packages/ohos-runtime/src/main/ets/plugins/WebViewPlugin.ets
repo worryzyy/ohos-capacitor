@@ -1,6 +1,7 @@
 import { preferences } from '@kit.ArkData';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
 import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
 
@@ -90,7 +91,7 @@ export class WebViewPlugin extends CapacitorPlugin {
       await store.flush();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'PERSIST_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'PERSIST_ERROR');
     }
   }
 }

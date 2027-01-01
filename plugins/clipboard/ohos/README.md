@@ -5,7 +5,7 @@ Pure ArkTS OpenHarmony Capacitor 8 Clipboard plugin (replaces @capacitor/clipboa
 ## Overview
 
 - **Drop-in replacement for**: `@capacitor/clipboard`
-- **Required OpenHarmony permissions**: None (zero extra permissions)
+- **Required OpenHarmony permissions**: `Clipboard.write()` requires zero permissions. Starting from HarmonyOS API 12, `Clipboard.read()` requires the restricted `system_basic` ACL permission `ohos.permission.READ_PASTEBOARD` — it is **NOT** auto-injected by `ohos-cap sync` (because apps without an AGC ACL profile fail to install on HarmonyOS phones/tablets). Apply for `ohos.permission.READ_PASTEBOARD` in Huawei AppGallery Connect and declare it manually in your `ohos/entry/src/main/module.json5` (with `reason` and `usedScene`), or use HarmonyOS `PasteButton` security component.
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

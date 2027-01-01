@@ -1,7 +1,7 @@
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { fileUri } from '@kit.CoreFileKit';
 import { systemShare } from '@kit.ShareKit';
-import { CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/share` plugin (1:1 Capacitor v8 `@capacitor/share` parity).
@@ -170,7 +170,7 @@ export class SharePlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.warn('SharePlugin', `systemShare failed: ${String(err)}`);
-      call.reject(String(err), 'SHARE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'SHARE_ERROR');
     }
   }
 }

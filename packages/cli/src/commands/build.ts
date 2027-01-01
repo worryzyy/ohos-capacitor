@@ -1,9 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadCapacitorConfig, type ResolvedOhosConfig } from "../config.js";
-import { readJson5File } from "../json5-utils.js";
+import { readJson5File, writeJson5File } from "../json5-utils.js";
 import { detectOhosToolchain } from "../toolchain.js";
 import { buildToolchainEnv, runProcess } from "./exec-utils.js";
+import {
+  cmdSign,
+  isPasswordPlaceholder,
+  resolveSigningMaterialPasswords,
+  type SigningConfigEntry,
+} from "./sign.js";
 
 export interface BuildCommandOptions {
   mode?: "debug" | "release";
@@ -68,19 +74,54 @@ export async function cmdBuild(
   const task: "assembleHap" | "assembleApp" = options.app ? "assembleApp" : "assembleHap";
   const warnings: string[] = [];
 
-  // Check signing config for release builds
+  // Check signing config for release builds and detect placeholder-password configs
   const buildProfilePath = path.join(cfg.ohosDir, "build-profile.json5");
-  if (mode === "release" && fs.existsSync(buildProfilePath)) {
+  let deferredSignConfigName: string | undefined;
+  let originalBuildProfileText: string | undefined;
+  if (fs.existsSync(buildProfilePath)) {
     try {
+      const rawText = fs.readFileSync(buildProfilePath, "utf8");
       const profile = readJson5File<Record<string, unknown>>(buildProfilePath);
       const appObj = profile["app"] as Record<string, unknown> | undefined;
-      const signingConfigs = appObj?.["signingConfigs"];
-      if (!Array.isArray(signingConfigs) || signingConfigs.length === 0) {
+      const signingConfigs = Array.isArray(appObj?.["signingConfigs"])
+        ? (appObj!["signingConfigs"] as SigningConfigEntry[])
+        : [];
+      const products = Array.isArray(appObj?.["products"])
+        ? (appObj!["products"] as Array<Record<string, unknown>>)
+        : [];
+      if (mode === "release" && signingConfigs.length === 0) {
         warnings.push(
           "No signingConfigs configured in ohos/build-profile.json5; hvigorw will produce an unsigned release artifact.",
         );
       }
-    } catch {
+      const activeProd = products.find((p) => p["name"] === product);
+      const linkedSignName = typeof activeProd?.["signingConfig"] === "string" ? activeProd["signingConfig"] : undefined;
+      const activeSign = linkedSignName
+        ? signingConfigs.find((c) => c?.name === linkedSignName)
+        : undefined;
+      if (
+        activeSign?.material &&
+        (isPasswordPlaceholder(activeSign.material.keyPassword) ||
+          isPasswordPlaceholder(activeSign.material.storePassword))
+      ) {
+        const resolved = resolveSigningMaterialPasswords(cfg.ohosDir, activeSign.material, process.env);
+        if (!resolved.keyPassword || !resolved.storePassword) {
+          throw new Error(
+            `signingConfig "${activeSign.name}" uses password placeholders, but credentials could not be resolved from OHOS_SIGN_* env or ohos/.signing/${activeSign.material.keyAlias}.credentials.json.`,
+          );
+        }
+        deferredSignConfigName = activeSign.name;
+        originalBuildProfileText = rawText;
+        if (task === "assembleApp") {
+          warnings.push(
+            `signingConfig "${activeSign.name}" uses placeholder passwords; hvigorw will produce an unsigned .app (sign externally or configure DevEco encrypted signing ciphertext for signed .app).`,
+          );
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("password placeholders")) {
+        throw err;
+      }
       // ignore parse warning
     }
   }
@@ -108,13 +149,61 @@ export async function cmdBuild(
 
   if (!options.dryRun) {
     const env = buildToolchainEnv(toolchain);
-    const res = await runProcess(hvigorBin, args, {
-      cwd: cfg.ohosDir,
-      env,
-      inheritStdio: true,
-    });
-    if (res.exitCode !== 0) {
-      throw new Error(`hvigorw ${task} failed with exit code ${res.exitCode}.`);
+    if (deferredSignConfigName && originalBuildProfileText !== undefined) {
+      // Build unsigned artifact with hvigorw (so plaintext passwords never touch build-profile.json5),
+      // then sign HAPs via hap-sign-tool.jar using credentials resolved from ohos/.signing/ or env.
+      const tempProfile = readJson5File<Record<string, unknown>>(buildProfilePath);
+      const tempApp = (tempProfile["app"] ?? {}) as Record<string, unknown>;
+      const tempProds = Array.isArray(tempApp["products"])
+        ? (tempApp["products"] as Array<Record<string, unknown>>)
+        : [];
+      for (const p of tempProds) {
+        if (p["name"] === product) {
+          delete p["signingConfig"];
+        }
+      }
+      let restored = false;
+      const restoreProfile = (): void => {
+        if (restored) return;
+        restored = true;
+        try {
+          fs.writeFileSync(buildProfilePath, originalBuildProfileText!, "utf8");
+        } catch {
+          // best-effort restore
+        }
+      };
+      const onSignal = (): void => {
+        restoreProfile();
+        process.exit(130);
+      };
+      process.once("SIGINT", onSignal);
+      process.once("SIGTERM", onSignal);
+      process.once("exit", restoreProfile);
+      writeJson5File(buildProfilePath, tempProfile);
+      try {
+        const res = await runProcess(hvigorBin, args, {
+          cwd: cfg.ohosDir,
+          env,
+          inheritStdio: true,
+        });
+        if (res.exitCode !== 0) {
+          throw new Error(`hvigorw ${task} failed with exit code ${res.exitCode}.`);
+        }
+      } finally {
+        process.off("SIGINT", onSignal);
+        process.off("SIGTERM", onSignal);
+        process.off("exit", restoreProfile);
+        restoreProfile();
+      }
+    } else {
+      const res = await runProcess(hvigorBin, args, {
+        cwd: cfg.ohosDir,
+        env,
+        inheritStdio: true,
+      });
+      if (res.exitCode !== 0) {
+        throw new Error(`hvigorw ${task} failed with exit code ${res.exitCode}.`);
+      }
     }
   }
 
@@ -127,7 +216,20 @@ export async function cmdBuild(
   if (relSearch.startsWith("..") || path.isAbsolute(relSearch)) {
     throw new Error(`Security error: artifact search directory escapes "${cfg.ohosDir}".`);
   }
-  const artifacts = findArtifacts(searchBase, artifactExt);
+  let artifacts = findArtifacts(searchBase, artifactExt);
+
+  if (!options.dryRun && deferredSignConfigName && task === "assembleHap") {
+    const unsignedHaps = artifacts.filter((a) => a.filePath.toLowerCase().endsWith("-unsigned.hap"));
+    for (const uh of unsignedHaps) {
+      const outSigned = uh.filePath.replace(/-unsigned\.hap$/i, "-signed.hap");
+      await cmdSign(projectRoot, {
+        hapPath: uh.filePath,
+        outHapPath: outSigned,
+        name: deferredSignConfigName,
+      });
+    }
+    artifacts = findArtifacts(searchBase, artifactExt);
+  }
 
   return {
     config: cfg,

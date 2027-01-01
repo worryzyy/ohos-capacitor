@@ -77,6 +77,9 @@ function makeBaseMocks(overrides = {}) {
           encodeToStringSync(u8) { return Buffer.from(u8).toString("base64"); }
           decodeSync(str) { return new Uint8Array(Buffer.from(str, "base64")); }
         },
+        TextEncoder: class {
+          encodeInto(str) { return new Uint8Array(Buffer.from(str, "utf8")); }
+        },
         TextDecoder: { create: () => ({ decodeToString: (b) => Buffer.from(b).toString("utf8") }) },
       },
     },
@@ -157,24 +160,28 @@ function makeBaseMocks(overrides = {}) {
 function loadRuntimeExports(mocks) {
   const SecurityPolicyMod = transpileAndRun(path.join(ETS_ROOT, "core/SecurityPolicy.ets"), mocks);
   const LoggerMod = transpileAndRun(path.join(ETS_ROOT, "core/Logger.ets"), mocks);
+  const ErrorUtilsMod = transpileAndRun(path.join(ETS_ROOT, "core/ErrorUtils.ets"), mocks);
   const ConfigMod = transpileAndRun(path.join(ETS_ROOT, "core/CapacitorConfig.ets"), mocks);
   const CallMod = transpileAndRun(path.join(ETS_ROOT, "bridge/PluginCall.ets"), mocks);
   const BridgeMod = transpileAndRun(path.join(ETS_ROOT, "bridge/CapacitorBridge.ets"), mocks);
   const PluginMod = transpileAndRun(path.join(ETS_ROOT, "plugin/CapacitorPlugin.ets"), mocks);
   const ScriptMod = transpileAndRun(path.join(ETS_ROOT, "bridge/NativeBridgeScript.ets"), mocks);
   const HttpMod = transpileAndRun(path.join(ETS_ROOT, "plugins/CapacitorHttpPlugin.ets"), mocks);
+  const CookiesMod = transpileAndRun(path.join(ETS_ROOT, "plugins/CapacitorCookiesPlugin.ets"), mocks);
   const WebViewMod = transpileAndRun(path.join(ETS_ROOT, "plugins/WebViewPlugin.ets"), mocks);
   const OrientationMod = transpileAndRun(path.join(ETS_ROOT, "onemulti/OrientationManager.ets"), mocks);
 
   return {
     ...SecurityPolicyMod,
     ...LoggerMod,
+    ...ErrorUtilsMod,
     ...ConfigMod,
     ...CallMod,
     ...BridgeMod,
     ...PluginMod,
     ...ScriptMod,
     ...HttpMod,
+    ...CookiesMod,
     ...WebViewMod,
     ...OrientationMod,
     _runtimeIndexExists: fs.existsSync(RUNTIME_INDEX),
@@ -622,7 +629,7 @@ test("#9, #12, #13, #15, #16, #19, #21, #22: Geolocation, LocalNotifications, Ba
   }));
   const geo = new geoMod.GeolocationPlugin();
   bridge.registerPlugin(geo);
-  geo.invoke("watchPosition", new rt.PluginCall("cb_watch_42", "Geolocation", "watchPosition", {}, () => {}));
+  await geo.invoke("watchPosition", new rt.PluginCall("cb_watch_42", "Geolocation", "watchPosition", {}, () => {}));
   geo.invoke("clearWatch", new rt.PluginCall("cb_clr", "Geolocation", "clearWatch", { id: "cb_watch_42" }, () => {}));
   assert.equal(geoOffCount, 1);
 
@@ -796,8 +803,9 @@ test("#5 & #13: Camera supports cameraDirection/mediaType enums & MediaResult fi
   assert.equal(pickedGalleryOpts[0].MIMEType, "video/*");
   assert.equal(galRes[0].data.results[0].type, 1);
 
+  // Default chooseFromGallery mediaType must be PHOTO (matching upstream @capacitor/camera)
   await cam.invoke("chooseFromGallery", new rt.PluginCall("c3", "Camera", "chooseFromGallery", {}, () => {}));
-  assert.equal(pickedGalleryOpts[1].MIMEType, "*/*");
+  assert.equal(pickedGalleryOpts[1].MIMEType, "image/*");
   bridge.destroy();
 
   // #13: LocalSchemeHandler streams rawfile via getRawFdSync + closeRawFdSync (never reads whole file into RAM)

@@ -164,19 +164,36 @@ export struct CapacitorWebView {
   }
 
   private handlePermissionRequest(event: OnPermissionRequestEvent): void {
+    // Only allow the app's own authorized bridge origin to request device permissions
+    const reqOrigin: string = event.request.getOrigin();
+    if (!reqOrigin || !this.host.bridge.policy.isAuthorizedBridgeOrigin(reqOrigin)) {
+      Logger.warn('CapacitorWebView', `Denied WebRTC/media permission request from unauthorized origin: ${reqOrigin}`);
+      event.request.deny();
+      return;
+    }
+
     const resources: Array<string> = event.request.getAccessibleResource() ?? [];
     const ohosPerms: Array<Permissions> = [];
+    const allowedResources: Array<string> = [];
     for (let i = 0; i < resources.length; i++) {
       const r: string = resources[i];
-      if (r === ProtectedResourceType.VIDEO_CAPTURE && !ohosPerms.includes('ohos.permission.CAMERA')) {
-        ohosPerms.push('ohos.permission.CAMERA');
-      } else if (r === ProtectedResourceType.AUDIO_CAPTURE && !ohosPerms.includes('ohos.permission.MICROPHONE')) {
-        ohosPerms.push('ohos.permission.MICROPHONE');
+      if (r === ProtectedResourceType.VIDEO_CAPTURE) {
+        allowedResources.push(r);
+        if (!ohosPerms.includes('ohos.permission.CAMERA')) {
+          ohosPerms.push('ohos.permission.CAMERA');
+        }
+      } else if (r === ProtectedResourceType.AUDIO_CAPTURE) {
+        allowedResources.push(r);
+        if (!ohosPerms.includes('ohos.permission.MICROPHONE')) {
+          ohosPerms.push('ohos.permission.MICROPHONE');
+        }
       }
     }
 
-    if (ohosPerms.length === 0) {
-      event.request.grant(resources);
+    // Never blindly grant unrecognized/other protected resources (e.g. MIDI_SYSEX, sensor/DRM)
+    if (ohosPerms.length === 0 || allowedResources.length === 0) {
+      Logger.warn('CapacitorWebView', `Denied unsupported protected resource request: ${resources.join(',')}`);
+      event.request.deny();
       return;
     }
 
@@ -191,7 +208,7 @@ export struct CapacitorWebView {
       const granted: boolean = result.authResults.length > 0 &&
         result.authResults.every((code: number) => code === 0);
       if (granted) {
-        event.request.grant(resources);
+        event.request.grant(allowedResources);
       } else {
         event.request.deny();
       }

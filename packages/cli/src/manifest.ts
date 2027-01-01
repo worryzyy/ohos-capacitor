@@ -13,6 +13,7 @@ export interface ManifestMergeResult {
   moduleJsonPath: string;
   deviceTypes: OhosDeviceType[];
   permissionsAdded: string[];
+  permissionsRemoved: string[];
   totalPermissions: number;
 }
 
@@ -35,9 +36,33 @@ const BASE_PERMISSIONS: readonly OhosPermissionSpec[] = [
   { name: "ohos.permission.INTERNET" },
 ];
 
+const MANAGED_PERMS_FILE = ".ohos-cap-managed-permissions.json";
+
+function readManagedPermissions(ohosDir: string): Set<string> {
+  const p = path.join(ohosDir, MANAGED_PERMS_FILE);
+  if (!fs.existsSync(p)) {
+    return new Set<string>();
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(p, "utf8")) as unknown;
+    if (Array.isArray(parsed)) {
+      return new Set<string>(parsed.filter((x): x is string => typeof x === "string"));
+    }
+  } catch {
+    // Ignore corrupt state file
+  }
+  return new Set<string>();
+}
+
+function writeManagedPermissions(ohosDir: string, managed: Set<string>): void {
+  const p = path.join(ohosDir, MANAGED_PERMS_FILE);
+  fs.writeFileSync(p, `${JSON.stringify([...managed].sort(), null, 2)}\n`, "utf8");
+}
+
 /**
  * Merges `deviceTypes`, plugin `requestPermissions`, and optional DeepLink URI skills
- * into `ohos/entry/src/main/module.json5` idempotently.
+ * into `ohos/entry/src/main/module.json5` idempotently, pruning permissions previously
+ * added by uninstalled plugins while preserving user-declared permissions.
  */
 export function mergeEntryModuleManifest(
   cfg: ResolvedOhosConfig,
@@ -57,7 +82,7 @@ export function mergeEntryModuleManifest(
   // 1. Sync deviceTypes
   mod["deviceTypes"] = [...cfg.deviceTypes];
 
-  // 2. Deduplicate and merge requestPermissions
+  // 2. Deduplicate, merge, and prune CLI-managed requestPermissions
   const existingPerms = Array.isArray(mod["requestPermissions"])
     ? (mod["requestPermissions"] as OhosPermissionSpec[])
     : [];
@@ -68,23 +93,41 @@ export function mergeEntryModuleManifest(
     }
   }
 
-  const permissionsAdded: string[] = [];
+  const prevManaged = readManagedPermissions(cfg.ohosDir);
   const requiredPerms: OhosPermissionSpec[] = [...BASE_PERMISSIONS];
   for (const plugin of plugins) {
     for (const perm of plugin.permissions) {
       requiredPerms.push(perm);
     }
   }
+  const requiredNames = new Set<string>(requiredPerms.map((p) => p.name));
 
+  // Prune permissions that were previously auto-added by ohos-cap sync but are no longer required
+  const permissionsRemoved: string[] = [];
+  for (const oldName of prevManaged) {
+    if (!requiredNames.has(oldName) && byName.has(oldName)) {
+      byName.delete(oldName);
+      permissionsRemoved.push(oldName);
+    }
+  }
+
+  const permissionsAdded: string[] = [];
+  const nextManaged = new Set<string>();
   for (const perm of requiredPerms) {
     if (!byName.has(perm.name)) {
       byName.set(perm.name, perm);
       permissionsAdded.push(perm.name);
+      nextManaged.add(perm.name);
+    } else if (prevManaged.has(perm.name)) {
+      // Refresh spec for already CLI-managed permission
+      byName.set(perm.name, perm);
+      nextManaged.add(perm.name);
     }
   }
 
   const mergedPerms = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   mod["requestPermissions"] = mergedPerms;
+  writeManagedPermissions(cfg.ohosDir, nextManaged);
 
   // 3. Optional DeepLink skills on EntryAbility (RFC 3986 scheme validation + case-insensitive dedupe)
   if (options?.deepLinkSchemes && options.deepLinkSchemes.length > 0) {
@@ -127,6 +170,7 @@ export function mergeEntryModuleManifest(
     moduleJsonPath,
     deviceTypes: [...cfg.deviceTypes],
     permissionsAdded,
+    permissionsRemoved,
     totalPermissions: mergedPerms.length,
   };
 }

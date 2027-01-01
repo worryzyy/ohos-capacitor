@@ -35,7 +35,7 @@
 | `status-bar` | `@capacitor/status-bar` | `@kit.ArkUI` (`window.setWindowSystemBarProperties`) | None | 12 | ✅ Live |
 | `splash-screen` | `@capacitor/splash-screen` | Native ArkUI overlay in `CapacitorWebView` | None | 12 | ✅ Live |
 | `ohos-window` | *(HarmonyOS 2in1 PC)* | `@kit.ArkUI` (`window` title, maximize, minimize, recover, resize) | None | 12 | ✅ Live |
-| `clipboard` | `@capacitor/clipboard` | `@kit.BasicServicesKit` (`pasteboard`) | None / `READ_PASTEBOARD` | 12 | ✅ API 26 |
+| `clipboard` | `@capacitor/clipboard` | `@kit.BasicServicesKit` (`pasteboard`) | Write: none. Read (API 12+): restricted ACL `ohos.permission.READ_PASTEBOARD` (must be requested in Huawei AGC & declared manually; NOT auto-merged) | 12 | ✅ API 26 |
 | `haptics` | `@capacitor/haptics` | `@kit.SensorServiceKit` (`vibrator`) | `VIBRATE` | 12 | ✅ API 26 |
 | `browser` | `@capacitor/browser` | `@kit.AbilityKit` (`startAbility` VIEW_DATA) | None | 12 | ✅ API 26 |
 | `share` | `@capacitor/share` | `@kit.ShareKit` (`systemShare`) | None | 12 | ✅ API 26 |

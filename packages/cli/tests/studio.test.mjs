@@ -46,9 +46,32 @@ test("cmdStudio serves dashboard HTML, /api/status, /api/plugins, and executes c
     assert.equal(pluginsData.plugins.length, 31);
     assert.equal(pluginsData.plugins.filter((p) => p.builtIn).length, 5);
 
-    const copyResp = await fetch(`${studio.url}/api/action`, {
+    // Unauthenticated POST without CSRF token must be rejected with 403
+    const unauthResp = await fetch(`${studio.url}/api/action`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "copy" }),
+    });
+    assert.equal(unauthResp.status, 403);
+
+    // Cross-origin POST with forged Origin must be rejected with 403
+    const badOriginResp = await fetch(`${studio.url}/api/action`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+        "X-Ohos-Studio-Token": studio.token,
+      },
+      body: JSON.stringify({ action: "copy" }),
+    });
+    assert.equal(badOriginResp.status, 403);
+
+    const copyResp = await fetch(`${studio.url}/api/action`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Ohos-Studio-Token": studio.token,
+      },
       body: JSON.stringify({ action: "copy" }),
     });
     assert.equal(copyResp.status, 200);
@@ -58,7 +81,10 @@ test("cmdStudio serves dashboard HTML, /api/status, /api/plugins, and executes c
 
     const badResp = await fetch(`${studio.url}/api/action`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Ohos-Studio-Token": studio.token,
+      },
       body: JSON.stringify({ action: "unknown-op" }),
     });
     assert.equal(badResp.status, 400);

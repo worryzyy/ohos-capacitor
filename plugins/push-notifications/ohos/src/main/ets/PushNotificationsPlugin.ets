@@ -2,7 +2,7 @@ import { common, UIAbility, Want } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { pushCommon, pushService } from '@kit.PushKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 interface DeliveredPushInput {
   id?: string;
@@ -225,7 +225,7 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.warn('PushNotificationsPlugin', `pushService.deleteToken() warning: ${String(err)}`);
-      call.reject(String(err), 'PUSH_UNREGISTER_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'PUSH_UNREGISTER_FAILED');
     }
   }
 
@@ -275,7 +275,7 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
       await notificationManager.cancelAll();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'REMOVE_ALL_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'REMOVE_ALL_FAILED');
     }
   }
 

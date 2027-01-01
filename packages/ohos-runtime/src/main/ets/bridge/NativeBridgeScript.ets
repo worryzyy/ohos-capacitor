@@ -395,6 +395,323 @@ export class NativeBridgeScript {
     plugins: cap.Plugins
   };
   win.Capacitor = cap;
+
+  // Optional CapacitorHttp global fetch / XMLHttpRequest patching (matches upstream plugins.CapacitorHttp.enabled)
+  if (BOOT.httpPatched === true && cap.Plugins && cap.Plugins.CapacitorHttp) {
+    var shouldInterceptHttpUrl = function(rawUrl) {
+      if (!rawUrl || typeof rawUrl !== 'string') { return false; }
+      var resolved;
+      try {
+        resolved = new URL(rawUrl, win.location ? win.location.href : effectiveServerUrl);
+      } catch (e) {
+        return false;
+      }
+      if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') { return false; }
+      if (isOriginAllowed(resolved.origin)) { return false; }
+      return true;
+    };
+
+    var normalizeFetchHeaders = function(h) {
+      var out = {};
+      if (!h) { return out; }
+      if (typeof h.forEach === 'function') {
+        h.forEach(function(val, key) { out[key] = String(val); });
+      } else if (Array.isArray(h)) {
+        for (var i = 0; i < h.length; i++) {
+          if (h[i] && h[i].length >= 2) { out[String(h[i][0])] = String(h[i][1]); }
+        }
+      } else if (typeof h === 'object') {
+        var ks = Object.keys(h);
+        for (var j = 0; j < ks.length; j++) { out[ks[j]] = String(h[ks[j]]); }
+      }
+      return out;
+    };
+
+    if (typeof win.fetch === 'function' && !win.CapacitorWebFetch) {
+      var origFetch = win.fetch.bind(win);
+      win.CapacitorWebFetch = origFetch;
+      win.fetch = function(resource, init) {
+        var urlStr = '';
+        var opts = init || {};
+        if (typeof resource === 'string') {
+          urlStr = resource;
+        } else if (resource && typeof resource.url === 'string') {
+          urlStr = resource.url;
+          // Preserve Request.body semantics by delegating Request instances with body to origFetch
+          if (resource.body !== null && resource.body !== undefined && opts.body === undefined) {
+            return origFetch(resource, init);
+          }
+          if (!opts.method && resource.method) { opts = Object.assign({ method: resource.method }, opts); }
+          if (!opts.headers && resource.headers) { opts = Object.assign({ headers: resource.headers }, opts); }
+          if (!opts.redirect && resource.redirect) { opts = Object.assign({ redirect: resource.redirect }, opts); }
+          if (!opts.signal && resource.signal) { opts = Object.assign({ signal: resource.signal }, opts); }
+        }
+        if (!shouldInterceptHttpUrl(urlStr) || (opts.signal && opts.signal.aborted)) {
+          return origFetch(resource, init);
+        }
+        var headersObj = normalizeFetchHeaders(opts.headers);
+        var reqPayload = {
+          url: urlStr,
+          method: (opts.method || 'GET').toUpperCase(),
+          headers: headersObj,
+          responseType: 'text'
+        };
+        if (opts.redirect === 'manual' || opts.redirect === 'error') {
+          reqPayload.disableRedirects = true;
+        }
+        if (opts.body !== undefined && opts.body !== null) {
+          if (typeof opts.body === 'string') {
+            reqPayload.data = opts.body;
+          } else if (typeof URLSearchParams !== 'undefined' && opts.body instanceof URLSearchParams) {
+            reqPayload.data = opts.body.toString();
+            if (!headersObj['Content-Type'] && !headersObj['content-type']) {
+              headersObj['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+            }
+          } else {
+            return origFetch(resource, init);
+          }
+        }
+        return new Promise(function(resolve, reject) {
+          var settled = false;
+          var sig = opts.signal;
+          var onAbort = null;
+          if (sig && typeof sig.addEventListener === 'function') {
+            onAbort = function() {
+              if (settled) { return; }
+              settled = true;
+              var abortErr = typeof DOMException === 'function'
+                ? new DOMException('The operation was aborted.', 'AbortError')
+                : new Error('AbortError');
+              reject(abortErr);
+            };
+            sig.addEventListener('abort', onAbort, { once: true });
+          }
+          var cleanupSig = function() {
+            if (sig && onAbort && typeof sig.removeEventListener === 'function') {
+              sig.removeEventListener('abort', onAbort);
+            }
+          };
+          cap.Plugins.CapacitorHttp.request(reqPayload).then(function(nativeRes) {
+            cleanupSig();
+            if (settled) { return; }
+            settled = true;
+            var statusNum = typeof nativeRes.status === 'number' ? nativeRes.status : 200;
+            if (opts.redirect === 'error' && statusNum >= 300 && statusNum < 400) {
+              reject(new TypeError('Failed to fetch: redirect mode is error'));
+              return;
+            }
+            var bodyText = typeof nativeRes.data === 'string'
+              ? nativeRes.data
+              : (nativeRes.data === undefined || nativeRes.data === null ? '' : JSON.stringify(nativeRes.data));
+            var respInit = {
+              status: statusNum,
+              headers: nativeRes.headers || {}
+            };
+            var noBody = statusNum === 204 || statusNum === 205 || statusNum === 304;
+            resolve(new Response(noBody ? null : bodyText, respInit));
+          }, function(err) {
+            cleanupSig();
+            if (settled) { return; }
+            settled = true;
+            reject(err);
+          });
+        });
+      };
+    }
+
+    if (typeof win.XMLHttpRequest === 'function' && !win.CapacitorWebXMLHttpRequest) {
+      var OrigXHR = win.XMLHttpRequest;
+      win.CapacitorWebXMLHttpRequest = OrigXHR;
+      var PatchedXHR = function() {
+        this._orig = new OrigXHR();
+        this._native = false;
+        this._method = 'GET';
+        this._url = '';
+        this._async = true;
+        this._headers = {};
+        this._respHeaders = {};
+        this._listeners = Object.create(null);
+        this._reqToken = 0;
+        this.readyState = 0;
+        this.status = 0;
+        this.statusText = '';
+        this.responseText = '';
+        this.response = '';
+        this.responseURL = '';
+        this.responseType = '';
+        this.timeout = 0;
+        this.withCredentials = false;
+        this.onreadystatechange = null;
+        this.onload = null;
+        this.onloadend = null;
+        this.onerror = null;
+        this.onabort = null;
+      };
+      PatchedXHR.UNSENT = 0;
+      PatchedXHR.OPENED = 1;
+      PatchedXHR.HEADERS_RECEIVED = 2;
+      PatchedXHR.LOADING = 3;
+      PatchedXHR.DONE = 4;
+      PatchedXHR.prototype._emit = function(name) {
+        var ev = { type: name, target: this };
+        var handler = this['on' + name];
+        if (typeof handler === 'function') { try { handler.call(this, ev); } catch (_) {} }
+        var list = this._listeners[name];
+        if (list) {
+          var copy = list.slice();
+          for (var i = 0; i < copy.length; i++) {
+            try { copy[i].call(this, ev); } catch (_) {}
+          }
+        }
+      };
+      // Single event source: store listeners only in _listeners and dispatch exclusively via _emit()
+      PatchedXHR.prototype.addEventListener = function(name, fn) {
+        if (typeof fn !== 'function') { return; }
+        if (!this._listeners[name]) { this._listeners[name] = []; }
+        if (this._listeners[name].indexOf(fn) < 0) {
+          this._listeners[name].push(fn);
+        }
+      };
+      PatchedXHR.prototype.removeEventListener = function(name, fn) {
+        var list = this._listeners[name];
+        if (list) {
+          for (var i = list.length - 1; i >= 0; i--) {
+            if (list[i] === fn) { list.splice(i, 1); }
+          }
+        }
+      };
+      PatchedXHR.prototype.open = function(method, url, asyncFlag) {
+        this._reqToken += 1;
+        this._method = String(method || 'GET').toUpperCase();
+        this._url = String(url || '');
+        this._async = asyncFlag !== false;
+        this._headers = {};
+        this._respHeaders = {};
+        this.status = 0;
+        this.statusText = '';
+        this.responseText = '';
+        this.response = '';
+        this.responseURL = '';
+        this._native = this._async && shouldInterceptHttpUrl(this._url);
+        if (this._native) {
+          this.readyState = 1;
+          this._emit('readystatechange');
+        } else {
+          this._orig.open.apply(this._orig, arguments);
+        }
+      };
+      PatchedXHR.prototype.setRequestHeader = function(k, v) {
+        if (this._native) {
+          this._headers[String(k)] = String(v);
+        } else {
+          this._orig.setRequestHeader(k, v);
+        }
+      };
+      PatchedXHR.prototype.getResponseHeader = function(name) {
+        if (!this._native) { return this._orig.getResponseHeader(name); }
+        var lower = String(name || '').toLowerCase();
+        var ks = Object.keys(this._respHeaders);
+        for (var i = 0; i < ks.length; i++) {
+          if (ks[i].toLowerCase() === lower) { return String(this._respHeaders[ks[i]]); }
+        }
+        return null;
+      };
+      PatchedXHR.prototype.getAllResponseHeaders = function() {
+        if (!this._native) { return this._orig.getAllResponseHeaders(); }
+        var ks = Object.keys(this._respHeaders);
+        var lines = [];
+        for (var i = 0; i < ks.length; i++) {
+          lines.push(ks[i].toLowerCase() + ': ' + String(this._respHeaders[ks[i]]));
+        }
+        return lines.join('\\r\\n');
+      };
+      PatchedXHR.prototype.abort = function() {
+        this._reqToken += 1;
+        if (!this._native) {
+          this._orig.abort();
+          return;
+        }
+        if (this.readyState > 0 && this.readyState < 4) {
+          this.status = 0;
+          this.readyState = 4;
+          this._emit('readystatechange');
+          this._emit('abort');
+          this._emit('loadend');
+        }
+      };
+      PatchedXHR.prototype.send = function(body) {
+        var self = this;
+        // Delegate binary responseType (arraybuffer/blob) to original XHR so binary payloads are never corrupted
+        if (this._native && (this.responseType === 'arraybuffer' || this.responseType === 'blob')) {
+          this._native = false;
+          this._orig.open(this._method, this._url, this._async);
+          var hks = Object.keys(this._headers);
+          for (var hi = 0; hi < hks.length; hi++) {
+            this._orig.setRequestHeader(hks[hi], this._headers[hks[hi]]);
+          }
+        }
+        if (!this._native) {
+          this._orig.responseType = this.responseType;
+          this._orig.timeout = this.timeout;
+          this._orig.withCredentials = this.withCredentials;
+          this._orig.onreadystatechange = function() {
+            self.readyState = self._orig.readyState;
+            self.status = self._orig.status;
+            self.statusText = self._orig.statusText;
+            if (self.responseType === '' || self.responseType === 'text') {
+              try { self.responseText = self._orig.responseText; } catch (_) {}
+            }
+            try { self.response = self._orig.response; } catch (_) {}
+            self.responseURL = self._orig.responseURL;
+            self._emit('readystatechange');
+          };
+          this._orig.onload = function() { self._emit('load'); };
+          this._orig.onloadend = function() { self._emit('loadend'); };
+          this._orig.onerror = function() { self._emit('error'); };
+          this._orig.onabort = function() { self._emit('abort'); };
+          this._orig.send(body);
+          return;
+        }
+        var myToken = this._reqToken;
+        var reqPayload = {
+          url: this._url,
+          method: this._method,
+          headers: this._headers,
+          responseType: this.responseType === 'json' ? 'json' : 'text'
+        };
+        if (this.timeout > 0) {
+          reqPayload.connectTimeout = this.timeout;
+          reqPayload.readTimeout = this.timeout;
+        }
+        if (body !== undefined && body !== null) {
+          reqPayload.data = typeof body === 'string' ? body : String(body);
+        }
+        cap.Plugins.CapacitorHttp.request(reqPayload).then(function(nativeRes) {
+          if (self._reqToken !== myToken) { return; }
+          self._respHeaders = nativeRes.headers || {};
+          self.status = typeof nativeRes.status === 'number' ? nativeRes.status : 200;
+          self.responseURL = nativeRes.url || self._url;
+          var txt = typeof nativeRes.data === 'string'
+            ? nativeRes.data
+            : (nativeRes.data === undefined || nativeRes.data === null ? '' : JSON.stringify(nativeRes.data));
+          self.responseText = txt;
+          self.response = self.responseType === 'json' ? nativeRes.data : txt;
+          self.readyState = 4;
+          self._emit('readystatechange');
+          self._emit('load');
+          self._emit('loadend');
+        }, function() {
+          if (self._reqToken !== myToken) { return; }
+          self.status = 0;
+          self.readyState = 4;
+          self._emit('readystatechange');
+          self._emit('error');
+          self._emit('loadend');
+        });
+      };
+      win.XMLHttpRequest = PatchedXHR;
+    }
+  }
 })(window);
 `;
   }

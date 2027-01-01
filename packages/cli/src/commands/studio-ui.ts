@@ -1,4 +1,4 @@
-export function renderStudioHtml(): string {
+export function renderStudioHtml(csrfToken: string = ""): string {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -912,7 +912,10 @@ export function renderStudioHtml(): string {
       try {
         const res = await fetch("/api/action", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Ohos-Studio-Token": ${JSON.stringify(csrfToken)},
+          },
           body: JSON.stringify({ action, params }),
         });
         const data = await res.json();

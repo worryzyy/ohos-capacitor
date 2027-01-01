@@ -83,10 +83,14 @@ test("cmdSign configures, validates (--check), reads OHOS_SIGN_* env, and clears
     assert.equal(configured.configuredName, "release");
     assert.equal(configured.signingConfigCount, 1);
 
-    // Verify product linkage & --check passes
+    // Verify product linkage, NO plaintext password in build-profile.json5, & --check passes via .signing credentials
+    const profileRaw = fs.readFileSync(path.join(root, "ohos", "build-profile.json5"), "utf8");
+    assert.ok(!profileRaw.includes("enc_key_pwd"), "build-profile.json5 must not store plaintext keyPassword");
+    assert.ok(!profileRaw.includes("enc_store_pwd"), "build-profile.json5 must not store plaintext storePassword");
     const profile = readJson5File(path.join(root, "ohos", "build-profile.json5"));
     assert.equal(profile.app.products[0].signingConfig, "release");
     assert.equal(profile.app.signingConfigs[0].material.keyAlias, "releaseKey");
+    assert.equal(profile.app.signingConfigs[0].material.keyPassword, "${OHOS_SIGN_KEY_PASSWORD}");
 
     const afterCheck = await cmdSign(root, { check: true });
     assert.equal(afterCheck.valid, true);

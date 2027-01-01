@@ -1,21 +1,33 @@
 import { Permissions } from '@kit.AbilityKit';
 import { geoLocationManager } from '@kit.LocationKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+
+interface GeolocationWatcherEntry {
+  call: PluginCall;
+  highAccuracy: boolean;
+  intervalSec: number;
+}
 
 /**
  * Pure ArkTS `@ohos-capacitor/geolocation` plugin (1:1 Capacitor v8 `@capacitor/geolocation` parity).
  *
  * Aligns with official `@kit.LocationKit` (`SingleLocationRequest`, `ContinuousLocationRequest`,
- * `getLastLocation()` for `maximumAge`, and `interval` for `minimumUpdateInterval`) with symmetric cleanup.
+ * `getLastLocation()` for `maximumAge`, and `interval` for `minimumUpdateInterval`), automatically
+ * requests permissions when ungranted, and merges highAccuracy + minimum interval across concurrent watchers.
  */
 export class GeolocationPlugin extends CapacitorPlugin {
-  private readonly watchers: Map<string, PluginCall> = new Map<string, PluginCall>();
+  private readonly watchers: Map<string, GeolocationWatcherEntry> = new Map<string, GeolocationWatcherEntry>();
+  private readonly pendingWatchIds: Set<string> = new Set<string>();
+  private readonly cancelledWatchIds: Set<string> = new Set<string>();
   private isListening: boolean = false;
+  private activeHighAccuracy: boolean = false;
+  private activeIntervalSec: number = 0;
+  private destroyed: boolean = false;
 
   private readonly onLocationChange = (loc: geoLocationManager.Location): void => {
     const payload: Record<string, Object> = GeolocationPlugin.formatLocation(loc);
-    this.watchers.forEach((watchCall: PluginCall) => {
-      watchCall.resolve(payload);
+    this.watchers.forEach((entry: GeolocationWatcherEntry) => {
+      entry.call.resolve(payload);
     });
   };
 
@@ -44,8 +56,7 @@ export class GeolocationPlugin extends CapacitorPlugin {
       return this.handleGetCurrentPosition(call);
     }
     if (methodName === 'watchPosition') {
-      this.handleWatchPosition(call);
-      return;
+      return this.handleWatchPosition(call);
     }
     if (methodName === 'clearWatch') {
       this.handleClearWatch(call);
@@ -69,19 +80,43 @@ export class GeolocationPlugin extends CapacitorPlugin {
     return payload;
   }
 
-  private hasLocationPermission(): boolean {
+  private hasLocationPermission(highAccuracy: boolean = false): boolean {
     if (this.permissions === null) {
       return false;
     }
-    return this.permissions.checkPermission('ohos.permission.APPROXIMATELY_LOCATION') === 'granted';
+    const coarseGranted: boolean =
+      this.permissions.checkPermission('ohos.permission.APPROXIMATELY_LOCATION') === 'granted';
+    if (!coarseGranted) {
+      return false;
+    }
+    if (highAccuracy) {
+      return this.permissions.checkPermission('ohos.permission.LOCATION') === 'granted';
+    }
+    return true;
+  }
+
+  private async ensureLocationPermission(highAccuracy: boolean): Promise<boolean> {
+    if (this.hasLocationPermission(highAccuracy)) {
+      return true;
+    }
+    if (this.permissions === null) {
+      return this.hasLocationPermission(highAccuracy);
+    }
+    try {
+      const requested: Array<string> = highAccuracy ? ['location'] : ['coarseLocation'];
+      await this.permissions.requestAliases(this.getPermissionAliases(), requested);
+    } catch (err) {
+      Logger.warn('GeolocationPlugin', `Auto permission request warning: ${ErrorUtils.formatError(err as Object)}`);
+    }
+    return this.hasLocationPermission(highAccuracy);
   }
 
   private async handleGetCurrentPosition(call: PluginCall): Promise<void> {
-    if (!this.hasLocationPermission()) {
-      call.reject('Location permission not granted. Call Geolocation.requestPermissions() first.', 'PERMISSION_DENIED');
+    const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
+    if (!(await this.ensureLocationPermission(highAccuracy))) {
+      call.reject('Location permission not granted.', 'PERMISSION_DENIED');
       return;
     }
-    const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
     const rawTimeout: number = call.getDouble('timeout', 10000) ?? 10000;
     const timeoutMs: number = Math.max(1000, Math.min(30000, Math.floor(rawTimeout)));
     const maximumAge: number = Math.max(0, Math.floor(call.getDouble('maximumAge', 0) ?? 0));
@@ -109,61 +144,116 @@ export class GeolocationPlugin extends CapacitorPlugin {
       const loc: geoLocationManager.Location = await geoLocationManager.getCurrentLocation(req);
       call.resolve(GeolocationPlugin.formatLocation(loc));
     } catch (err) {
-      Logger.warn('GeolocationPlugin', `getCurrentPosition failed: ${String(err)}`);
-      call.reject(String(err), 'LOCATION_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('GeolocationPlugin', `getCurrentPosition failed: ${msg}`);
+      call.reject(msg, 'LOCATION_ERROR');
     }
   }
 
-  private handleWatchPosition(call: PluginCall): void {
-    if (!this.hasLocationPermission()) {
-      call.reject('Location permission not granted. Call Geolocation.requestPermissions() first.', 'PERMISSION_DENIED');
+  private syncContinuousListener(): void {
+    if (this.watchers.size === 0) {
+      this.stopListening();
       return;
     }
+    let mergedHighAccuracy: boolean = false;
+    let mergedIntervalSec: number = 3600;
+    this.watchers.forEach((entry: GeolocationWatcherEntry) => {
+      if (entry.highAccuracy) {
+        mergedHighAccuracy = true;
+      }
+      if (entry.intervalSec < mergedIntervalSec) {
+        mergedIntervalSec = entry.intervalSec;
+      }
+    });
+    if (
+      this.isListening &&
+      this.activeHighAccuracy === mergedHighAccuracy &&
+      this.activeIntervalSec === mergedIntervalSec
+    ) {
+      return;
+    }
+    if (this.isListening) {
+      this.stopListening();
+    }
+    const req: geoLocationManager.ContinuousLocationRequest = {
+      interval: mergedIntervalSec,
+      locationScenario: mergedHighAccuracy
+        ? geoLocationManager.UserActivityScenario.NAVIGATION
+        : geoLocationManager.UserActivityScenario.DAILY_LIFE_SERVICE
+    };
+    geoLocationManager.on('locationChange', req, this.onLocationChange);
+    this.isListening = true;
+    this.activeHighAccuracy = mergedHighAccuracy;
+    this.activeIntervalSec = mergedIntervalSec;
+  }
+
+  private async handleWatchPosition(call: PluginCall): Promise<void> {
     const highAccuracy: boolean = call.getBoolean('enableHighAccuracy', false) ?? false;
     const minIntervalMs: number = call.getDouble('minimumUpdateInterval', 1000) ?? 1000;
     const intervalSec: number = Math.max(1, Math.min(3600, Math.round(minIntervalMs / 1000)));
-
-    call.setKeepAlive(true);
     // Use call.callbackId directly so clearWatch({ id }) matches the exact watch ID returned by JS nativeCallback
     const watchId: string = call.callbackId;
-    this.watchers.set(watchId, call);
+    this.pendingWatchIds.add(watchId);
+
+    const granted: boolean = await this.ensureLocationPermission(highAccuracy);
+    this.pendingWatchIds.delete(watchId);
+    if (this.destroyed || this.cancelledWatchIds.has(watchId)) {
+      this.cancelledWatchIds.delete(watchId);
+      call.setKeepAlive(false);
+      if (this.bridge !== null) {
+        this.bridge.releaseCall(call);
+      }
+      return;
+    }
+    if (!granted) {
+      call.reject('Location permission not granted.', 'PERMISSION_DENIED');
+      return;
+    }
+
+    call.setKeepAlive(true);
+    this.watchers.set(watchId, { call, highAccuracy, intervalSec });
     if (this.bridge !== null) {
       this.bridge.saveCall(call);
     }
 
-    if (!this.isListening) {
-      const req: geoLocationManager.ContinuousLocationRequest = {
-        interval: intervalSec,
-        locationScenario: highAccuracy
-          ? geoLocationManager.UserActivityScenario.NAVIGATION
-          : geoLocationManager.UserActivityScenario.DAILY_LIFE_SERVICE
-      };
-      try {
-        geoLocationManager.on('locationChange', req, this.onLocationChange);
-        this.isListening = true;
-      } catch (err) {
-        this.watchers.delete(watchId);
-        call.setKeepAlive(false);
-        call.reject(String(err), 'WATCH_LOCATION_ERROR');
-        if (this.bridge !== null) {
-          this.bridge.releaseCall(call);
-        }
-        Logger.warn('GeolocationPlugin', `watchPosition failed: ${String(err)}`);
+    try {
+      this.syncContinuousListener();
+    } catch (err) {
+      const msg: string = ErrorUtils.formatError(err as Object);
+      this.watchers.delete(watchId);
+      call.setKeepAlive(false);
+      call.reject(msg, 'WATCH_LOCATION_ERROR');
+      if (this.bridge !== null) {
+        this.bridge.releaseCall(call);
       }
+      try {
+        this.syncContinuousListener();
+      } catch {
+        // ignore rollback error
+      }
+      Logger.warn('GeolocationPlugin', `watchPosition failed: ${msg}`);
     }
   }
 
   private handleClearWatch(call: PluginCall): void {
     const id: string | undefined = call.getString('id');
-    if (id !== undefined && this.watchers.has(id)) {
-      const existing: PluginCall | undefined = this.watchers.get(id);
-      this.watchers.delete(id);
-      if (existing !== undefined && this.bridge !== null) {
-        this.bridge.releaseCall(existing);
+    if (id !== undefined) {
+      if (this.pendingWatchIds.has(id)) {
+        this.cancelledWatchIds.add(id);
+        this.pendingWatchIds.delete(id);
+      }
+      if (this.watchers.has(id)) {
+        const existing: GeolocationWatcherEntry | undefined = this.watchers.get(id);
+        this.watchers.delete(id);
+        if (existing !== undefined && this.bridge !== null) {
+          this.bridge.releaseCall(existing.call);
+        }
       }
     }
-    if (this.watchers.size === 0) {
-      this.stopListening();
+    try {
+      this.syncContinuousListener();
+    } catch (err) {
+      Logger.warn('GeolocationPlugin', `syncContinuousListener on clearWatch warning: ${ErrorUtils.formatError(err as Object)}`);
     }
     call.resolve();
   }
@@ -176,13 +266,19 @@ export class GeolocationPlugin extends CapacitorPlugin {
         // ignore teardown errors
       }
       this.isListening = false;
+      this.activeHighAccuracy = false;
+      this.activeIntervalSec = 0;
     }
   }
 
   private clearAllWatchers(): void {
+    this.pendingWatchIds.forEach((id: string) => {
+      this.cancelledWatchIds.add(id);
+    });
+    this.pendingWatchIds.clear();
     if (this.bridge !== null) {
-      this.watchers.forEach((watchCall: PluginCall) => {
-        this.bridge?.releaseCall(watchCall);
+      this.watchers.forEach((entry: GeolocationWatcherEntry) => {
+        this.bridge?.releaseCall(entry.call);
       });
     }
     this.watchers.clear();
@@ -195,6 +291,7 @@ export class GeolocationPlugin extends CapacitorPlugin {
   }
 
   onDestroy(): void {
+    this.destroyed = true;
     this.clearAllWatchers();
     super.onDestroy();
   }

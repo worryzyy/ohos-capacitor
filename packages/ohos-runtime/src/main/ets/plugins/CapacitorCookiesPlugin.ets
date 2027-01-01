@@ -1,7 +1,9 @@
 import { webview } from '@kit.ArkWeb';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
+import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
 import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
 
 // RFC 6265 cookie-name token (forbids whitespace, control chars, separators including `=`, `;`, `,`)
@@ -58,7 +60,7 @@ export class CapacitorCookiesPlugin extends CapacitorPlugin {
       call.resolve(parsed);
     } catch (err) {
       Logger.error('CapacitorCookies', `getCookies failed: ${String(err)}`);
-      call.reject(String(err), 'COOKIE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'COOKIE_ERROR');
     }
   }
 
@@ -91,7 +93,7 @@ export class CapacitorCookiesPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.error('CapacitorCookies', `setCookie(${key}) failed: ${String(err)}`);
-      call.reject(String(err), 'COOKIE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'COOKIE_ERROR');
     }
   }
 
@@ -115,30 +117,74 @@ export class CapacitorCookiesPlugin extends CapacitorPlugin {
       await webview.WebCookieManager.saveCookieAsync();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'COOKIE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'COOKIE_ERROR');
     }
+  }
+
+  private static collectCookiePaths(url: string, explicitPath: string | undefined): Array<string> {
+    const paths: Array<string> = [];
+    const seen: Set<string> = new Set<string>();
+    const pushUnique = (p: string): void => {
+      if (p.length > 0 && !seen.has(p) && !CapacitorCookiesPlugin.hasForbiddenAttrChars(p)) {
+        seen.add(p);
+        paths.push(p);
+      }
+    };
+    if (explicitPath !== undefined && explicitPath.length > 0) {
+      pushUnique(explicitPath);
+    }
+    const parsed: ParsedUrl | null = SecurityPolicy.parseUrl(url);
+    if (parsed !== null && parsed.pathname.length > 0) {
+      let cur: string = parsed.pathname;
+      if (!cur.startsWith('/')) {
+        cur = `/${cur}`;
+      }
+      pushUnique(cur);
+      if (cur.length > 1 && cur.endsWith('/')) {
+        cur = cur.slice(0, -1);
+        pushUnique(cur);
+      }
+      while (cur.length > 1) {
+        const slash: number = cur.lastIndexOf('/');
+        if (slash <= 0) {
+          break;
+        }
+        cur = cur.slice(0, slash);
+        pushUnique(cur);
+      }
+    }
+    pushUnique('/');
+    return paths;
   }
 
   private async clearCookies(call: PluginCall): Promise<void> {
     const url: string = this.resolveTargetUrl(call);
+    const explicitPath: string | undefined = call.getString('path');
+    if (explicitPath !== undefined && CapacitorCookiesPlugin.hasForbiddenAttrChars(explicitPath)) {
+      call.reject('Invalid control characters or semicolon in cookie path', 'INVALID_ARGUMENT');
+      return;
+    }
     try {
       const raw: string = webview.WebCookieManager.fetchCookieSync(url);
       const parsed: Record<string, Object> = CapacitorCookiesPlugin.parseCookieHeader(raw);
       const keys: Array<string> = Object.keys(parsed);
+      const candidatePaths: Array<string> = CapacitorCookiesPlugin.collectCookiePaths(url, explicitPath);
       for (let i = 0; i < keys.length; i++) {
         const k: string = keys[i];
         if (!CapacitorCookiesPlugin.isValidCookieName(k)) {
           continue;
         }
-        webview.WebCookieManager.configCookieSync(
-          url,
-          `${k}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0`
-        );
+        for (let j = 0; j < candidatePaths.length; j++) {
+          webview.WebCookieManager.configCookieSync(
+            url,
+            `${k}=; Path=${candidatePaths[j]}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0`
+          );
+        }
       }
       await webview.WebCookieManager.saveCookieAsync();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'COOKIE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'COOKIE_ERROR');
     }
   }
 
@@ -148,7 +194,7 @@ export class CapacitorCookiesPlugin extends CapacitorPlugin {
       await webview.WebCookieManager.saveCookieAsync();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'COOKIE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'COOKIE_ERROR');
     }
   }
 

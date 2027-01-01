@@ -1,7 +1,7 @@
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const PROGRESS_THROTTLE_MS: number = 100;
 const MAX_TRANSFER_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
@@ -190,12 +190,24 @@ export class FileTransferPlugin extends CapacitorPlugin {
 
     const connectTimeout: number = call.getInt('connectTimeout', 60000) ?? 60000;
     const readTimeout: number = call.getInt('readTimeout', 60000) ?? 60000;
+    const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
     const reqOptions: http.HttpRequestOptions = {
       header: headers,
       connectTimeout,
       readTimeout,
       maxLimit: MAX_TRANSFER_LIMIT_BYTES
     };
+    if (disableRedirects) {
+      if (deviceInfo.sdkApiVersion >= 23) {
+        reqOptions.maxRedirects = 0;
+      } else {
+        call.reject(
+          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+          'OS-PLUG-FLTR-0005'
+        );
+        return;
+      }
+    }
     if (!this.applyMethodOption(reqOptions, methodStr)) {
       call.reject(
         `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
@@ -335,8 +347,9 @@ export class FileTransferPlugin extends CapacitorPlugin {
       } catch {
         // Ignore cleanup failure
       }
-      Logger.warn('FileTransferPlugin', `downloadFile failed: ${String(err)}`);
-      call.reject(String(err), 'OS-PLUG-FLTR-0008');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('FileTransferPlugin', `downloadFile failed: ${msg}`);
+      call.reject(msg, 'OS-PLUG-FLTR-0008');
     } finally {
       if (waitTimerId !== null) {
         clearTimeout(waitTimerId);
@@ -389,6 +402,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const useMultipart: boolean = !hasExplicitContentType &&
       (methodStr === 'POST' || methodStr === 'PUT' || methodStr === 'PATCH');
 
+    const disableRedirects: boolean = call.getBoolean('disableRedirects', false) === true;
     const reqOptions: http.HttpRequestOptions = {
       header: headers,
       expectDataType: http.HttpDataType.STRING,
@@ -396,6 +410,17 @@ export class FileTransferPlugin extends CapacitorPlugin {
       readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
       maxLimit: MAX_TRANSFER_LIMIT_BYTES
     };
+    if (disableRedirects) {
+      if (deviceInfo.sdkApiVersion >= 23) {
+        reqOptions.maxRedirects = 0;
+      } else {
+        call.reject(
+          `disableRedirects requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+          'OS-PLUG-FLTR-0005'
+        );
+        return;
+      }
+    }
     if (!this.applyMethodOption(reqOptions, methodStr)) {
       call.reject(
         `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
@@ -500,7 +525,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
       call.resolve(out);
     } catch (err) {
       Logger.warn('FileTransferPlugin', `uploadFile failed: ${String(err)}`);
-      call.reject(String(err), 'OS-PLUG-FLTR-0008');
+      call.reject(ErrorUtils.formatError(err as Object), 'OS-PLUG-FLTR-0008');
     } finally {
       req.off('dataSendProgress');
       req.destroy();

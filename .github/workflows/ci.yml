@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -15,13 +16,13 @@ jobs:
         node-version: [22]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -36,21 +37,29 @@ jobs:
         run: pnpm run release:check
 
   hvigor-arkts-build:
-    name: Real HarmonyOS hvigorw ArkTS Compile (optional Command Line Tools)
+    name: Real HarmonyOS hvigorw ArkTS Compile (mandatory)
     runs-on: ubuntu-latest
-    if: ${{ vars.OHOS_CMDLINE_TOOLS_URL != '' }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
+
+      - name: Verify OHOS_CMDLINE_TOOLS_URL repository variable is configured
+        env:
+          TOOLS_URL: ${{ vars.OHOS_CMDLINE_TOOLS_URL }}
+        run: |
+          if [ -z "$TOOLS_URL" ]; then
+            echo "::error::OHOS_CMDLINE_TOOLS_URL is not configured. Set Settings -> Secrets and variables -> Actions -> Variables -> OHOS_CMDLINE_TOOLS_URL to the Linux HarmonyOS Command Line Tools archive URL so CI always compiles all 28 ArkTS modules with hvigorw."
+            exit 1
+          fi
 
       - name: Install workspace dependencies & build CLI/apps
         run: |

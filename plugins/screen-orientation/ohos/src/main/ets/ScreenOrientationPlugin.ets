@@ -1,5 +1,5 @@
 import { display, window } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/screen-orientation` plugin (drop-in replacement for `@capacitor/screen-orientation`).
@@ -73,16 +73,13 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
     try {
       const d: display.Display = display.getDefaultDisplaySync();
       const rot: number = d.rotation;
-      if (rot === 1) {
-        return 'landscape-primary';
+      const isLandscape: boolean = d.width > d.height;
+      // Handles both portrait-natural phones and landscape-natural tablets / 2in1 PCs accurately:
+      // rot 0/1 correspond to primary orientations, rot 2/3 correspond to secondary (inverted) orientations.
+      if (isLandscape) {
+        return (rot === 2 || rot === 3) ? 'landscape-secondary' : 'landscape-primary';
       }
-      if (rot === 2) {
-        return 'portrait-secondary';
-      }
-      if (rot === 3) {
-        return 'landscape-secondary';
-      }
-      return d.width > d.height ? 'landscape-primary' : 'portrait-primary';
+      return (rot === 2 || rot === 3) ? 'portrait-secondary' : 'portrait-primary';
     } catch {
       return 'portrait-primary';
     }
@@ -121,8 +118,9 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
-      Logger.warn('ScreenOrientationPlugin', `setPreferredOrientation failed: ${String(err)}`);
-      call.reject(String(err), 'LOCK_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('ScreenOrientationPlugin', `setPreferredOrientation failed: ${msg}`);
+      call.reject(msg, 'LOCK_FAILED');
     }
   }
 
@@ -141,8 +139,9 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
-      Logger.warn('ScreenOrientationPlugin', `unlock orientation failed: ${String(err)}`);
-      call.reject(String(err), 'UNLOCK_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('ScreenOrientationPlugin', `unlock orientation failed: ${msg}`);
+      call.reject(msg, 'UNLOCK_FAILED');
     }
   }
 }

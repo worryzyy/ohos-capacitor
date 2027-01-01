@@ -1,5 +1,5 @@
 import { Want } from '@kit.AbilityKit';
-import { CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/browser` plugin (1:1 Capacitor v8 `@capacitor/browser` parity).
@@ -26,11 +26,9 @@ export class BrowserPlugin extends CapacitorPlugin {
       return this.handleOpen(call);
     }
     if (methodName === 'close') {
-      if (this.browserSessionOpen) {
-        this.browserSessionOpen = false;
-        this.notifyListeners('browserFinished', {});
-      }
-      call.resolve();
+      call.unimplemented(
+        'Browser.close() is not supported on OpenHarmony/HarmonyOS because external system browser sessions cannot be closed programmatically'
+      );
       return;
     }
     call.unimplemented(`Browser.${methodName} is not implemented on OpenHarmony`);
@@ -81,8 +79,9 @@ export class BrowserPlugin extends CapacitorPlugin {
       this.notifyListeners('browserPageLoaded', {});
       call.resolve();
     } catch (err) {
-      Logger.warn('BrowserPlugin', `startAbility(viewData) failed: ${String(err)}`);
-      call.reject(String(err), 'BROWSER_OPEN_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('BrowserPlugin', `startAbility(viewData) failed: ${msg}`);
+      call.reject(msg, 'BROWSER_OPEN_ERROR');
     }
   }
 

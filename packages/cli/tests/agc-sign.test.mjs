@@ -224,12 +224,46 @@ test("cmdSign --agc completes full Service Account JWT + Provisioning API flow a
     assert.ok(calls.includes("POST /api/publish/v3/cert"));
     assert.ok(calls.includes("POST /api/publish/v3/provision"));
 
-    // Verify downloaded .cer, .p7b, gitignore, and build-profile.json5
+    // Verify downloaded .cer, .p7b, gitignore, credentials file, and NO plaintext password in build-profile.json5
     const checkRes = await cmdSign(root, { check: true });
     assert.equal(checkRes.valid, true);
+    const bpRaw = fs.readFileSync(path.join(root, "ohos", "build-profile.json5"), "utf8");
+    assert.ok(!bpRaw.includes("test_pwd"), "build-profile.json5 must not store plaintext signing password");
     const bp = readJson5File(path.join(root, "ohos", "build-profile.json5"));
     assert.equal(bp.app.signingConfigs[0].type, "HarmonyOS");
+    assert.equal(bp.app.signingConfigs[0].material.keyPassword, "${OHOS_SIGN_KEY_PASSWORD}");
+    assert.equal(bp.app.signingConfigs[0].material.storePassword, "${OHOS_SIGN_STORE_PASSWORD}");
     assert.ok(fs.readFileSync(path.join(root, "ohos", ".gitignore"), "utf8").includes(".signing/"));
+    const credFile = path.join(signDir, "agc_debug.credentials.json");
+    assert.ok(fs.existsSync(credFile));
+    assert.equal(JSON.parse(fs.readFileSync(credFile, "utf8")).storePassword, "test_pwd");
+
+    // Re-running --agc without passing --store-password must reuse saved password cleanly
+    const rerunRes = await cmdSign(root, {
+      agc: true,
+      agcCredentials: saPath,
+      agcBaseUrl: baseUrl,
+      udid: sampleUdid,
+      storeFile: p12Path,
+      csrPath,
+    });
+    assert.equal(rerunRes.valid, true);
+    assert.equal(JSON.parse(fs.readFileSync(credFile, "utf8")).storePassword, "test_pwd");
+
+    // If credentials file is deleted and no password is supplied, re-running --agc on existing .p12 must fail explicitly
+    fs.rmSync(credFile, { force: true });
+    await assert.rejects(
+      () =>
+        cmdSign(root, {
+          agc: true,
+          agcCredentials: saPath,
+          agcBaseUrl: baseUrl,
+          udid: sampleUdid,
+          storeFile: p12Path,
+          csrPath,
+        }),
+      /password could not be resolved/,
+    );
   } finally {
     server.close();
     fs.rmSync(root, { recursive: true, force: true });

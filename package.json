@@ -14,6 +14,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "arkts:check": "node scripts/arkts-check.mjs",
+    "test:device-e2e": "node scripts/device-e2e.mjs",
     "check": "pnpm run build && pnpm run typecheck && pnpm run arkts:check && pnpm run test",
     "release:check": "node scripts/release-check.mjs",
     "release:pack": "node scripts/release-pack.mjs",

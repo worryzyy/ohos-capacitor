@@ -1,5 +1,5 @@
 import { promptAction } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * 1:1 Pure ArkTS `@ohos-capacitor/toast` plugin (official `@capacitor/toast` v8 parity).
@@ -42,7 +42,7 @@ export class ToastPlugin extends CapacitorPlugin {
       call.resolve();
     } catch (err) {
       Logger.warn('ToastPlugin', `showToast failed: ${String(err)}`);
-      call.reject(String(err), 'TOAST_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'TOAST_FAILED');
     }
   }
 }

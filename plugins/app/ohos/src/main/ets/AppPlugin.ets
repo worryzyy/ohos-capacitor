@@ -1,11 +1,13 @@
 import { bundleManager, Want } from '@kit.AbilityKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { i18n } from '@kit.LocalizationKit';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/app` plugin (drop-in replacement for `@capacitor/app`).
  */
 export class AppPlugin extends CapacitorPlugin {
   private isActive: boolean = true;
+  private backButtonHandlerEnabled: boolean = true;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -15,9 +17,21 @@ export class AppPlugin extends CapacitorPlugin {
         { name: 'getInfo', rtype: 'promise' },
         { name: 'getState', rtype: 'promise' },
         { name: 'getLaunchUrl', rtype: 'promise' },
-        { name: 'minimizeApp', rtype: 'promise' }
+        { name: 'minimizeApp', rtype: 'promise' },
+        { name: 'toggleBackButtonHandler', rtype: 'promise' },
+        { name: 'getAppLanguage', rtype: 'promise' }
       ]
     };
+  }
+
+  protected load(): void {
+    // Emit retained appUrlOpen on cold start when launched via a deep-link Want URI
+    const want: Want | null = this.bridge !== null ? this.bridge.getLaunchWant() : null;
+    if (want !== null && want.uri !== undefined && want.uri.length > 0) {
+      const ev: Record<string, Object> = {};
+      ev['url'] = want.uri;
+      this.notifyListeners('appUrlOpen', ev, true);
+    }
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
@@ -47,6 +61,16 @@ export class AppPlugin extends CapacitorPlugin {
     if (methodName === 'minimizeApp') {
       return this.handleMinimizeApp(call);
     }
+    if (methodName === 'toggleBackButtonHandler') {
+      const enabled: boolean = call.getBoolean('enabled', true) ?? true;
+      this.backButtonHandlerEnabled = enabled;
+      call.resolve();
+      return;
+    }
+    if (methodName === 'getAppLanguage') {
+      this.handleGetAppLanguage(call);
+      return;
+    }
     call.unimplemented(`App.${methodName} is not implemented on OpenHarmony`);
   }
 
@@ -60,8 +84,9 @@ export class AppPlugin extends CapacitorPlugin {
       await uiCtx.terminateSelf();
       call.resolve();
     } catch (err) {
-      Logger.error('AppPlugin', `terminateSelf failed: ${String(err)}`);
-      call.reject(String(err), 'EXIT_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('AppPlugin', `terminateSelf failed: ${msg}`);
+      call.reject(msg, 'EXIT_FAILED');
     }
   }
 
@@ -75,8 +100,30 @@ export class AppPlugin extends CapacitorPlugin {
       await uiCtx.moveAbilityToBackground();
       call.resolve();
     } catch (err) {
-      Logger.warn('AppPlugin', `moveAbilityToBackground failed: ${String(err)}`);
-      call.reject(String(err), 'MINIMIZE_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('AppPlugin', `moveAbilityToBackground failed: ${msg}`);
+      call.reject(msg, 'MINIMIZE_FAILED');
+    }
+  }
+
+  private handleGetAppLanguage(call: PluginCall): void {
+    try {
+      let lang: string = '';
+      try {
+        lang = i18n.System.getAppPreferredLanguage();
+      } catch {
+        lang = '';
+      }
+      if (!lang || lang.length === 0) {
+        lang = i18n.System.getSystemLanguage() || 'en-US';
+      }
+      const res: Record<string, Object> = {};
+      res['value'] = lang;
+      call.resolve(res);
+    } catch (err) {
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('AppPlugin', `getAppLanguage failed: ${msg}`);
+      call.reject(msg, 'LANGUAGE_FAILED');
     }
   }
 
@@ -91,8 +138,9 @@ export class AppPlugin extends CapacitorPlugin {
       res['version'] = info.versionName;
       call.resolve(res);
     } catch (err) {
-      Logger.error('AppPlugin', `getBundleInfoForSelfSync failed: ${String(err)}`);
-      call.reject(String(err), 'INFO_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('AppPlugin', `getBundleInfoForSelfSync failed: ${msg}`);
+      call.reject(msg, 'INFO_FAILED');
     }
   }
 
@@ -133,7 +181,7 @@ export class AppPlugin extends CapacitorPlugin {
   }
 
   handleOnBackPress(): boolean {
-    if (this.hasListeners('backButton')) {
+    if (this.backButtonHandlerEnabled && this.hasListeners('backButton')) {
       const ev: Record<string, Object> = {};
       ev['canGoBack'] = this.bridge !== null ? this.bridge.canGoBack() : false;
       this.notifyListeners('backButton', ev);

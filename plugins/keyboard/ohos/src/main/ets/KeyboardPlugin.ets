@@ -1,6 +1,7 @@
 import { display, KeyboardAvoidMode, window } from '@kit.ArkUI';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { inputMethod } from '@kit.IMEKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/keyboard` plugin (drop-in replacement for `@capacitor/keyboard`).
@@ -119,9 +120,21 @@ export class KeyboardPlugin extends CapacitorPlugin {
       if (win !== null) {
         try {
           const uiCtx = win.getUIContext();
-          uiCtx.setKeyboardAvoidMode(mode === 'none' ? KeyboardAvoidMode.NONE : KeyboardAvoidMode.RESIZE);
+          if (mode === 'none') {
+            if (deviceInfo.sdkApiVersion >= 14) {
+              uiCtx.setKeyboardAvoidMode(KeyboardAvoidMode.NONE);
+            } else {
+              Logger.warn(
+                'KeyboardPlugin',
+                `KeyboardAvoidMode.NONE requires API 14+ (current API ${deviceInfo.sdkApiVersion}); falling back to OFFSET`
+              );
+              uiCtx.setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
+            }
+          } else {
+            uiCtx.setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+          }
         } catch (err) {
-          Logger.warn('KeyboardPlugin', `setKeyboardAvoidMode warning: ${String(err)}`);
+          Logger.warn('KeyboardPlugin', `setKeyboardAvoidMode warning: ${ErrorUtils.formatError(err as Object)}`);
         }
       }
       this.resizeMode = mode;
@@ -144,8 +157,9 @@ export class KeyboardPlugin extends CapacitorPlugin {
       await inputMethod.getController().showTextInput();
       call.resolve();
     } catch (err) {
-      Logger.warn('KeyboardPlugin', `showTextInput failed: ${String(err)}`);
-      call.reject(String(err), 'KEYBOARD_SHOW_FAILED');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.warn('KeyboardPlugin', `showTextInput failed: ${msg}`);
+      call.reject(msg, 'KEYBOARD_SHOW_FAILED');
     }
   }
 
@@ -158,8 +172,9 @@ export class KeyboardPlugin extends CapacitorPlugin {
         await inputMethod.getController().stopInputSession();
         call.resolve();
       } catch (stopErr) {
-        Logger.warn('KeyboardPlugin', `hide keyboard failed: ${String(stopErr)}`);
-        call.reject(String(stopErr), 'KEYBOARD_HIDE_FAILED');
+        const msg: string = ErrorUtils.formatError(stopErr as Object);
+        Logger.warn('KeyboardPlugin', `hide keyboard failed: ${msg}`);
+        call.reject(msg, 'KEYBOARD_HIDE_FAILED');
       }
     }
   }

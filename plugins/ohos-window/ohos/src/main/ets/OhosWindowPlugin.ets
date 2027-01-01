@@ -1,6 +1,6 @@
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 /**
  * Pure ArkTS `@ohos-capacitor/ohos-window` — HarmonyOS 2in1 PC & Multi-Window Superpower Plugin.
@@ -190,7 +190,7 @@ export class OhosWindowPlugin extends CapacitorPlugin {
       await win.setWindowTitle(title);
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'SET_TITLE_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'SET_TITLE_FAILED');
     }
   }
 
@@ -201,7 +201,7 @@ export class OhosWindowPlugin extends CapacitorPlugin {
       this.decorVisible = visible;
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'SET_DECOR_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'SET_DECOR_FAILED');
     }
   }
 
@@ -214,7 +214,7 @@ export class OhosWindowPlugin extends CapacitorPlugin {
       await action();
       call.resolve();
     } catch (err) {
-      call.reject(String(err), code);
+      call.reject(ErrorUtils.formatError(err as Object), code);
     }
   }
 
@@ -231,7 +231,7 @@ export class OhosWindowPlugin extends CapacitorPlugin {
       await win.resize(widthPx, heightPx);
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'RESIZE_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'RESIZE_FAILED');
     }
   }
 
@@ -242,7 +242,7 @@ export class OhosWindowPlugin extends CapacitorPlugin {
       this.fullScreen = enabled;
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'FULLSCREEN_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'FULLSCREEN_FAILED');
     }
   }
 

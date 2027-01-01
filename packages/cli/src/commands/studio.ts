@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -29,6 +30,7 @@ export interface StudioServerHandle {
   host: string;
   port: number;
   url: string;
+  token: string;
   close: () => Promise<void>;
 }
 
@@ -125,7 +127,72 @@ export async function cmdStudio(
   const absRoot = path.resolve(projectRoot);
   const host = options.host ?? "127.0.0.1";
   const requestedPort = options.port ?? 4800;
-  const html = renderStudioHtml();
+  const csrfToken = crypto.randomBytes(24).toString("hex");
+  const csrfTokenBuf = Buffer.from(csrfToken, "utf8");
+  const html = renderStudioHtml(csrfToken);
+  let boundPort = requestedPort;
+
+  const isAllowedHostPort = (candidateHostHeader: string): boolean => {
+    const trimmed = candidateHostHeader.trim();
+    if (!trimmed) return false;
+    let parsed: URL;
+    try {
+      parsed = new URL(`http://${trimmed}`);
+    } catch {
+      return false;
+    }
+    const reqPort = parsed.port ? Number(parsed.port) : 80;
+    if (reqPort !== boundPort) {
+      return false;
+    }
+    const reqHostname = parsed.hostname.toLowerCase();
+    const allowedHostnames = new Set<string>(["127.0.0.1", "localhost", "::1", "[::1]", host.toLowerCase()]);
+    if (host === "0.0.0.0" || host === "::") {
+      const ifaces = os.networkInterfaces();
+      for (const list of Object.values(ifaces)) {
+        for (const info of list ?? []) {
+          if (info.address) {
+            allowedHostnames.add(info.address.toLowerCase());
+            if (info.family === "IPv6") {
+              allowedHostnames.add(`[${info.address.toLowerCase()}]`);
+            }
+          }
+        }
+      }
+    }
+    return allowedHostnames.has(reqHostname);
+  };
+
+  const isAllowedOriginOrHost = (req: http.IncomingMessage): boolean => {
+    const hostHeader = req.headers["host"] ?? "";
+    if (!isAllowedHostPort(hostHeader)) {
+      return false;
+    }
+    const originHeader = req.headers["origin"];
+    if (typeof originHeader === "string" && originHeader.length > 0) {
+      try {
+        const originUrl = new URL(originHeader);
+        if (originUrl.protocol !== "http:" || !isAllowedHostPort(originUrl.host)) {
+          return false;
+        }
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const hasValidCsrfToken = (req: http.IncomingMessage): boolean => {
+    const raw = req.headers["x-ohos-studio-token"];
+    if (typeof raw !== "string" || raw.length === 0) {
+      return false;
+    }
+    const candidate = Buffer.from(raw, "utf8");
+    if (candidate.length !== csrfTokenBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(candidate, csrfTokenBuf);
+  };
 
   const sseClients = new Set<http.ServerResponse>();
   let actionRunning = false;
@@ -211,6 +278,14 @@ export async function cmdStudio(
 
   const server = http.createServer(async (req, res) => {
     try {
+      if (!isAllowedOriginOrHost(req)) {
+        sendJson(res, 403, { ok: false, error: "Forbidden: invalid Host or Origin header." });
+        return;
+      }
+      if (req.method === "POST" && !hasValidCsrfToken(req)) {
+        sendJson(res, 403, { ok: false, error: "Forbidden: missing or invalid X-Ohos-Studio-Token." });
+        return;
+      }
       const reqUrl = new URL(req.url ?? "/", `http://${host}`);
       const pathname = reqUrl.pathname;
 
@@ -493,6 +568,7 @@ export async function cmdStudio(
 
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  boundPort = actualPort;
   const url = `http://${host}:${actualPort}`;
 
   if (options.openBrowser) {
@@ -504,6 +580,7 @@ export async function cmdStudio(
     host,
     port: actualPort,
     url,
+    token: csrfToken,
     close: () =>
       new Promise<void>((resolve) => {
         for (const c of sseClients) {

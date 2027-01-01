@@ -1,6 +1,9 @@
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { display, UIContext, window } from '@kit.ArkUI';
 import { PluginHeader } from '../bridge/BridgeProtocol';
+import { SharedSystemBarsState } from '../bridge/CapacitorBridge';
 import { PluginCall } from '../bridge/PluginCall';
+import { ErrorUtils } from '../core/ErrorUtils';
 import { Logger } from '../core/Logger';
 import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
 
@@ -8,18 +11,38 @@ export type MainWindowProvider = () => window.Window | null;
 
 /**
  * Built-in Capacitor 8 `SystemBars` plugin (Edge-to-Edge standard).
- * Controls status bar and navigation indicator visibility/style and reports avoid-area insets
- * in CSS px / vp (merging TYPE_SYSTEM, TYPE_NAVIGATION_INDICATOR, and TYPE_CUTOUT consistently
- * with OneMultiController).
+ * Shares state with `@ohos-capacitor/status-bar` via `CapacitorBridge.getSystemBarsState()`,
+ * resolves `DEFAULT` style from system dark mode (`ConfigurationConstant.ColorMode`),
+ * and reports avoid-area insets in CSS px / vp.
  */
 export class SystemBarsPlugin extends CapacitorPlugin {
   private windowProvider: MainWindowProvider;
-  private statusBarVisible: boolean = true;
-  private navigationBarVisible: boolean = true;
+  private readonly fallbackState: SharedSystemBarsState = {
+    statusBarVisible: true,
+    navigationBarVisible: true,
+    navigationBarVisibilitySet: false,
+    statusBarStyle: 'DEFAULT',
+    statusBarBackgroundColor: '#00000000',
+    overlaysWebView: false
+  };
 
   constructor(windowProvider: MainWindowProvider = () => null) {
     super();
     this.windowProvider = windowProvider;
+  }
+
+  private getBarsState(): SharedSystemBarsState {
+    return this.bridge !== null ? this.bridge.getSystemBarsState() : this.fallbackState;
+  }
+
+  private isSystemDarkMode(): boolean {
+    try {
+      const uiCtx = this.getUIAbilityContext();
+      const mode: ConfigurationConstant.ColorMode | undefined = uiCtx?.config?.colorMode;
+      return mode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    } catch {
+      return false;
+    }
   }
 
   setWindowProvider(provider: MainWindowProvider): void {
@@ -68,20 +91,25 @@ export class SystemBarsPlugin extends CapacitorPlugin {
     }
     const style: string = (call.getString('style', 'DEFAULT') ?? 'DEFAULT').toUpperCase();
     const bar: string = (call.getString('bar', '') ?? '').toLowerCase();
-    const isLightContent: boolean = style === 'DARK';
+    const isLightContent: boolean = style === 'DARK' || (style === 'DEFAULT' && this.isSystemDarkMode());
+    const contentColor: string = isLightContent ? '#FFFFFF' : '#000000';
     const props: window.SystemBarProperties = {};
     if (bar === '' || bar === 'statusbar') {
-      props.statusBarContentColor = isLightContent ? '#FFFFFF' : '#000000';
+      props.statusBarContentColor = contentColor;
     }
     if (bar === '' || bar === 'navigationbar') {
-      props.navigationBarContentColor = isLightContent ? '#FFFFFF' : '#000000';
+      props.navigationBarContentColor = contentColor;
     }
     try {
       await win.setWindowSystemBarProperties(props);
+      if (bar === '' || bar === 'statusbar') {
+        this.getBarsState().statusBarStyle = style;
+      }
       call.resolve();
     } catch (err) {
-      Logger.error('SystemBars', `setStyle failed: ${String(err)}`);
-      call.reject(String(err), 'SYSTEM_BARS_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('SystemBars', `setStyle failed: ${msg}`);
+      call.reject(msg, 'SYSTEM_BARS_ERROR');
     }
   }
 
@@ -91,27 +119,30 @@ export class SystemBarsPlugin extends CapacitorPlugin {
       call.unavailable('Main window is not attached');
       return;
     }
+    const state: SharedSystemBarsState = this.getBarsState();
     const bar: string = (call.getString('bar', '') ?? '').toLowerCase();
-    if (bar === '' || bar === 'statusbar') {
-      this.statusBarVisible = visible;
-    }
-    if (bar === '' || bar === 'navigationbar') {
-      this.navigationBarVisible = visible;
-    }
+    const nextStatusVisible: boolean = (bar === '' || bar === 'statusbar') ? visible : state.statusBarVisible;
+    const nextNavVisible: boolean = (bar === '' || bar === 'navigationbar') ? visible : state.navigationBarVisible;
 
     const enabledBars: Array<'status' | 'navigation'> = [];
-    if (this.statusBarVisible) {
+    if (nextStatusVisible) {
       enabledBars.push('status');
     }
-    if (this.navigationBarVisible) {
+    if (nextNavVisible) {
       enabledBars.push('navigation');
     }
     try {
       await win.setWindowSystemBarEnable(enabledBars);
+      state.statusBarVisible = nextStatusVisible;
+      state.navigationBarVisible = nextNavVisible;
+      if (bar === '' || bar === 'navigationbar') {
+        state.navigationBarVisibilitySet = true;
+      }
       call.resolve();
     } catch (err) {
-      Logger.error('SystemBars', `setVisibility(${visible}) failed: ${String(err)}`);
-      call.reject(String(err), 'SYSTEM_BARS_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('SystemBars', `setVisibility(${visible}) failed: ${msg}`);
+      call.reject(msg, 'SYSTEM_BARS_ERROR');
     }
   }
 
@@ -157,7 +188,7 @@ export class SystemBarsPlugin extends CapacitorPlugin {
       payload['left'] = left;
       call.resolve(payload);
     } catch (err) {
-      call.reject(String(err), 'SYSTEM_BARS_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'SYSTEM_BARS_ERROR');
     }
   }
 }

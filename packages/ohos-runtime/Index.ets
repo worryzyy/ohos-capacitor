@@ -5,6 +5,7 @@ export const OHOS_CAPACITOR_RUNTIME_VERSION: string = '0.1.0';
 
 // Core
 export { Logger } from './src/main/ets/core/Logger';
+export { ErrorUtils } from './src/main/ets/core/ErrorUtils';
 export { CapacitorConfig, RawCapacitorConfig, RawOhosConfig, RawServerConfig } from './src/main/ets/core/CapacitorConfig';
 export { ParsedUrl, SecurityPolicy } from './src/main/ets/core/SecurityPolicy';
 
@@ -26,7 +27,7 @@ export {
 } from './src/main/ets/bridge/BridgeProtocol';
 export { NativeBridgeScript } from './src/main/ets/bridge/NativeBridgeScript';
 export { PluginCall, ReplySink } from './src/main/ets/bridge/PluginCall';
-export { BridgePluginHandler, CapacitorBridge } from './src/main/ets/bridge/CapacitorBridge';
+export { BridgePluginHandler, CapacitorBridge, SharedSystemBarsState } from './src/main/ets/bridge/CapacitorBridge';
 
 // Plugin Host & Permissions
 export { CapacitorPermissionState, PermissionManager } from './src/main/ets/plugin/PermissionManager';

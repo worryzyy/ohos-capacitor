@@ -1,9 +1,10 @@
 import { preferences } from '@kit.ArkData';
+import { webview } from '@kit.ArkWeb';
 import { batteryInfo, deviceInfo } from '@kit.BasicServicesKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { i18n } from '@kit.LocalizationKit';
 import { hidebug } from '@kit.PerformanceAnalysisKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, ErrorUtils, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 const DEVICE_PREF_NAME: string = '__ohos_cap_device_id__';
 const DEVICE_ID_KEY: string = 'identifier';
@@ -104,7 +105,7 @@ export class DevicePlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getId failed: ${String(err)}`);
-      call.reject(String(err), 'DEVICE_ID_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'DEVICE_ID_ERROR');
     }
   }
 
@@ -121,6 +122,36 @@ export class DevicePlugin extends CapacitorPlugin {
     } catch {
       return 0;
     }
+  }
+
+  private queryWebViewVersion(): string {
+    let ua: string = '';
+    try {
+      const ctrl: webview.WebviewController | null = this.bridge !== null ? this.bridge.getController() : null;
+      if (ctrl !== null) {
+        ua = ctrl.getUserAgent();
+      }
+    } catch {
+      ua = '';
+    }
+    if (ua.length === 0 && deviceInfo.sdkApiVersion >= 14) {
+      try {
+        ua = webview.WebviewController.getDefaultUserAgent();
+      } catch {
+        ua = '';
+      }
+    }
+    if (ua.length > 0) {
+      const arkMatch = /ArkWeb\/([^\s;()]+)/i.exec(ua);
+      if (arkMatch !== null && arkMatch[1]) {
+        return arkMatch[1];
+      }
+      const chromeMatch = /Chrome\/([^\s;()]+)/i.exec(ua);
+      if (chromeMatch !== null && chromeMatch[1]) {
+        return chromeMatch[1];
+      }
+    }
+    return String(deviceInfo.sdkApiVersion);
   }
 
   private handleGetInfo(call: PluginCall): void {
@@ -143,13 +174,14 @@ export class DevicePlugin extends CapacitorPlugin {
       if (memUsed > 0) {
         res['memUsed'] = memUsed;
       }
-      res['webViewVersion'] = String(deviceInfo.sdkApiVersion);
+      res['webViewVersion'] = this.queryWebViewVersion();
       res['deviceType'] = devType;
       res['is2in1'] = devType === '2in1';
       call.resolve(res);
     } catch (err) {
-      Logger.error('DevicePlugin', `getInfo failed: ${String(err)}`);
-      call.reject(String(err), 'DEVICE_INFO_ERROR');
+      const msg: string = ErrorUtils.formatError(err as Object);
+      Logger.error('DevicePlugin', `getInfo failed: ${msg}`);
+      call.reject(msg, 'DEVICE_INFO_ERROR');
     }
   }
 
@@ -167,7 +199,7 @@ export class DevicePlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getBatteryInfo failed: ${String(err)}`);
-      call.reject(String(err), 'BATTERY_INFO_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'BATTERY_INFO_ERROR');
     }
   }
 
@@ -184,7 +216,7 @@ export class DevicePlugin extends CapacitorPlugin {
       call.resolve(res);
     } catch (err) {
       Logger.error('DevicePlugin', `getLanguage failed: ${String(err)}`);
-      call.reject(String(err), 'LANGUAGE_ERROR');
+      call.reject(ErrorUtils.formatError(err as Object), 'LANGUAGE_ERROR');
     }
   }
 }

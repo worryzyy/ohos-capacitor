@@ -1,10 +1,11 @@
+import { util } from '@kit.ArkTS';
 import { bundleManager } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { zlib } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
+import { ErrorUtils, CapacitorPlugin, Logger, ParsedUrl, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 interface OtaManifestFile {
   path?: string;
@@ -17,6 +18,7 @@ interface OtaManifestPayload {
   version?: string;
   baseUrl?: string;
   files?: Array<OtaManifestFile>;
+  signature?: string;
 }
 
 const PREF_STORE_NAME: string = 'ohos_cap_live_update';
@@ -26,6 +28,19 @@ const KEY_BOOTING_VERSION: string = 'booting_version';
 const KEY_NATIVE_APP_VERSION: string = 'native_app_version';
 const MAX_OTA_DOWNLOAD_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
 const OTA_READ_TIMEOUT_MS: number = 120000;
+const DEFAULT_VERIFY_ALG: string = 'ECC256|SHA256';
+const ALLOWED_VERIFY_ALGS: Set<string> = new Set<string>([
+  'ECC256|SHA256',
+  'ECC384|SHA384',
+  'ECC521|SHA512',
+  'RSA2048|PKCS1|SHA256',
+  'RSA3072|PKCS1|SHA256',
+  'RSA4096|PKCS1|SHA256',
+  'RSA2048|PSS|SHA256|MGF1_SHA256',
+  'RSA3072|PSS|SHA256|MGF1_SHA256',
+  'RSA4096|PSS|SHA256|MGF1_SHA256',
+  'Ed25519'
+]);
 
 /**
  * Pure ArkTS `@ohos-capacitor/live-update` OTA Hot-Update Plugin.
@@ -40,6 +55,8 @@ const OTA_READ_TIMEOUT_MS: number = 120000;
  *   from actively-booting unconfirmed bundles
  */
 export class LiveUpdatePlugin extends CapacitorPlugin {
+  private readonly base64: util.Base64Helper = new util.Base64Helper();
+  private readonly textEncoder: util.TextEncoder = new util.TextEncoder();
   private store: preferences.Preferences | null = null;
   private activeVersion: string = 'builtin';
   private nativeVersion: string = '0.0.0:0';
@@ -349,7 +366,94 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     }
   }
 
-  private async fetchJson(url: string): Promise<OtaManifestPayload> {
+  private resolvePinnedPublicKey(call: PluginCall): string {
+    // App-pinned publicKey in capacitor.config.json ALWAYS takes precedence over caller-supplied keys
+    // so a compromised OTA server cannot substitute its own public key.
+    if (this.bridge !== null) {
+      const cfg: Record<string, Object> = this.bridge.config.getPluginConfig('LiveUpdate');
+      const rawPinned: Object | undefined = cfg['publicKey'];
+      if (typeof rawPinned === 'string' && rawPinned.trim().length > 0) {
+        return rawPinned.trim();
+      }
+    }
+    return (call.getString('publicKey', '') ?? '').trim();
+  }
+
+  private resolveSignatureAlgorithm(call: PluginCall): string {
+    if (this.bridge !== null) {
+      const cfg: Record<string, Object> = this.bridge.config.getPluginConfig('LiveUpdate');
+      const rawPinnedAlg: Object | undefined = cfg['signatureAlgorithm'];
+      if (typeof rawPinnedAlg === 'string' && rawPinnedAlg.trim().length > 0) {
+        return rawPinnedAlg.trim();
+      }
+    }
+    return (call.getString('signatureAlgorithm', DEFAULT_VERIFY_ALG) ?? DEFAULT_VERIFY_ALG).trim();
+  }
+
+  private decodePublicKeyDer(publicKeyInput: string): Uint8Array {
+    const cleaned: string = publicKeyInput
+      .replace(/-----BEGIN [A-Z0-9 ]+-----/g, '')
+      .replace(/-----END [A-Z0-9 ]+-----/g, '')
+      .replace(/\s+/g, '');
+    if (cleaned.length === 0) {
+      throw new Error('Public key is empty');
+    }
+    return this.base64.decodeSync(cleaned);
+  }
+
+  private async importPublicKey(publicKeyInput: string, verifyAlg: string): Promise<cryptoFramework.PubKey> {
+    if (!ALLOWED_VERIFY_ALGS.has(verifyAlg)) {
+      throw new Error(`Unsupported LiveUpdate signatureAlgorithm "${verifyAlg}"`);
+    }
+    const keyAlg: string = verifyAlg.includes('|') ? verifyAlg.split('|')[0] : verifyAlg;
+    const derBytes: Uint8Array = this.decodePublicKeyDer(publicKeyInput);
+    const keyGen: cryptoFramework.AsyKeyGenerator = cryptoFramework.createAsyKeyGenerator(keyAlg);
+    const pair: cryptoFramework.KeyPair = await keyGen.convertKey({ data: derBytes }, null);
+    return pair.pubKey;
+  }
+
+  private async verifyFileSignature(
+    filePath: string,
+    signatureB64: string,
+    publicKeyInput: string,
+    verifyAlg: string
+  ): Promise<boolean> {
+    const pubKey: cryptoFramework.PubKey = await this.importPublicKey(publicKeyInput, verifyAlg);
+    const sigBytes: Uint8Array = this.base64.decodeSync(signatureB64.replace(/\s+/g, ''));
+    const verifier: cryptoFramework.Verify = cryptoFramework.createVerify(verifyAlg);
+    await verifier.init(pubKey);
+    const file: fs.File = fs.openSync(filePath, fs.OpenMode.READ_ONLY);
+    try {
+      const chunk: ArrayBuffer = new ArrayBuffer(65536);
+      let readLen: number = fs.readSync(file.fd, chunk);
+      while (readLen > 0) {
+        const view: Uint8Array = readLen === chunk.byteLength
+          ? new Uint8Array(chunk)
+          : new Uint8Array(chunk, 0, readLen);
+        await verifier.update({ data: view });
+        readLen = fs.readSync(file.fd, chunk);
+      }
+    } finally {
+      fs.closeSync(file);
+    }
+    return await verifier.verify(null, { data: sigBytes });
+  }
+
+  private async verifyBytesSignature(
+    payloadBytes: Uint8Array,
+    signatureB64: string,
+    publicKeyInput: string,
+    verifyAlg: string
+  ): Promise<boolean> {
+    const pubKey: cryptoFramework.PubKey = await this.importPublicKey(publicKeyInput, verifyAlg);
+    const sigBytes: Uint8Array = this.base64.decodeSync(signatureB64.replace(/\s+/g, ''));
+    const verifier: cryptoFramework.Verify = cryptoFramework.createVerify(verifyAlg);
+    await verifier.init(pubKey);
+    await verifier.update({ data: payloadBytes });
+    return await verifier.verify(null, { data: sigBytes });
+  }
+
+  private async fetchRawString(url: string): Promise<string> {
     const req: http.HttpRequest = http.createHttp();
     try {
       const resp: http.HttpResponse = await req.request(url, {
@@ -362,7 +466,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       if (resp.responseCode < 200 || resp.responseCode >= 300) {
         throw new Error(`HTTP ${resp.responseCode} fetching manifest`);
       }
-      return JSON.parse(String(resp.result)) as OtaManifestPayload;
+      return String(resp.result);
     } finally {
       req.destroy();
     }
@@ -377,6 +481,9 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     const rawChecksum: string = (call.getString('checksum') ?? '').trim();
     const rawSha256: string = (call.getString('sha256') ?? '').trim();
     const expectedSha256: string = rawChecksum.length > 0 ? rawChecksum : rawSha256;
+    const publicKeyInput: string = this.resolvePinnedPublicKey(call);
+    const signatureB64: string = (call.getString('signature', '') ?? '').trim();
+    const verifyAlg: string = this.resolveSignatureAlgorithm(call);
 
     if (!this.isAllowedRemoteUrl(url)) {
       call.reject('Bundle URL must use https:// (or cleartext must be enabled) and cannot target metadata/unspecified hosts', 'INVALID_URL');
@@ -392,6 +499,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     }
     if (!this.isValidSha256Hex(expectedSha256)) {
       call.reject('A valid 64-character hex SHA-256 checksum or sha256 is required', 'MISSING_CHECKSUM');
+      return;
+    }
+    if (publicKeyInput.length > 0 && signatureB64.length === 0) {
+      call.reject('A valid cryptographic signature is required when LiveUpdate publicKey is configured', 'MISSING_SIGNATURE');
       return;
     }
 
@@ -498,6 +609,12 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
         throw new Error(`Zip SHA-256 mismatch: expected ${expectedSha256}, got ${actual}`);
       }
+      if (publicKeyInput.length > 0) {
+        const sigValid: boolean = await this.verifyFileSignature(zipPath, signatureB64, publicKeyInput, verifyAlg);
+        if (!sigValid) {
+          throw new Error('INVALID_SIGNATURE: OTA zip asymmetric signature verification failed');
+        }
+      }
 
       this.ensureDir(stagingDir);
       await zlib.decompressFile(zipPath, stagingDir);
@@ -532,7 +649,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       this.safeRemoveFile(zipPath);
       this.safeRemoveDir(stagingDir);
       Logger.error('LiveUpdatePlugin', `download zip failed: ${String(err)}`);
-      call.reject(String(err), 'DOWNLOAD_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'DOWNLOAD_FAILED');
     } finally {
       if (waitTimerId !== null) {
         clearTimeout(waitTimerId);
@@ -557,9 +674,13 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       return;
     }
     const manifestOrigin: string = parsedManifestUrl.origin;
+    const publicKeyInput: string = this.resolvePinnedPublicKey(call);
+    const detachedSignature: string = (call.getString('signature', '') ?? '').trim();
+    const verifyAlg: string = this.resolveSignatureAlgorithm(call);
     let stagingDir: string = '';
     try {
-      const manifest: OtaManifestPayload = await this.fetchJson(manifestUrl);
+      const rawManifestText: string = await this.fetchRawString(manifestUrl);
+      const manifest: OtaManifestPayload = JSON.parse(rawManifestText) as OtaManifestPayload;
       const version: string = typeof manifest.version === 'string' ? manifest.version.trim() : '';
       if (!this.isValidVersionId(version)) {
         call.reject(`Invalid manifest version "${version}"`, 'INVALID_MANIFEST');
@@ -573,6 +694,62 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       if (files.length === 0) {
         call.reject('Manifest contains no files', 'INVALID_MANIFEST');
         return;
+      }
+      if (publicKeyInput.length > 0) {
+        const inlineSig: string = typeof manifest.signature === 'string' ? manifest.signature.trim() : '';
+        if (detachedSignature.length > 0) {
+          const ok: boolean = await this.verifyBytesSignature(
+            this.textEncoder.encodeInto(rawManifestText),
+            detachedSignature,
+            publicKeyInput,
+            verifyAlg
+          );
+          if (!ok) {
+            call.reject('Manifest detached asymmetric signature verification failed', 'INVALID_SIGNATURE');
+            return;
+          }
+        } else if (inlineSig.length > 0) {
+          const canonicalEntries: Array<Array<string>> = [];
+          for (let i = 0; i < files.length; i++) {
+            const f: OtaManifestFile = files[i];
+            const rawRel: string = typeof f.path === 'string' ? f.path.replace(/^\/+/, '') : '';
+            if (/[\r\n\0]/.test(rawRel)) {
+              call.reject('Manifest file path contains illegal control characters', 'INVALID_MANIFEST');
+              return;
+            }
+            const normRel: string | null = SecurityPolicy.sanitizeRelativePath(rawRel);
+            if (normRel === null || normRel.length === 0) {
+              call.reject(`Unsafe file path in signed manifest: ${rawRel}`, 'INVALID_MANIFEST');
+              return;
+            }
+            const fh: string = typeof f.sha256 === 'string' && f.sha256.trim().length > 0
+              ? f.sha256.trim().toLowerCase()
+              : (typeof f.checksum === 'string' ? f.checksum.trim().toLowerCase() : '');
+            if (!this.isValidSha256Hex(fh)) {
+              call.reject(`Missing or invalid SHA-256 checksum for signed manifest file: ${normRel}`, 'INVALID_MANIFEST');
+              return;
+            }
+            canonicalEntries.push([normRel, fh]);
+          }
+          canonicalEntries.sort((a: Array<string>, b: Array<string>) => a[0].localeCompare(b[0]));
+          const canonicalObj: Record<string, Object> = {};
+          canonicalObj['version'] = version;
+          canonicalObj['files'] = canonicalEntries;
+          const canonicalPayload: string = JSON.stringify(canonicalObj);
+          const ok: boolean = await this.verifyBytesSignature(
+            this.textEncoder.encodeInto(canonicalPayload),
+            inlineSig,
+            publicKeyInput,
+            verifyAlg
+          );
+          if (!ok) {
+            call.reject('Manifest inline asymmetric signature verification failed', 'INVALID_SIGNATURE');
+            return;
+          }
+        } else {
+          call.reject('A valid cryptographic signature is required when LiveUpdate publicKey is configured', 'MISSING_SIGNATURE');
+          return;
+        }
       }
       const baseUrl: string = typeof manifest.baseUrl === 'string'
         ? manifest.baseUrl.replace(/\/+$/, '')
@@ -679,7 +856,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         this.safeRemoveDir(stagingDir);
       }
       Logger.error('LiveUpdatePlugin', `downloadManifest failed: ${String(err)}`);
-      call.reject(String(err), 'DOWNLOAD_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'DOWNLOAD_FAILED');
     }
   }
 
@@ -803,7 +980,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       this.safeRemoveDir(dir);
       call.resolve();
     } catch (err) {
-      call.reject(String(err), 'DELETE_FAILED');
+      call.reject(ErrorUtils.formatError(err as Object), 'DELETE_FAILED');
     }
   }
 

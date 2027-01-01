@@ -14,6 +14,7 @@ import {
   loadCapacitorConfig,
   parseHdcTargets,
   parseJson5,
+  quoteWinCmdArg,
   sanitizeConfigForRawfile,
 } from "../dist/index.js";
 
@@ -187,7 +188,11 @@ test("4-layer autolinking, deterministic codegen, manifest merge, pruning & cros
     assert.ok(permNames.includes("ohos.permission.CAMERA"));
     assert.equal(permNames.filter((n) => n === "ohos.permission.CAMERA").length, 1);
 
-    // Verify user custom dep preserved, and removing `my-ohos-camera` prunes it cleanly
+    // Manually add a user-declared permission to ensure pruning preserves user permissions (#15)
+    modObj.module.requestPermissions.push({ name: "ohos.permission.KEEP_BACKGROUND_RUNNING" });
+    fs.writeFileSync(syncRes.update.manifest.moduleJsonPath, JSON.stringify(modObj, null, 2), "utf8");
+
+    // Verify user custom dep & user permission preserved, while removing `my-ohos-camera` prunes both dep & CAMERA permission
     fs.writeFileSync(
       path.join(root, "package.json"),
       JSON.stringify({ name: "engine-test", dependencies: { "@capacitor/device": "^8.0.0" } }),
@@ -195,9 +200,14 @@ test("4-layer autolinking, deterministic codegen, manifest merge, pruning & cros
     );
     const update3 = await cmdUpdate(root, { skipOhpm: true });
     assert.deepEqual(update3.removedPackages, ["my-ohos-camera"]);
+    assert.deepEqual(update3.manifest.permissionsRemoved, ["ohos.permission.CAMERA"]);
     const updatedOhPkg = JSON.parse(fs.readFileSync(entryOhPkgPath, "utf8"));
     assert.equal(updatedOhPkg.dependencies["@user/custom-har"], "^1.2.3");
     assert.equal(updatedOhPkg.dependencies["my-ohos-camera"], undefined);
+    const afterPruneMod = JSON.parse(fs.readFileSync(update3.manifest.moduleJsonPath, "utf8"));
+    const afterPrunePerms = afterPruneMod.module.requestPermissions.map((p) => p.name);
+    assert.ok(!afterPrunePerms.includes("ohos.permission.CAMERA"), "Uninstalled plugin permission must be pruned");
+    assert.ok(afterPrunePerms.includes("ohos.permission.KEEP_BACKGROUND_RUNNING"), "User-declared permission must be preserved");
 
     // Verify cross-module deviceTypes guard rejects a HAR missing `2in1`
     const devHarModPath = path.join(
@@ -290,4 +300,11 @@ test("cmdBuild dryRun constructs valid hvigorw command & parseHdcTargets parses 
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("quoteWinCmdArg neutralizes Windows cmd.exe %VAR% expansion and quotes", () => {
+  assert.equal(quoteWinCmdArg("simple"), "simple");
+  assert.equal(quoteWinCmdArg("a b"), '"a b"');
+  assert.equal(quoteWinCmdArg("%PATH%"), '""^%"PATH"^%""');
+  assert.ok(!quoteWinCmdArg("100%").includes("%%"));
 });
