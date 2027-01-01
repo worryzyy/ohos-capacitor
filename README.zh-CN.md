@@ -32,7 +32,7 @@
 
 ## 核心特性
 
-- **100% 纯 ArkTS 原生运行时** — 面向鸿蒙 Stage Model 从零设计的 `@ohos-capacitor/runtime` HAR，彻底去除 C/C++ 工具链、NDK 交叉编译与外部 OpenSSL 依赖。
+- **100% 纯 ArkTS 原生运行时** — 面向鸿蒙 Stage Model 从零设计的 `@ohos-capacitor/runtime` HAR，直接基于官方 HarmonyOS Kits 构建，架构轻量、接入便捷，无需额外配置外部 NDK 工具链。
 - **原生 ArkWeb 通道与 Capacitor 8 安全模型** — 基于 `WebSchemeHandler` + `customizeSchemes` 提供零拷贝 `rawfile` 与沙箱资源托管（支持 HTTP Range 流式播放），桥接层采用 `WebMessagePort` + `@kit.CryptoArchitectureKit` 128-bit Nonce 握手、严格主帧 Origin 校验及 SSL 异常默认安全拦截。
 - **无缝接管上游 `@capacitor/*` 依赖** — 已有 iOS / Android Capacitor 8 项目无需改写业务 JS 导入路径。四层自动链接引擎自动将 `@capacitor/*`、`@capgo/*`、`@capacitor-community/*` 映射为纯 ArkTS HAR，生成 `CapacitorPluginRegistry.ets` 并合并 `module.json5` 权限。
 - **31 个纯 ArkTS 插件生态** — 5 个内置核心插件 + 26 个官方纯 ArkTS HAR，原生接入鸿蒙零权限系统选择器（`cameraPicker`、`PhotoViewPicker`、`@kit.ScanKit`）、Push Kit、本地通知、SHA-256 强校验 OTA 热更新（启动失败自动回滚）、防截屏保护及 2in1 PC 多窗控制。

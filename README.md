@@ -6,7 +6,7 @@
   <br /><br />
 
   <p>
-    <strong>Build native HarmonyOS &amp; OpenHarmony apps (Phone, Foldable, Tablet &amp; 2in1 PC) from any React, Vue, Angular, Svelte, or Ionic web app — with 100% Pure ArkTS, zero C++ / OpenSSL, 31 plugins, visual Studio workbench, and automated signing.</strong>
+    <strong>Build native HarmonyOS &amp; OpenHarmony apps (Phone, Foldable, Tablet &amp; 2in1 PC) from any React, Vue, Angular, Svelte, or Ionic web app — with a 100% Pure ArkTS Stage Model runtime, 31 plugins, visual Studio workbench, and automated signing.</strong>
   </p>
 
   <p>
@@ -32,7 +32,7 @@
 
 ## Highlights
 
-- **100% Pure ArkTS Runtime** — Engineered from scratch for HarmonyOS Stage Model (`@ohos-capacitor/runtime`). Zero C/C++ native toolchains, zero NDK cross-compilation, and zero external OpenSSL binaries.
+- **100% Pure ArkTS Runtime** — Engineered from scratch for HarmonyOS Stage Model (`@ohos-capacitor/runtime`) directly on top of official HarmonyOS Kits, keeping builds lightweight with no extra native NDK setup required.
 - **Native ArkWeb Transport & Capacitor 8 Security** — Serves local assets directly via `WebSchemeHandler` + `customizeSchemes` (zero-copy `rawfile`, sandbox bundles, HTTP Byte-Range streaming) and communicates over `WebMessagePort` with a `@kit.CryptoArchitectureKit` 128-bit nonce handshake, strict main-frame origin checks, and safe-by-default TLS cancellation.
 - **Drop-in `@capacitor/*` Compatibility** — Existing iOS / Android Capacitor 8 apps migrate with zero JS import rewrites. The 4-layer autolinking engine maps upstream `@capacitor/*`, `@capgo/*`, and `@capacitor-community/*` packages to pure ArkTS HARs, generates `CapacitorPluginRegistry.ets`, and merges `module.json5` permissions automatically.
 - **31 Production Pure ArkTS Plugins** — 5 built-in core plugins + 26 official plugin HARs covering zero-permission system pickers (`cameraPicker`, `PhotoViewPicker`, `@kit.ScanKit`), Push Kit, Local Notifications, SHA-256 verified OTA `LiveUpdate` with automatic boot-failure rollback, Privacy Screen, and 2in1 PC `OhosWindow` controls.
