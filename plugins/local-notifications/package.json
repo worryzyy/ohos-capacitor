@@ -31,7 +31,11 @@
       "replaces": [
         "@capacitor/local-notifications"
       ],
-      "permissions": []
+      "permissions": [
+        {
+          "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
+        }
+      ]
     }
   },
   "scripts": {

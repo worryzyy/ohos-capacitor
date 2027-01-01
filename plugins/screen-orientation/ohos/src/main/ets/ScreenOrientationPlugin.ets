@@ -46,6 +46,10 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       this.displayListener = null;
     }
+    const om = this.bridge?.getOrientationManager() ?? null;
+    if (om !== null) {
+      om.release('screen_orientation_plugin').catch(() => {});
+    }
     super.onDestroy();
   }
 
@@ -101,14 +105,20 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
   }
 
   private async handleLock(call: PluginCall): Promise<void> {
+    const om = this.bridge?.getOrientationManager() ?? null;
     const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
-    if (win === null) {
+    if (win === null && om === null) {
       call.reject('Main window is unavailable', 'UNAVAILABLE');
       return;
     }
     const orientation: string = call.getString('orientation', 'any') ?? 'any';
+    const target: window.Orientation = this.mapOrientation(orientation);
     try {
-      await win.setPreferredOrientation(this.mapOrientation(orientation));
+      if (om !== null) {
+        await om.request('screen_orientation_plugin', target);
+      } else if (win !== null) {
+        await win.setPreferredOrientation(target);
+      }
       call.resolve();
     } catch (err) {
       Logger.warn('ScreenOrientationPlugin', `setPreferredOrientation failed: ${String(err)}`);
@@ -117,13 +127,18 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
   }
 
   private async handleUnlock(call: PluginCall): Promise<void> {
+    const om = this.bridge?.getOrientationManager() ?? null;
     const win: window.Window | null = this.bridge !== null ? this.bridge.getMainWindow() : null;
-    if (win === null) {
+    if (win === null && om === null) {
       call.reject('Main window is unavailable', 'UNAVAILABLE');
       return;
     }
     try {
-      await win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED);
+      if (om !== null) {
+        await om.release('screen_orientation_plugin');
+      } else if (win !== null) {
+        await win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED);
+      }
       call.resolve();
     } catch (err) {
       Logger.warn('ScreenOrientationPlugin', `unlock orientation failed: ${String(err)}`);

@@ -96,9 +96,68 @@ export interface CameraPermissionStatus {
   photos: CameraPermissionState | string;
 }
 
+export interface TakePhotoOptions {
+  quality?: number;
+  allowEditing?: boolean;
+  correctOrientation?: boolean;
+  targetWidth?: number;
+  targetHeight?: number;
+  width?: number;
+  height?: number;
+  direction?: CameraDirection | string;
+  saveToGallery?: boolean;
+  resultType?: CameraResultType | string;
+  includeMetadata?: boolean;
+}
+
+export interface ChooseFromGalleryOptions {
+  quality?: number;
+  allowMultipleSelection?: boolean;
+  mediaType?: "PHOTO" | "VIDEO" | "ALL" | string;
+  limit?: number;
+  targetWidth?: number;
+  targetHeight?: number;
+  includeMetadata?: boolean;
+}
+
+export interface RecordVideoOptions {
+  maximumDuration?: number;
+  direction?: CameraDirection | string;
+  saveToGallery?: boolean;
+  includeMetadata?: boolean;
+}
+
+export interface MediaResult {
+  uri: string;
+  path?: string;
+  webPath?: string;
+  format: string;
+  saved?: boolean;
+  mediaType?: "image" | "video";
+  base64String?: string;
+  dataUrl?: string;
+}
+
+export interface MediaResults {
+  results: MediaResult[];
+  photos?: MediaResult[];
+}
+
 export interface CameraPlugin {
   /** Prompt the user to pick a photo from an album, or take a new photo with the camera. */
   getPhoto(options: ImageOptions): Promise<Photo>;
+  /** Capture a photo directly using the device camera (`@capacitor/camera` v8.1+). */
+  takePhoto(options?: TakePhotoOptions): Promise<MediaResult>;
+  /** Choose photos and/or videos directly from the gallery (`@capacitor/camera` v8.1+). */
+  chooseFromGallery(options?: ChooseFromGalleryOptions): Promise<MediaResults>;
+  /** Record a video using the device camera (`@capacitor/camera` v8.1+). */
+  recordVideo(options?: RecordVideoOptions): Promise<MediaResult>;
+  /** Play a video file via the native video player (`@capacitor/camera` v8.1+). */
+  playVideo(options: { uri: string }): Promise<void>;
+  /** Edit a base64 image (unimplemented natively on HarmonyOS). */
+  editPhoto(options: { inputImage: string }): Promise<MediaResult>;
+  /** Edit an image at URI (unimplemented natively on HarmonyOS). */
+  editURIPhoto(options: { uri: string }): Promise<MediaResult>;
   /** Allows the user to pick multiple pictures from the photo gallery. */
   pickImages(options?: GalleryImageOptions): Promise<GalleryPhotos>;
   /** Return images from the limited library (iOS 14+ compatibility; delegates to pickImages on HarmonyOS). */

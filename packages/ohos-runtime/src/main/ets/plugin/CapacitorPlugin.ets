@@ -186,11 +186,11 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
   }
 
   private handleRemoveAllListeners(call: PluginCall): void {
-    this.clearAllListeners();
+    this.clearAllListeners(true);
     call.resolve();
   }
 
-  protected clearAllListeners(): void {
+  protected clearAllListeners(clearRetained: boolean = true): void {
     if (this.bridge !== null) {
       this.eventListeners.forEach((calls: Array<PluginCall>) => {
         for (let i = 0; i < calls.length; i++) {
@@ -199,7 +199,9 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
       });
     }
     this.eventListeners.clear();
-    this.retainedEvents.clear();
+    if (clearRetained) {
+      this.retainedEvents.clear();
+    }
   }
 
   protected handleCheckPermissions(call: PluginCall): void | Promise<void> {
@@ -230,8 +232,9 @@ export abstract class CapacitorPlugin implements BridgePluginHandler {
   }
 
   onPageReset(): void {
-    // Clear stale keepAlive listeners and retained events on WebView navigation/reload
-    this.clearAllListeners();
+    // Clear stale keepAlive listeners on WebView navigation/reload, while preserving
+    // unconsumed retained cold-start events (matching upstream Capacitor behavior)
+    this.clearAllListeners(false);
   }
 
   // ---- Lifecycle hooks (override in subclasses as needed) ----

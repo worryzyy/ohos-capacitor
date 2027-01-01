@@ -28,6 +28,7 @@ export class PrivacyScreenPlugin extends CapacitorPlugin {
     }
     if (methodName === 'isEnabled') {
       const res: Record<string, Object> = {};
+      res['enabled'] = this.enabled;
       res['value'] = this.enabled;
       call.resolve(res);
       return;
@@ -44,7 +45,9 @@ export class PrivacyScreenPlugin extends CapacitorPlugin {
     try {
       await win.setWindowPrivacyMode(isPrivacy);
       this.enabled = isPrivacy;
-      call.resolve();
+      const res: Record<string, Object> = {};
+      res['success'] = true;
+      call.resolve(res);
     } catch (err) {
       Logger.warn('PrivacyScreenPlugin', `setWindowPrivacyMode(${isPrivacy}) failed: ${String(err)}`);
       call.reject(String(err), 'PRIVACY_MODE_FAILED');

@@ -174,8 +174,19 @@ export class LocalSchemeHandler {
     if (frameUrl && frameUrl.length > 0) {
       return this.policy.isAuthorizedBridgeOrigin(frameUrl);
     }
-    // Top-level initial main-frame navigation may have an empty frameUrl before commit
-    return request.isMainFrame();
+    const originHeader: string = this.findHeader(request, 'origin');
+    if (originHeader.length > 0 && originHeader !== 'null') {
+      return this.policy.isAuthorizedBridgeOrigin(originHeader);
+    }
+    const refererHeader: string = this.findHeader(request, 'referer');
+    if (refererHeader.length > 0) {
+      return this.policy.isAuthorizedBridgeOrigin(refererHeader);
+    }
+    // ArkWeb intermittently returns an empty getFrameUrl() for cold-start subresource
+    // requests (e.g., initial ES module main.js / Vite chunks) and pre-commit main frames.
+    // Any cross-origin page/iframe provides a non-empty frameUrl, Origin, or Referer and is
+    // rejected above; the target URL itself is already validated by isLocalAssetRequest().
+    return true;
   }
 
   private serveRequest(request: webview.WebSchemeHandlerRequest, handler: webview.WebResourceHandler): void {

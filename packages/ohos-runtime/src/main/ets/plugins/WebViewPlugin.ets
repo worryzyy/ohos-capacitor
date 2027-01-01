@@ -52,6 +52,7 @@ export class WebViewPlugin extends CapacitorPlugin {
         call.reject('Invalid server asset path', 'INVALID_ARGUMENT');
         return;
       }
+      this.bridge.loadUrl(this.bridge.config.getLocalUrl());
       call.resolve();
       return;
     }
@@ -61,6 +62,7 @@ export class WebViewPlugin extends CapacitorPlugin {
         call.reject('Invalid or disallowed serverBasePath outside app sandbox', 'INVALID_ARGUMENT');
         return;
       }
+      this.bridge.loadUrl(this.bridge.config.getLocalUrl());
       call.resolve();
       return;
     }

@@ -1,10 +1,11 @@
-import { common, Want } from '@kit.AbilityKit';
+import { common, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { CapacitorConfig } from '../core/CapacitorConfig';
 import { Logger } from '../core/Logger';
 import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
+import { OrientationManager } from '../onemulti/OrientationManager';
 import { LocalSchemeHandler } from '../server/LocalSchemeHandler';
 import {
   BridgeCallEnvelope,
@@ -52,6 +53,8 @@ export class CapacitorBridge {
 
   private controller: webview.WebviewController | null = null;
   private mainWindow: window.Window | null = null;
+  private ability: UIAbility | null = null;
+  private orientationManager: OrientationManager | null = null;
   private launchWant: Want | null = null;
   private splashVisible: boolean = false;
   private splashListener: ((visible: boolean) => void) | null = null;
@@ -120,6 +123,38 @@ export class CapacitorBridge {
     return this.mainWindow;
   }
 
+  setAbility(ability: UIAbility | null): void {
+    this.ability = ability;
+  }
+
+  getAbility(): UIAbility | null {
+    return this.ability;
+  }
+
+  setOrientationManager(om: OrientationManager | null): void {
+    this.orientationManager = om;
+  }
+
+  getOrientationManager(): OrientationManager | null {
+    return this.orientationManager;
+  }
+
+  convertFileSrc(filePath: string): string {
+    if (!filePath || filePath.length === 0) {
+      return filePath;
+    }
+    const base: string = this.config.getLocalUrl().replace(/\/+$/, '');
+    if (filePath.startsWith('file://')) {
+      const fsPath: string = SecurityPolicy.fileUriToPath(filePath);
+      const cleanPath: string = fsPath.startsWith('/') ? fsPath : `/${fsPath}`;
+      return `${base}/_capacitor_file_${SecurityPolicy.encodePathForUrl(cleanPath)}`;
+    }
+    if (filePath.startsWith('/')) {
+      return `${base}/_capacitor_file_${SecurityPolicy.encodePathForUrl(filePath)}`;
+    }
+    return filePath;
+  }
+
   setLaunchWant(want: Want | null): void {
     this.launchWant = want;
   }
@@ -155,14 +190,39 @@ export class CapacitorBridge {
     Logger.info('CapacitorBridge', `Registered plugin: ${header.name}`);
   }
 
+  registerPluginAlias(aliasName: string, plugin: BridgePluginHandler): void {
+    if (aliasName.length > 0 && !this.plugins.has(aliasName)) {
+      this.plugins.set(aliasName, plugin);
+      Logger.info('CapacitorBridge', `Registered plugin alias: ${aliasName} -> ${plugin.getPluginHeader().name}`);
+    }
+  }
+
   getPlugin(name: string): BridgePluginHandler | undefined {
     return this.plugins.get(name);
   }
 
   getPluginHeaders(): Array<PluginHeader> {
     const list: Array<PluginHeader> = [];
-    this.plugins.forEach((plugin: BridgePluginHandler) => {
-      list.push(plugin.getPluginHeader());
+    this.plugins.forEach((plugin: BridgePluginHandler, registeredName: string) => {
+      const baseHeader: PluginHeader = plugin.getPluginHeader();
+      const methods: Array<PluginMethodHeader> = [...baseHeader.methods];
+      const existing: Set<string> = new Set<string>();
+      for (let i = 0; i < methods.length; i++) {
+        existing.add(methods[i].name);
+      }
+      // Always advertise standard Capacitor event methods so real @capacitor/core proxies route listeners natively:
+      // addListener MUST use rtype 'callback' (matching upstream Android/iOS PluginHandle);
+      // removeListener and removeAllListeners use rtype 'promise'.
+      if (!existing.has('addListener')) {
+        methods.push({ name: 'addListener', rtype: 'callback' });
+      }
+      if (!existing.has('removeListener')) {
+        methods.push({ name: 'removeListener', rtype: 'promise' });
+      }
+      if (!existing.has('removeAllListeners')) {
+        methods.push({ name: 'removeAllListeners', rtype: 'promise' });
+      }
+      list.push({ name: registeredName, methods });
     });
     return list;
   }
@@ -390,6 +450,8 @@ export class CapacitorBridge {
     this.portGeneration += 1;
     this.closeActivePort();
     this.mainWindow = null;
+    this.ability = null;
+    this.orientationManager = null;
     this.launchWant = null;
     this.splashVisible = false;
     this.splashListener = null;

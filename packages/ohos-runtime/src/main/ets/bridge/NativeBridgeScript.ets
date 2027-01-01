@@ -209,14 +209,33 @@ export class NativeBridgeScript {
     return Boolean(cap.Plugins && Object.prototype.hasOwnProperty.call(cap.Plugins, name));
   };
 
+  function encodePathSegments(plainPath) {
+    var parts = plainPath.split('/');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      out.push(encodeURIComponent(parts[i]));
+    }
+    return out.join('/');
+  }
+
   cap.convertFileSrc = function(filePath) {
     if (!filePath) { return filePath; }
     var base = cap.getServerUrl().replace(/\\/+$/, '');
     if (filePath.indexOf('/') === 0) {
-      return base + '/_capacitor_file_' + filePath;
+      return base + '/_capacitor_file_' + encodePathSegments(filePath);
     }
     if (filePath.indexOf('file://') === 0) {
-      return base + '/_capacitor_file_' + filePath.substring(7);
+      var after = filePath.substring(7);
+      var normalizedPath = after;
+      if (after.indexOf('/') === 0) {
+        normalizedPath = '/' + after.replace(/^\\/+/, '');
+      } else {
+        var slashIdx = after.indexOf('/');
+        normalizedPath = slashIdx >= 0 ? after.substring(slashIdx) : ('/' + after);
+      }
+      var decodedPath = normalizedPath;
+      try { decodedPath = decodeURIComponent(normalizedPath); } catch (_) {}
+      return base + '/_capacitor_file_' + encodePathSegments(decodedPath);
     }
     return filePath;
   };
@@ -343,6 +362,12 @@ export class NativeBridgeScript {
     proxy.addListener = function(eventName, listenerFunc) {
       return cap.addListener(header.name, eventName, listenerFunc);
     };
+    proxy.removeListener = function(callbackId, eventName, listenerFunc) {
+      if (callbackId && typeof callbackId === 'object') {
+        return cap.removeListener(header.name, callbackId.callbackId, callbackId.eventName, listenerFunc);
+      }
+      return cap.removeListener(header.name, callbackId, eventName, listenerFunc);
+    };
     proxy.removeAllListeners = function() {
       var map = pluginListeners[header.name];
       if (map) {
@@ -364,6 +389,11 @@ export class NativeBridgeScript {
     createPluginProxy(cap.PluginHeaders[h]);
   }
 
+  // Expose CapacitorCustomPlatform so real @capacitor/core recognizes platform='ohos' & isNativePlatform()=true
+  win.CapacitorCustomPlatform = {
+    name: cap.platform,
+    plugins: cap.Plugins
+  };
   win.Capacitor = cap;
 })(window);
 `;

@@ -1,30 +1,34 @@
+import { Want } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { promptAction } from '@kit.ArkUI';
 import { camera, cameraPicker } from '@kit.CameraKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const MAX_PHOTO_BYTES: number = 16 * 1024 * 1024; // 16 MB OOM guard for base64/dataUrl encoding
 
 interface ProcessedPhoto {
   uri: string;
+  webPath: string;
   format: string;
   bytes: Uint8Array | null;
 }
 
 /**
- * Pure ArkTS `@ohos-capacitor/camera` plugin (1:1 Capacitor v8 `@capacitor/camera` parity).
+ * Pure ArkTS `@ohos-capacitor/camera` plugin (1:1 Capacitor v8.1+ `@capacitor/camera` parity).
  *
  * - Official HarmonyOS privacy-first system pickers (`@kit.CameraKit` `cameraPicker.pick` &
  *   `@kit.MediaLibraryKit` `PhotoViewPicker.select`) requiring ZERO permanent media/camera permissions.
- * - Full `PROMPT` native action sheet (`promptLabelHeader`, `promptLabelPhoto`, `promptLabelPicture`, `promptLabelCancel`).
- * - Real `@kit.ImageKit` (`image.createImageSource` + `PixelMap.scale` + `ImagePacker.packToData`)
- *   processing for `quality`, `width`, `height`, and `saveToGallery` (`cameraPicker.PickerProfile.saveUri`).
+ * - Full v8.1+ method suite: `takePhoto`, `chooseFromGallery`, `recordVideo`, `playVideo`,
+ *   `editPhoto`, `editURIPhoto`, plus legacy `getPhoto`, `pickImages`, `pickLimitedLibraryPhotos`, `getLimitedLibraryPhotos`.
+ * - Converts `webPath` via `bridge.convertFileSrc()` after staging external media URIs into app `cacheDir`
+ *   so ArkWeb (`fileAccess(false)`) renders photos/videos reliably over `/_capacitor_file_/`.
  */
 export class CameraPlugin extends CapacitorPlugin {
   private readonly base64: util.Base64Helper = new util.Base64Helper();
+  private mediaSeq: number = 0;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -34,6 +38,12 @@ export class CameraPlugin extends CapacitorPlugin {
         { name: 'pickImages', rtype: 'promise' },
         { name: 'pickLimitedLibraryPhotos', rtype: 'promise' },
         { name: 'getLimitedLibraryPhotos', rtype: 'promise' },
+        { name: 'takePhoto', rtype: 'promise' },
+        { name: 'chooseFromGallery', rtype: 'promise' },
+        { name: 'recordVideo', rtype: 'promise' },
+        { name: 'editPhoto', rtype: 'promise' },
+        { name: 'editURIPhoto', rtype: 'promise' },
+        { name: 'playVideo', rtype: 'promise' },
         { name: 'checkPermissions', rtype: 'promise' },
         { name: 'requestPermissions', rtype: 'promise' }
       ]
@@ -43,6 +53,24 @@ export class CameraPlugin extends CapacitorPlugin {
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
     if (methodName === 'getPhoto') {
       return this.handleGetPhoto(call);
+    }
+    if (methodName === 'takePhoto') {
+      return this.handleTakePhoto(call);
+    }
+    if (methodName === 'chooseFromGallery') {
+      return this.handleChooseFromGallery(call);
+    }
+    if (methodName === 'recordVideo') {
+      return this.handleRecordVideo(call);
+    }
+    if (methodName === 'playVideo') {
+      return this.handlePlayVideo(call);
+    }
+    if (methodName === 'editPhoto') {
+      return this.handleEditPhoto(call, false);
+    }
+    if (methodName === 'editURIPhoto') {
+      return this.handleEditPhoto(call, true);
     }
     if (methodName === 'pickImages' || methodName === 'pickLimitedLibraryPhotos') {
       return this.handlePickImages(call);
@@ -54,6 +82,73 @@ export class CameraPlugin extends CapacitorPlugin {
       return;
     }
     call.unimplemented(`Camera.${methodName} is not implemented on OpenHarmony`);
+  }
+
+  private getSandboxRoots(): Array<string> {
+    const ctx = this.getContext();
+    if (ctx === null) {
+      return [];
+    }
+    const roots: Array<string> = [];
+    if (ctx.filesDir) {
+      roots.push(ctx.filesDir);
+    }
+    if (ctx.cacheDir) {
+      roots.push(ctx.cacheDir);
+    }
+    if (ctx.tempDir) {
+      roots.push(ctx.tempDir);
+    }
+    return roots;
+  }
+
+  /**
+   * Ensures a media URI (which may be an external `file://media/Photo/...` picker URI) is accessible
+   * inside app sandbox so `LocalSchemeHandler`'s `/_capacitor_file_/` can serve it to ArkWeb.
+   */
+  private toWebServeableUri(rawUri: string, format: string): string {
+    const ctx = this.getContext();
+    if (ctx === null || rawUri.length === 0) {
+      return rawUri;
+    }
+    const plainPath: string = SecurityPolicy.fileUriToPath(rawUri);
+    const roots: Array<string> = this.getSandboxRoots();
+    if (plainPath.startsWith('/') && SecurityPolicy.isWithinAllowedRoots(plainPath, roots)) {
+      return this.bridge !== null ? this.bridge.convertFileSrc(plainPath) : rawUri;
+    }
+    // Copy external picker URI into sandbox cacheDir so LocalSchemeHandler can serve it
+    this.mediaSeq += 1;
+    const ext: string = format.length > 0 ? format : 'jpg';
+    const destPath: string = `${ctx.cacheDir}/cap_media_${Date.now()}_${this.mediaSeq}.${ext}`;
+    let srcFile: fileIo.File | null = null;
+    let dstFile: fileIo.File | null = null;
+    try {
+      srcFile = fileIo.openSync(rawUri, fileIo.OpenMode.READ_ONLY);
+      dstFile = fileIo.openSync(
+        destPath,
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC
+      );
+      const buf: ArrayBuffer = new ArrayBuffer(65536);
+      while (true) {
+        const n: number = fileIo.readSync(srcFile.fd, buf);
+        if (n <= 0) {
+          break;
+        }
+        const chunk: ArrayBuffer = n === buf.byteLength ? buf : buf.slice(0, n);
+        fileIo.writeSync(dstFile.fd, chunk);
+      }
+      return this.bridge !== null ? this.bridge.convertFileSrc(destPath) : fileUri.getUriFromPath(destPath);
+    } catch (err) {
+      Logger.warn('CameraPlugin', `Failed to stage media URI to cache for webPath: ${String(err)}`);
+      return this.bridge !== null ? this.bridge.convertFileSrc(rawUri) : rawUri;
+    } finally {
+      if (dstFile !== null) {
+        try { fileIo.closeSync(dstFile); } catch { /* ignore */ }
+      }
+      if (srcFile !== null) {
+        try { fileIo.closeSync(srcFile); } catch { /* ignore */ }
+      }
+    }
   }
 
   private readUriBytes(uri: string): Uint8Array {
@@ -109,7 +204,15 @@ export class CameraPlugin extends CapacitorPlugin {
     if (lower.endsWith('.gif')) {
       return 'gif';
     }
+    if (lower.endsWith('.mp4') || lower.endsWith('.mov') || lower.endsWith('.mkv')) {
+      return 'mp4';
+    }
     return 'jpeg';
+  }
+
+  private static isVideoFormat(format: string): boolean {
+    const f: string = format.toLowerCase();
+    return f === 'mp4' || f === 'mov' || f === 'mkv' || f === 'webm';
   }
 
   private async promptSourceSelection(
@@ -154,10 +257,12 @@ export class CameraPlugin extends CapacitorPlugin {
     needBytes: boolean
   ): Promise<ProcessedPhoto> {
     const origFormat: string = CameraPlugin.inferFormat(uri);
-    const shouldTransform: boolean = maxWidth > 0 || maxHeight > 0 || (quality > 0 && quality < 100);
+    const shouldTransform: boolean = !CameraPlugin.isVideoFormat(origFormat) &&
+      (maxWidth > 0 || maxHeight > 0 || (quality > 0 && quality < 100));
     if (!shouldTransform) {
       return {
         uri,
+        webPath: needBytes ? '' : this.toWebServeableUri(uri, origFormat),
         format: origFormat,
         bytes: needBytes ? this.readUriBytes(uri) : null
       };
@@ -197,8 +302,10 @@ export class CameraPlugin extends CapacitorPlugin {
 
       const ctx = this.getContext();
       let outUri: string = uri;
+      let outWebPath: string = '';
       if (ctx !== null && !needBytes) {
-        const outPath: string = `${ctx.cacheDir}/cap_photo_${Date.now()}.jpg`;
+        this.mediaSeq += 1;
+        const outPath: string = `${ctx.cacheDir}/cap_photo_${Date.now()}_${this.mediaSeq}.jpg`;
         const outFile: fileIo.File = fileIo.openSync(
           outPath,
           fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY
@@ -209,10 +316,12 @@ export class CameraPlugin extends CapacitorPlugin {
           fileIo.closeSync(outFile);
         }
         outUri = fileUri.getUriFromPath(outPath);
+        outWebPath = this.bridge !== null ? this.bridge.convertFileSrc(outPath) : outUri;
       }
 
       return {
         uri: outUri,
+        webPath: outWebPath,
         format: 'jpeg',
         bytes: needBytes ? outBytes : null
       };
@@ -220,6 +329,7 @@ export class CameraPlugin extends CapacitorPlugin {
       Logger.warn('CameraPlugin', `ImageKit transform fallback to original: ${String(err)}`);
       return {
         uri,
+        webPath: needBytes ? '' : this.toWebServeableUri(uri, origFormat),
         format: origFormat,
         bytes: needBytes ? this.readUriBytes(uri) : null
       };
@@ -237,6 +347,41 @@ export class CameraPlugin extends CapacitorPlugin {
         try { fileIo.closeSync(file); } catch { /* ignore */ }
       }
     }
+  }
+
+  private async capturePhotoFromCamera(
+    direction: string,
+    saveToGallery: boolean
+  ): Promise<string | null> {
+    const uiCtx = this.getUIAbilityContext();
+    if (uiCtx === null) {
+      throw new Error('UIAbilityContext unavailable');
+    }
+    const profile: cameraPicker.PickerProfile = {
+      cameraPosition: direction === 'FRONT'
+        ? camera.CameraPosition.CAMERA_POSITION_FRONT
+        : camera.CameraPosition.CAMERA_POSITION_BACK
+    };
+    if (!saveToGallery) {
+      this.mediaSeq += 1;
+      const sandboxPath: string = `${uiCtx.cacheDir}/cap_cam_${Date.now()}_${this.mediaSeq}.jpg`;
+      const touchFile: fileIo.File = fileIo.openSync(
+        sandboxPath,
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
+      );
+      fileIo.closeSync(touchFile);
+      profile.saveUri = fileUri.getUriFromPath(sandboxPath);
+    }
+
+    const result: cameraPicker.PickerResult = await cameraPicker.pick(
+      uiCtx,
+      [cameraPicker.PickerMediaType.PHOTO],
+      profile
+    );
+    if (result.resultCode !== 0 || result.resultUri.length === 0) {
+      return null;
+    }
+    return result.resultUri;
   }
 
   private async handleGetPhoto(call: PluginCall): Promise<void> {
@@ -270,35 +415,13 @@ export class CameraPlugin extends CapacitorPlugin {
       let pickedUri: string = '';
       let savedToGallery: boolean = false;
       if (source === 'CAMERA') {
-        const profile: cameraPicker.PickerProfile = {
-          cameraPosition: direction === 'FRONT'
-            ? camera.CameraPosition.CAMERA_POSITION_FRONT
-            : camera.CameraPosition.CAMERA_POSITION_BACK
-        };
-        // Per official @ohos.multimedia.cameraPicker docs:
-        // omitting saveUri saves to public media gallery; setting sandbox saveUri keeps capture private.
-        if (!saveToGallery) {
-          const sandboxPath: string = `${uiCtx.cacheDir}/cap_cam_${Date.now()}.jpg`;
-          const touchFile: fileIo.File = fileIo.openSync(
-            sandboxPath,
-            fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
-          );
-          fileIo.closeSync(touchFile);
-          profile.saveUri = fileUri.getUriFromPath(sandboxPath);
-        } else {
-          savedToGallery = true;
-        }
-
-        const result: cameraPicker.PickerResult = await cameraPicker.pick(
-          uiCtx,
-          [cameraPicker.PickerMediaType.PHOTO],
-          profile
-        );
-        if (result.resultCode !== 0 || result.resultUri.length === 0) {
+        const captured: string | null = await this.capturePhotoFromCamera(direction, saveToGallery);
+        if (captured === null) {
           call.reject('User cancelled camera capture', 'CANCELLED');
           return;
         }
-        pickedUri = result.resultUri;
+        pickedUri = captured;
+        savedToGallery = saveToGallery;
       } else {
         const picker: photoAccessHelper.PhotoViewPicker = new photoAccessHelper.PhotoViewPicker();
         const opts: photoAccessHelper.PhotoSelectOptions = new photoAccessHelper.PhotoSelectOptions();
@@ -331,13 +454,200 @@ export class CameraPlugin extends CapacitorPlugin {
         res['dataUrl'] = `data:image/${processed.format};base64,${b64}`;
       } else {
         res['path'] = processed.uri;
-        res['webPath'] = processed.uri;
+        res['webPath'] = processed.webPath;
       }
       call.resolve(res);
     } catch (err) {
       Logger.warn('CameraPlugin', `getPhoto failed: ${String(err)}`);
       call.reject(String(err), 'CAMERA_ERROR');
     }
+  }
+
+  /**
+   * Capacitor Camera v8.1+ `takePhoto`: captures a photo directly with the system camera.
+   */
+  private async handleTakePhoto(call: PluginCall): Promise<void> {
+    const direction: string = (call.getString('direction', 'REAR') ?? 'REAR').toUpperCase();
+    const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const quality: number = call.getDouble('quality', 90) ?? 90;
+    const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
+    const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
+    const resultType: string = (call.getString('resultType', 'uri') ?? 'uri').toLowerCase();
+
+    try {
+      const captured: string | null = await this.capturePhotoFromCamera(direction, saveToGallery);
+      if (captured === null) {
+        call.reject('User cancelled camera capture', 'CANCELLED');
+        return;
+      }
+      const needBytes: boolean = resultType === 'base64' || resultType === 'dataurl';
+      const processed: ProcessedPhoto = await this.processImageIfNeeded(captured, quality, width, height, needBytes);
+      const res: Record<string, Object> = {};
+      res['uri'] = processed.uri;
+      res['path'] = processed.uri;
+      res['webPath'] = processed.webPath;
+      res['format'] = processed.format;
+      res['saved'] = saveToGallery;
+      res['mediaType'] = 'image';
+      if (resultType === 'base64' && processed.bytes !== null) {
+        res['base64String'] = this.base64.encodeToStringSync(processed.bytes);
+      } else if (resultType === 'dataurl' && processed.bytes !== null) {
+        res['dataUrl'] = `data:image/${processed.format};base64,${this.base64.encodeToStringSync(processed.bytes)}`;
+      }
+      call.resolve(res);
+    } catch (err) {
+      Logger.warn('CameraPlugin', `takePhoto failed: ${String(err)}`);
+      call.reject(String(err), 'CAMERA_ERROR');
+    }
+  }
+
+  /**
+   * Capacitor Camera v8.1+ `chooseFromGallery`: picks images, videos, or both from the system gallery.
+   */
+  private async handleChooseFromGallery(call: PluginCall): Promise<void> {
+    const allowMultiple: boolean = call.getBoolean('allowMultipleSelection', false) ?? false;
+    const rawLimit: number = call.getDouble('limit', 0) ?? call.getDouble('maximumImages', 0) ?? 0;
+    const maxSelect: number = allowMultiple
+      ? (rawLimit <= 0 ? 20 : Math.max(1, Math.min(20, Math.floor(rawLimit))))
+      : 1;
+    const mediaTypeStr: string = (call.getString('mediaType', 'PHOTO') ?? 'PHOTO').toUpperCase();
+    const quality: number = call.getDouble('quality', 100) ?? 100;
+    const width: number = Math.max(0, Math.floor(call.getDouble('targetWidth', 0) ?? call.getDouble('width', 0) ?? 0));
+    const height: number = Math.max(0, Math.floor(call.getDouble('targetHeight', 0) ?? call.getDouble('height', 0) ?? 0));
+
+    try {
+      const picker: photoAccessHelper.PhotoViewPicker = new photoAccessHelper.PhotoViewPicker();
+      const opts: photoAccessHelper.PhotoSelectOptions = new photoAccessHelper.PhotoSelectOptions();
+      if (mediaTypeStr === 'VIDEO' || mediaTypeStr === 'VIDEOS') {
+        opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.VIDEO_TYPE;
+      } else if (mediaTypeStr === 'ALL' || mediaTypeStr === 'BOTH' || mediaTypeStr === 'IMAGE_VIDEO') {
+        opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_VIDEO_TYPE;
+      } else {
+        opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+      }
+      opts.maxSelectNumber = maxSelect;
+
+      const result: photoAccessHelper.PhotoSelectResult = await picker.select(opts);
+      const uris: Array<string> = result.photoUris ?? [];
+      const items: Array<Record<string, Object>> = [];
+      for (let i = 0; i < uris.length; i++) {
+        const processed: ProcessedPhoto = await this.processImageIfNeeded(uris[i], quality, width, height, false);
+        const item: Record<string, Object> = {};
+        item['uri'] = processed.uri;
+        item['path'] = processed.uri;
+        item['webPath'] = processed.webPath;
+        item['format'] = processed.format;
+        item['mediaType'] = CameraPlugin.isVideoFormat(processed.format) ? 'video' : 'image';
+        items.push(item);
+      }
+      const res: Record<string, Object> = {};
+      res['results'] = items;
+      res['photos'] = items;
+      call.resolve(res);
+    } catch (err) {
+      Logger.warn('CameraPlugin', `chooseFromGallery failed: ${String(err)}`);
+      call.reject(String(err), 'PICK_MEDIA_ERROR');
+    }
+  }
+
+  /**
+   * Capacitor Camera v8.1+ `recordVideo`: records a video via HarmonyOS system `cameraPicker`.
+   */
+  private async handleRecordVideo(call: PluginCall): Promise<void> {
+    const uiCtx = this.getUIAbilityContext();
+    if (uiCtx === null) {
+      call.reject('UIAbilityContext unavailable', 'UNAVAILABLE');
+      return;
+    }
+    const direction: string = (call.getString('direction', 'REAR') ?? 'REAR').toUpperCase();
+    const saveToGallery: boolean = call.getBoolean('saveToGallery', false) ?? false;
+    const maxDuration: number = Math.max(0, Math.floor(call.getDouble('maximumDuration', 0) ?? 0));
+
+    try {
+      const profile: cameraPicker.PickerProfile = {
+        cameraPosition: direction === 'FRONT'
+          ? camera.CameraPosition.CAMERA_POSITION_FRONT
+          : camera.CameraPosition.CAMERA_POSITION_BACK
+      };
+      if (maxDuration > 0) {
+        profile.videoDuration = maxDuration;
+      }
+      if (!saveToGallery) {
+        this.mediaSeq += 1;
+        const sandboxPath: string = `${uiCtx.cacheDir}/cap_vid_${Date.now()}_${this.mediaSeq}.mp4`;
+        const touchFile: fileIo.File = fileIo.openSync(
+          sandboxPath,
+          fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
+        );
+        fileIo.closeSync(touchFile);
+        profile.saveUri = fileUri.getUriFromPath(sandboxPath);
+      }
+
+      const result: cameraPicker.PickerResult = await cameraPicker.pick(
+        uiCtx,
+        [cameraPicker.PickerMediaType.VIDEO],
+        profile
+      );
+      if (result.resultCode !== 0 || result.resultUri.length === 0) {
+        call.reject('User cancelled video recording', 'CANCELLED');
+        return;
+      }
+
+      const webPath: string = this.toWebServeableUri(result.resultUri, 'mp4');
+      const res: Record<string, Object> = {};
+      res['uri'] = result.resultUri;
+      res['path'] = result.resultUri;
+      res['webPath'] = webPath;
+      res['format'] = 'mp4';
+      res['saved'] = saveToGallery;
+      res['mediaType'] = 'video';
+      call.resolve(res);
+    } catch (err) {
+      Logger.warn('CameraPlugin', `recordVideo failed: ${String(err)}`);
+      call.reject(String(err), 'VIDEO_ERROR');
+    }
+  }
+
+  /**
+   * Capacitor Camera v8.1+ `playVideo`: launches HarmonyOS native video player via `viewData` Want.
+   */
+  private async handlePlayVideo(call: PluginCall): Promise<void> {
+    const uiCtx = this.getUIAbilityContext();
+    if (uiCtx === null) {
+      call.reject('UIAbilityContext unavailable', 'UNAVAILABLE');
+      return;
+    }
+    const rawUri: string = (call.getString('uri') ?? call.getString('path') ?? '').trim();
+    if (rawUri.length === 0) {
+      call.reject('uri is required for playVideo', 'INVALID_ARGUMENT');
+      return;
+    }
+    try {
+      const targetUri: string = rawUri.startsWith('file://') || rawUri.startsWith('http://') || rawUri.startsWith('https://')
+        ? rawUri
+        : fileUri.getUriFromPath(rawUri);
+      const want: Want = {
+        action: 'ohos.want.action.viewData',
+        uri: targetUri,
+        type: 'video/*'
+      };
+      await uiCtx.startAbility(want);
+      call.resolve();
+    } catch (err) {
+      Logger.warn('CameraPlugin', `playVideo failed: ${String(err)}`);
+      call.reject(String(err), 'PLAY_VIDEO_ERROR');
+    }
+  }
+
+  /**
+   * Capacitor Camera v8.1+ `editPhoto` / `editURIPhoto`.
+   * HarmonyOS does not ship a system interactive image cropper Ability; reports UNIMPLEMENTED cleanly.
+   */
+  private async handleEditPhoto(call: PluginCall, isUri: boolean): Promise<void> {
+    const methodName: string = isUri ? 'editURIPhoto' : 'editPhoto';
+    call.unimplemented(
+      `Camera.${methodName} interactive editor UI is not natively provided on HarmonyOS; use a web image cropper component.`
+    );
   }
 
   private async handlePickImages(call: PluginCall): Promise<void> {
@@ -359,7 +669,7 @@ export class CameraPlugin extends CapacitorPlugin {
         const processed: ProcessedPhoto = await this.processImageIfNeeded(uris[i], quality, width, height, false);
         const item: Record<string, Object> = {};
         item['path'] = processed.uri;
-        item['webPath'] = processed.uri;
+        item['webPath'] = processed.webPath;
         item['format'] = processed.format;
         photos.push(item);
       }

@@ -213,8 +213,14 @@
           </ion-item>
         </ion-list>
 
-        <div class="ohos-section-title">原生交互、扫码、方向与热更新</div>
+        <div class="ohos-section-title">隐私保护、交互、扫码、通知与热更新</div>
         <ion-list inset class="ohos-group">
+          <ion-item button detail @click="callPlugin('PrivacyScreen.enable', async () => { await PrivacyScreen.enable(); return await PrivacyScreen.isEnabled(); })">
+            <ion-label>开启防截屏保护 (PrivacyScreen.enable)</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('PrivacyScreen.disable', async () => { await PrivacyScreen.disable(); return await PrivacyScreen.isEnabled(); })">
+            <ion-label>关闭防截屏保护 (PrivacyScreen.disable)</ion-label>
+          </ion-item>
           <ion-item button detail @click="callPlugin('Dialog.confirm', () => Dialog.confirm({ title: '原生确认框', message: '来自 Ionic 8 Vue + 纯 ArkTS DialogPlugin！' }))">
             <ion-label>原生 Dialog.confirm()</ion-label>
           </ion-item>
@@ -227,8 +233,14 @@
           <ion-item button detail @click="callPlugin('ScreenOrientation.orientation', () => ScreenOrientation.orientation())">
             <ion-label>查询屏幕方向 (ScreenOrientation)</ion-label>
           </ion-item>
-          <ion-item button detail @click="callPlugin('LiveUpdate.current', () => LiveUpdate.current())">
-            <ion-label>OTA 热更新状态 (LiveUpdate)</ion-label>
+          <ion-item button detail @click="callPlugin('LocalNotifications.schedule', async () => { await LocalNotifications.requestPermissions(); return await LocalNotifications.schedule({ notifications: [{ id: 1002, title: 'OHOS Capacitor 8', body: '纯 ArkTS Vue 本地通知推送成功！' }] }); })">
+            <ion-label>发送本地通知 (LocalNotifications)</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('AppLauncher.canOpenUrl', () => AppLauncher.canOpenUrl({ url: 'https://github.com/worryzyy/ohos-capacitor' }))">
+            <ion-label>检测外部链接可打开 (AppLauncher)</ion-label>
+          </ion-item>
+          <ion-item button detail @click="callPlugin('LiveUpdate.current & list', async () => ({ current: await LiveUpdate.current(), bundles: (await LiveUpdate.list()).bundles }))">
+            <ion-label>OTA 热更新状态查询 (LiveUpdate)</ion-label>
           </ion-item>
         </ion-list>
 
@@ -391,6 +403,7 @@ import {
   terminalOutline,
 } from "ionicons/icons";
 import { App } from "@ohos-capacitor/app";
+import { AppLauncher } from "@ohos-capacitor/app-launcher";
 import { BarcodeScanner, CapacitorBarcodeScannerTypeHintALLOption } from "@ohos-capacitor/barcode-scanner";
 import { Browser } from "@ohos-capacitor/browser";
 import { Camera, CameraResultType, CameraSource } from "@ohos-capacitor/camera";
@@ -402,9 +415,11 @@ import { Geolocation } from "@ohos-capacitor/geolocation";
 import { Haptics, ImpactStyle, NotificationType } from "@ohos-capacitor/haptics";
 import { Keyboard } from "@ohos-capacitor/keyboard";
 import { LiveUpdate } from "@ohos-capacitor/live-update";
+import { LocalNotifications } from "@ohos-capacitor/local-notifications";
 import { Network } from "@ohos-capacitor/network";
 import { OhosWindow } from "@ohos-capacitor/ohos-window";
 import { Preferences } from "@ohos-capacitor/preferences";
+import { PrivacyScreen } from "@ohos-capacitor/privacy-screen";
 import { ScreenOrientation } from "@ohos-capacitor/screen-orientation";
 import { Share } from "@ohos-capacitor/share";
 import { SplashScreen } from "@ohos-capacitor/splash-screen";

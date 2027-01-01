@@ -10,7 +10,6 @@ import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacit
  */
 export class GeolocationPlugin extends CapacitorPlugin {
   private readonly watchers: Map<string, PluginCall> = new Map<string, PluginCall>();
-  private watchSeq: number = 0;
   private isListening: boolean = false;
 
   private readonly onLocationChange = (loc: geoLocationManager.Location): void => {
@@ -125,8 +124,8 @@ export class GeolocationPlugin extends CapacitorPlugin {
     const intervalSec: number = Math.max(1, Math.min(3600, Math.round(minIntervalMs / 1000)));
 
     call.setKeepAlive(true);
-    this.watchSeq += 1;
-    const watchId: string = `ohos-watch-${this.watchSeq}`;
+    // Use call.callbackId directly so clearWatch({ id }) matches the exact watch ID returned by JS nativeCallback
+    const watchId: string = call.callbackId;
     this.watchers.set(watchId, call);
     if (this.bridge !== null) {
       this.bridge.saveCall(call);

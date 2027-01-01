@@ -1,14 +1,16 @@
+import { bundleManager } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { zlib } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 interface OtaManifestFile {
   path?: string;
   url?: string;
   sha256?: string;
+  checksum?: string;
 }
 
 interface OtaManifestPayload {
@@ -19,22 +21,28 @@ interface OtaManifestPayload {
 
 const PREF_STORE_NAME: string = 'ohos_cap_live_update';
 const KEY_ACTIVE_VERSION: string = 'active_version';
-const KEY_PENDING_CONFIRM: string = 'pending_confirm_version';
+const KEY_NEXT_VERSION: string = 'next_version';
+const KEY_BOOTING_VERSION: string = 'booting_version';
+const KEY_NATIVE_APP_VERSION: string = 'native_app_version';
+const MAX_OTA_DOWNLOAD_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
+const DATA_END_GRACE_MS: number = 2000;
 
 /**
  * Pure ArkTS `@ohos-capacitor/live-update` OTA Hot-Update Plugin.
  *
- * Production hardening (zero C++ / zero OpenSSL):
- * - Supports BOTH `.zip` bundle download + native `@kit.BasicServicesKit` `zlib.decompressFile` (`download`)
- *   AND manifest-driven differential download with SHA-256 local file reuse (`downloadManifest`)
+ * Also registers the upstream `CapacitorUpdater` alias (`@capgo/capacitor-updater`).
+ * - Supports `.zip` bundle download + native `@kit.BasicServicesKit` `zlib.decompressFile` (`download`)
+ *   and manifest-driven differential download with SHA-256 local file reuse (`downloadManifest`)
  * - Mandatory SHA-256 integrity verification via `@kit.CryptoArchitectureKit`
- * - Guaranteed staging directory cleanup on error (zero disk leaks)
- * - Atomic switch via `bridge.localServer.setServerBasePath()` + `bridge.reload()`
- * - Crash-safe automatic rollback if `notifyAppReady()` is not called before next cold launch
+ * - Strict path traversal guards keeping all reads/writes/deletes inside `filesDir/ota_bundles`
+ * - Store-upgrade invalidation via native `versionName:versionCode` tracking
+ * - Two-phase rollback state machine distinguishing pending-next (`set({ reload: false })`)
+ *   from actively-booting unconfirmed bundles
  */
 export class LiveUpdatePlugin extends CapacitorPlugin {
   private store: preferences.Preferences | null = null;
   private activeVersion: string = 'builtin';
+  private nativeVersion: string = '0.0.0:0';
 
   getPluginHeader(): PluginHeader {
     return {
@@ -58,23 +66,72 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     if (ctx === null || this.bridge === null) {
       return;
     }
+    // Register upstream @capgo/capacitor-updater native plugin name alias
+    this.bridge.registerPluginAlias('CapacitorUpdater', this);
+
+    this.nativeVersion = this.resolveNativeAppVersion();
     try {
       this.store = preferences.getPreferencesSync(ctx, { name: PREF_STORE_NAME });
-      const pendingConfirm: string = String(this.store.getSync(KEY_PENDING_CONFIRM, ''));
+      const savedNative: string = String(this.store.getSync(KEY_NATIVE_APP_VERSION, ''));
       const savedActive: string = String(this.store.getSync(KEY_ACTIVE_VERSION, 'builtin'));
+      const nextVersion: string = String(this.store.getSync(KEY_NEXT_VERSION, ''));
+      const bootingVersion: string = String(this.store.getSync(KEY_BOOTING_VERSION, ''));
 
-      if (pendingConfirm.length > 0 && pendingConfirm === savedActive) {
-        Logger.warn('LiveUpdatePlugin', `OTA version "${savedActive}" did not confirm ready; rolling back to builtin`);
+      // Store upgrade invalidation: a newly installed native binary must never be shadowed by an older OTA bundle
+      if (savedNative.length > 0 && savedNative !== this.nativeVersion) {
+        Logger.info(
+          'LiveUpdatePlugin',
+          `Native app version changed (${savedNative} -> ${this.nativeVersion}); resetting OTA state to builtin`
+        );
+        this.store.putSync(KEY_NATIVE_APP_VERSION, this.nativeVersion);
         this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
-        this.store.putSync(KEY_PENDING_CONFIRM, '');
+        this.store.putSync(KEY_NEXT_VERSION, '');
+        this.store.putSync(KEY_BOOTING_VERSION, '');
+        this.store.flushSync();
+        this.activeVersion = 'builtin';
+        return;
+      }
+      if (savedNative.length === 0) {
+        this.store.putSync(KEY_NATIVE_APP_VERSION, this.nativeVersion);
+        this.store.flushSync();
+      }
+
+      // Phase 2 rollback check: only roll back if a bundle actually booted previously without calling notifyAppReady()
+      if (bootingVersion.length > 0) {
+        Logger.warn(
+          'LiveUpdatePlugin',
+          `OTA version "${bootingVersion}" booted without notifyAppReady(); rolling back to builtin`
+        );
+        this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
+        this.store.putSync(KEY_NEXT_VERSION, '');
+        this.store.putSync(KEY_BOOTING_VERSION, '');
         this.store.flushSync();
         this.activeVersion = 'builtin';
         return;
       }
 
+      // Phase 1 promotion: a bundle queued via set({ reload: false }) now gets its first boot attempt
+      if (nextVersion.length > 0 && this.isValidVersionId(nextVersion)) {
+        const nextDir: string = this.getBundleDir(nextVersion);
+        if (this.isSafeBundleSubpath(nextDir) && fs.accessSync(`${nextDir}/index.html`)) {
+          if (this.bridge.localServer.setServerBasePath(nextDir)) {
+            this.activeVersion = nextVersion;
+            this.store.putSync(KEY_ACTIVE_VERSION, nextVersion);
+            this.store.putSync(KEY_BOOTING_VERSION, nextVersion);
+            this.store.putSync(KEY_NEXT_VERSION, '');
+            this.store.flushSync();
+            Logger.info('LiveUpdatePlugin', `Promoted queued OTA bundle for first boot: ${nextVersion}`);
+            return;
+          }
+        }
+        // Queued bundle missing or invalid -> clear queue and fall through
+        this.store.putSync(KEY_NEXT_VERSION, '');
+        this.store.flushSync();
+      }
+
       if (savedActive !== 'builtin' && this.isValidVersionId(savedActive)) {
         const bundleDir: string = this.getBundleDir(savedActive);
-        if (fs.accessSync(`${bundleDir}/index.html`)) {
+        if (this.isSafeBundleSubpath(bundleDir) && fs.accessSync(`${bundleDir}/index.html`)) {
           if (this.bridge.localServer.setServerBasePath(bundleDir)) {
             this.activeVersion = savedActive;
             Logger.info('LiveUpdatePlugin', `Activated verified OTA bundle: ${savedActive}`);
@@ -82,7 +139,18 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         }
       }
     } catch (err) {
-      Logger.warn('LiveUpdatePlugin', `onLoadInternal init warning: ${String(err)}`);
+      Logger.warn('LiveUpdatePlugin', `load init warning: ${String(err)}`);
+    }
+  }
+
+  private resolveNativeAppVersion(): string {
+    try {
+      const info: bundleManager.BundleInfo = bundleManager.getBundleInfoForSelfSync(
+        bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT
+      );
+      return `${info.versionName}:${info.versionCode}`;
+    } catch {
+      return '0.0.0:0';
     }
   }
 
@@ -97,18 +165,19 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       return this.handleSet(call);
     }
     if (methodName === 'reload') {
-      if (this.bridge !== null) {
-        this.bridge.reload();
-      }
-      call.resolve();
-      return;
+      return this.handleReload(call);
     }
     if (methodName === 'reset') {
       return this.handleReset(call);
     }
     if (methodName === 'current') {
+      const bundleInfo: Record<string, Object> = {};
+      bundleInfo['id'] = this.activeVersion;
+      bundleInfo['version'] = this.activeVersion;
       const res: Record<string, Object> = {};
       res['version'] = this.activeVersion;
+      res['native'] = this.nativeVersion;
+      res['bundle'] = bundleInfo;
       res['basePath'] = this.bridge !== null ? this.bridge.localServer.getServerBasePath() : '';
       call.resolve(res);
       return;
@@ -128,10 +197,24 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   }
 
   private isValidVersionId(version: string): boolean {
-    if (version.length === 0 || version.length > 64 || version === 'builtin') {
+    if (
+      version.length === 0 ||
+      version.length > 64 ||
+      version === 'builtin' ||
+      version === '.' ||
+      version === '..' ||
+      version.includes('..') ||
+      version.includes('/') ||
+      version.includes('\\') ||
+      version.startsWith('.')
+    ) {
       return false;
     }
-    return /^[A-Za-z0-9._-]+$/.test(version);
+    return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version);
+  }
+
+  private isValidSha256Hex(value: string): boolean {
+    return /^[0-9a-fA-F]{64}$/.test(value);
   }
 
   private getBundlesRoot(): string {
@@ -143,7 +226,20 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     return `${this.getBundlesRoot()}/${version}`;
   }
 
+  private isSafeBundleSubpath(targetPath: string): boolean {
+    const root: string = this.getBundlesRoot();
+    if (root.length === 0 || targetPath.length === 0) {
+      return false;
+    }
+    const resolved: string | null = SecurityPolicy.resolveAllowedSandboxPath(targetPath, [root], false);
+    return resolved !== null && resolved !== root && resolved.startsWith(`${root}/`);
+  }
+
   private safeRemoveDir(dirPath: string): void {
+    if (!this.isSafeBundleSubpath(dirPath)) {
+      Logger.warn('LiveUpdatePlugin', `Blocked unsafe rmdir outside ota_bundles: ${dirPath}`);
+      return;
+    }
     try {
       if (fs.accessSync(dirPath)) {
         fs.rmdirSync(dirPath);
@@ -154,6 +250,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   }
 
   private safeRemoveFile(filePath: string): void {
+    if (!this.isSafeBundleSubpath(filePath)) {
+      Logger.warn('LiveUpdatePlugin', `Blocked unsafe unlink outside ota_bundles: ${filePath}`);
+      return;
+    }
     try {
       if (fs.accessSync(filePath)) {
         fs.unlinkSync(filePath);
@@ -215,7 +315,8 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         method: http.RequestMethod.GET,
         expectDataType: http.HttpDataType.ARRAY_BUFFER,
         connectTimeout: 20000,
-        readTimeout: 60000
+        readTimeout: 60000,
+        maxLimit: MAX_OTA_DOWNLOAD_BYTES
       });
       if (resp.responseCode < 200 || resp.responseCode >= 300) {
         throw new Error(`HTTP ${resp.responseCode} fetching ${url}`);
@@ -233,7 +334,8 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         method: http.RequestMethod.GET,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 15000,
-        readTimeout: 30000
+        readTimeout: 30000,
+        maxLimit: MAX_OTA_DOWNLOAD_BYTES
       });
       if (resp.responseCode < 200 || resp.responseCode >= 300) {
         throw new Error(`HTTP ${resp.responseCode} fetching manifest`);
@@ -245,18 +347,29 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   }
 
   /**
-   * Streaming `.zip` OTA bundle download + SHA-256 verification + native `zlib.decompressFile`.
+   * Streaming `.zip` OTA bundle download + mandatory SHA-256 verification + native `zlib.decompressFile`.
    */
   private async handleDownloadZip(call: PluginCall): Promise<void> {
     const url: string = (call.getString('url', '') ?? '').trim();
-    const version: string = (call.getString('version', '') ?? '').trim();
-    const expectedSha256: string = (call.getString('checksum', '') ?? call.getString('sha256', '') ?? '').trim();
+    const version: string = (call.getString('version') ?? call.getString('id') ?? '').trim();
+    const rawChecksum: string = (call.getString('checksum') ?? '').trim();
+    const rawSha256: string = (call.getString('sha256') ?? '').trim();
+    const expectedSha256: string = rawChecksum.length > 0 ? rawChecksum : rawSha256;
+
     if (!url.startsWith('https://') && !(url.startsWith('http://') && this.bridge?.config.cleartext)) {
       call.reject('Bundle URL must use https:// (or cleartext must be enabled)', 'INVALID_URL');
       return;
     }
     if (!this.isValidVersionId(version)) {
       call.reject(`Invalid bundle version "${version}"`, 'INVALID_VERSION');
+      return;
+    }
+    if (version === this.activeVersion) {
+      call.reject(`Cannot overwrite currently active bundle version "${version}"`, 'VERSION_IN_USE');
+      return;
+    }
+    if (!this.isValidSha256Hex(expectedSha256)) {
+      call.reject('A valid 64-character hex SHA-256 checksum or sha256 is required', 'MISSING_CHECKSUM');
       return;
     }
 
@@ -266,14 +379,32 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     const zipPath: string = `${root}/.__download_${version}_${stamp}.zip`;
     const stagingDir: string = `${root}/.__staging_${version}_${stamp}`;
     const finalDir: string = this.getBundleDir(version);
+    if (!this.isSafeBundleSubpath(finalDir)) {
+      call.reject('Resolved bundle path escaped ota_bundles sandbox', 'INVALID_VERSION');
+      return;
+    }
+
     const req: http.HttpRequest = http.createHttp();
     const zipFile: fs.File = fs.openSync(zipPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
+    let zipClosed: boolean = false;
     let lastPct: number = -1;
+    let dataEnded: boolean = false;
+    let resolveDataEnd: (() => void) | null = null;
+    const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
+      resolveDataEnd = resolve;
+    });
 
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (chunk.byteLength > 0) {
+        if (!zipClosed && chunk.byteLength > 0) {
           fs.writeSync(zipFile.fd, chunk);
+        }
+      });
+      req.on('dataEnd', () => {
+        dataEnded = true;
+        if (resolveDataEnd !== null) {
+          resolveDataEnd();
+          resolveDataEnd = null;
         }
       });
       req.on('dataReceiveProgress', (info: http.DataReceiveProgressInfo) => {
@@ -292,19 +423,31 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       const statusCode: number = await req.requestInStream(url, {
         method: http.RequestMethod.GET,
         connectTimeout: 20000,
-        readTimeout: 120000
+        readTimeout: 120000,
+        maxLimit: MAX_OTA_DOWNLOAD_BYTES
       });
+
+      if (!dataEnded) {
+        await Promise.race([
+          dataEndPromise,
+          new Promise<void>((resolve: () => void) => {
+            setTimeout(() => {
+              resolve();
+            }, DATA_END_GRACE_MS);
+          })
+        ]);
+      }
+
       fs.closeSync(zipFile);
+      zipClosed = true;
 
       if (statusCode < 200 || statusCode >= 300) {
         throw new Error(`HTTP ${statusCode} downloading zip bundle`);
       }
 
-      if (expectedSha256.length > 0) {
-        const actual: string = await this.sha256File(zipPath);
-        if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
-          throw new Error(`Zip SHA-256 mismatch: expected ${expectedSha256}, got ${actual}`);
-        }
+      const actual: string = await this.sha256File(zipPath);
+      if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
+        throw new Error(`Zip SHA-256 mismatch: expected ${expectedSha256}, got ${actual}`);
       }
 
       this.ensureDir(stagingDir);
@@ -324,23 +467,34 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       this.notifyListeners('download', doneEv);
 
       const res: Record<string, Object> = {};
+      res['id'] = version;
       res['version'] = version;
+      res['status'] = 'success';
       call.resolve(res);
     } catch (err) {
-      try { fs.closeSync(zipFile); } catch { /* ignore */ }
+      if (!zipClosed) {
+        try {
+          fs.closeSync(zipFile);
+          zipClosed = true;
+        } catch {
+          // ignore
+        }
+      }
       this.safeRemoveFile(zipPath);
       this.safeRemoveDir(stagingDir);
       Logger.error('LiveUpdatePlugin', `download zip failed: ${String(err)}`);
       call.reject(String(err), 'DOWNLOAD_FAILED');
     } finally {
       req.off('dataReceive');
+      req.off('dataEnd');
       req.off('dataReceiveProgress');
       req.destroy();
     }
   }
 
   /**
-   * Differential manifest OTA download with SHA-256 verification & unchanged file reuse from active bundle.
+   * Differential manifest OTA download with mandatory per-file SHA-256 verification
+   * and unchanged file reuse from active bundle.
    */
   private async handleDownloadManifest(call: PluginCall): Promise<void> {
     const manifestUrl: string = (call.getString('url', '') ?? '').trim();
@@ -356,6 +510,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
         call.reject(`Invalid manifest version "${version}"`, 'INVALID_MANIFEST');
         return;
       }
+      if (version === this.activeVersion) {
+        call.reject(`Cannot overwrite currently active bundle version "${version}"`, 'VERSION_IN_USE');
+        return;
+      }
       const files: Array<OtaManifestFile> = Array.isArray(manifest.files) ? manifest.files : [];
       if (files.length === 0) {
         call.reject('Manifest contains no files', 'INVALID_MANIFEST');
@@ -367,6 +525,10 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
       stagingDir = `${this.getBundlesRoot()}/.__staging_${version}_${Date.now()}`;
       const finalDir: string = this.getBundleDir(version);
+      if (!this.isSafeBundleSubpath(finalDir)) {
+        call.reject('Resolved bundle path escaped ota_bundles sandbox', 'INVALID_MANIFEST');
+        return;
+      }
       const activeDir: string = this.activeVersion !== 'builtin' ? this.getBundleDir(this.activeVersion) : '';
       this.ensureDir(stagingDir);
 
@@ -374,11 +536,22 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       let reusedFiles: number = 0;
       for (let i = 0; i < files.length; i++) {
         const entry: OtaManifestFile = files[i];
-        const relPath: string = typeof entry.path === 'string' ? entry.path.replace(/^\/+/, '') : '';
-        if (relPath.length === 0 || relPath.includes('..') || relPath.includes('\\')) {
-          throw new Error(`Unsafe file path in manifest: ${relPath}`);
+        const rawRel: string = typeof entry.path === 'string' ? entry.path.replace(/^\/+/, '') : '';
+        const relPath: string | null = SecurityPolicy.sanitizeRelativePath(rawRel);
+        if (relPath === null || relPath.length === 0) {
+          throw new Error(`Unsafe file path in manifest: ${rawRel}`);
         }
+        const rawSha: string = typeof entry.sha256 === 'string' ? entry.sha256.trim() : '';
+        const rawCk: string = typeof entry.checksum === 'string' ? entry.checksum.trim() : '';
+        const expectedSha: string = rawSha.length > 0 ? rawSha : rawCk;
+        if (!this.isValidSha256Hex(expectedSha)) {
+          throw new Error(`Missing or invalid SHA-256 checksum for manifest file: ${relPath}`);
+        }
+
         const destFile: string = `${stagingDir}/${relPath}`;
+        if (!this.isSafeBundleSubpath(destFile)) {
+          throw new Error(`Manifest target escaped sandbox: ${relPath}`);
+        }
         const parentIdx: number = destFile.lastIndexOf('/');
         if (parentIdx > 0) {
           this.ensureDir(destFile.slice(0, parentIdx));
@@ -386,12 +559,12 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
         // Differential reuse: if active bundle already has this exact SHA-256, copy locally instead of downloading
         let reused: boolean = false;
-        if (activeDir.length > 0 && typeof entry.sha256 === 'string' && entry.sha256.length > 0) {
+        if (activeDir.length > 0) {
           const prevFile: string = `${activeDir}/${relPath}`;
           try {
             if (fs.accessSync(prevFile)) {
               const prevHash: string = await this.sha256File(prevFile);
-              if (prevHash.toLowerCase() === entry.sha256.toLowerCase()) {
+              if (prevHash.toLowerCase() === expectedSha.toLowerCase()) {
                 fs.copyFileSync(prevFile, destFile);
                 reused = true;
                 reusedFiles += 1;
@@ -407,11 +580,9 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
             ? entry.url
             : `${baseUrl}/${relPath}`;
           const data: ArrayBuffer = await this.fetchBuffer(fileUrl);
-          if (typeof entry.sha256 === 'string' && entry.sha256.length > 0) {
-            const actual: string = await this.sha256Hex(data);
-            if (actual.toLowerCase() !== entry.sha256.toLowerCase()) {
-              throw new Error(`SHA-256 mismatch for ${relPath}: expected ${entry.sha256}, got ${actual}`);
-            }
+          const actual: string = await this.sha256Hex(data);
+          if (actual.toLowerCase() !== expectedSha.toLowerCase()) {
+            throw new Error(`SHA-256 mismatch for ${relPath}: expected ${expectedSha}, got ${actual}`);
           }
           const fd: fs.File = fs.openSync(destFile, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
           try {
@@ -436,6 +607,7 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
       stagingDir = '';
 
       const res: Record<string, Object> = {};
+      res['id'] = version;
       res['version'] = version;
       res['fileCount'] = processedFiles;
       res['reusedCount'] = reusedFiles;
@@ -450,16 +622,31 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   }
 
   private async handleSet(call: PluginCall): Promise<void> {
-    const version: string = (call.getString('version', '') ?? '').trim();
+    const version: string = (call.getString('version') ?? call.getString('id') ?? '').trim();
     if (!this.isValidVersionId(version)) {
       call.reject(`Invalid bundle version: ${version}`, 'INVALID_VERSION');
       return;
     }
     const bundleDir: string = this.getBundleDir(version);
-    if (!fs.accessSync(`${bundleDir}/index.html`)) {
+    if (!this.isSafeBundleSubpath(bundleDir) || !fs.accessSync(`${bundleDir}/index.html`)) {
       call.reject(`Bundle "${version}" is not downloaded or missing index.html`, 'NOT_FOUND');
       return;
     }
+    const shouldReload: boolean = call.getBoolean('reload', true) ?? true;
+    if (!shouldReload) {
+      // Queue for next cold start or explicit reload() without mutating active LocalSchemeHandler
+      // (prevents mid-session mixing of old JS with new lazy chunks, and prevents premature rollback).
+      if (this.store !== null) {
+        this.store.putSync(KEY_NEXT_VERSION, version);
+        await this.store.flush();
+      }
+      const deferredRes: Record<string, Object> = {};
+      deferredRes['id'] = version;
+      deferredRes['version'] = version;
+      call.resolve(deferredRes);
+      return;
+    }
+
     if (this.bridge === null || !this.bridge.localServer.setServerBasePath(bundleDir)) {
       call.reject('Failed to switch LocalSchemeHandler base path', 'SET_FAILED');
       return;
@@ -467,28 +654,50 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
     this.activeVersion = version;
     if (this.store !== null) {
       this.store.putSync(KEY_ACTIVE_VERSION, version);
-      this.store.putSync(KEY_PENDING_CONFIRM, version);
+      this.store.putSync(KEY_BOOTING_VERSION, version);
+      this.store.putSync(KEY_NEXT_VERSION, '');
       await this.store.flush();
     }
-    if ((call.getBoolean('reload', true) ?? true)) {
-      this.bridge.reload();
-    }
+    this.bridge.reload();
     const res: Record<string, Object> = {};
+    res['id'] = version;
     res['version'] = version;
     call.resolve(res);
   }
 
-  private async handleReset(call: PluginCall): Promise<void> {
-    if (this.bridge !== null) {
-      this.bridge.localServer.setServerBasePath('');
+  private async handleReload(call: PluginCall): Promise<void> {
+    if (this.store !== null && this.bridge !== null) {
+      const nextVersion: string = String(this.store.getSync(KEY_NEXT_VERSION, ''));
+      if (nextVersion.length > 0 && this.isValidVersionId(nextVersion)) {
+        const bundleDir: string = this.getBundleDir(nextVersion);
+        if (this.isSafeBundleSubpath(bundleDir) && fs.accessSync(`${bundleDir}/index.html`)) {
+          if (this.bridge.localServer.setServerBasePath(bundleDir)) {
+            this.activeVersion = nextVersion;
+            this.store.putSync(KEY_ACTIVE_VERSION, nextVersion);
+            this.store.putSync(KEY_BOOTING_VERSION, nextVersion);
+            this.store.putSync(KEY_NEXT_VERSION, '');
+            await this.store.flush();
+          }
+        }
+      }
     }
-    this.activeVersion = 'builtin';
+    if (this.bridge !== null) {
+      this.bridge.reload();
+    }
+    call.resolve();
+  }
+
+  private async handleReset(call: PluginCall): Promise<void> {
+    const shouldReload: boolean = call.getBoolean('reload', true) ?? true;
     if (this.store !== null) {
       this.store.putSync(KEY_ACTIVE_VERSION, 'builtin');
-      this.store.putSync(KEY_PENDING_CONFIRM, '');
+      this.store.putSync(KEY_NEXT_VERSION, '');
+      this.store.putSync(KEY_BOOTING_VERSION, '');
       await this.store.flush();
     }
-    if ((call.getBoolean('reload', true) ?? true) && this.bridge !== null) {
+    if (shouldReload && this.bridge !== null) {
+      this.bridge.localServer.setServerBasePath('');
+      this.activeVersion = 'builtin';
       this.bridge.reload();
     }
     call.resolve();
@@ -516,12 +725,16 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
   }
 
   private handleDelete(call: PluginCall): void {
-    const version: string = (call.getString('version', '') ?? '').trim();
+    const version: string = (call.getString('version') ?? call.getString('id') ?? '').trim();
     if (!this.isValidVersionId(version) || version === this.activeVersion) {
       call.reject('Cannot delete active or invalid bundle version', 'INVALID_VERSION');
       return;
     }
     const dir: string = this.getBundleDir(version);
+    if (!this.isSafeBundleSubpath(dir)) {
+      call.reject('Refused to delete path outside ota_bundles', 'INVALID_VERSION');
+      return;
+    }
     try {
       this.safeRemoveDir(dir);
       call.resolve();
@@ -532,11 +745,15 @@ export class LiveUpdatePlugin extends CapacitorPlugin {
 
   private async handleNotifyAppReady(call: PluginCall): Promise<void> {
     if (this.store !== null) {
-      this.store.putSync(KEY_PENDING_CONFIRM, '');
+      this.store.putSync(KEY_BOOTING_VERSION, '');
       await this.store.flush();
     }
+    const bundleInfo: Record<string, Object> = {};
+    bundleInfo['id'] = this.activeVersion;
+    bundleInfo['version'] = this.activeVersion;
     const res: Record<string, Object> = {};
     res['version'] = this.activeVersion;
+    res['bundle'] = bundleInfo;
     call.resolve(res);
   }
 }

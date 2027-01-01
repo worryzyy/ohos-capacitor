@@ -1,18 +1,32 @@
 export interface IsEnabledResult {
-  value: boolean;
+  enabled: boolean;
+  /** @deprecated Backwards-compatible alias for `enabled` */
+  value?: boolean;
+}
+
+export interface PrivacyScreenActionResult {
+  success: boolean;
 }
 
 export interface PrivacyScreenPlugin {
-  enable(): Promise<void>;
-  disable(): Promise<void>;
+  enable(): Promise<PrivacyScreenActionResult>;
+  disable(): Promise<PrivacyScreenActionResult>;
   isEnabled(): Promise<IsEnabledResult>;
 }
 
 class PrivacyScreenWeb implements PrivacyScreenPlugin {
   private enabled = false;
-  async enable(): Promise<void> { this.enabled = true; }
-  async disable(): Promise<void> { this.enabled = false; }
-  async isEnabled(): Promise<IsEnabledResult> { return { value: this.enabled }; }
+  async enable(): Promise<PrivacyScreenActionResult> {
+    this.enabled = true;
+    return { success: true };
+  }
+  async disable(): Promise<PrivacyScreenActionResult> {
+    this.enabled = false;
+    return { success: true };
+  }
+  async isEnabled(): Promise<IsEnabledResult> {
+    return { enabled: this.enabled, value: this.enabled };
+  }
 }
 
 function createProxy(): PrivacyScreenPlugin {

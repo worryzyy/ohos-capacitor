@@ -262,17 +262,71 @@ export class SecurityPolicy {
   }
 
   /**
-   * Validates that an absolute sandbox file path resides inside one of the allowed root directories.
+   * Normalizes a HarmonyOS/standard `file://` URI (including percent-encoded
+   * `file://<bundleName>/data/storage/...` returned by `@kit.CoreFileKit` `fileUri.getUriFromPath()`)
+   * to a decoded plain filesystem path `/data/storage/...`.
    */
-  static resolveAllowedSandboxPath(rawPath: string, allowedRoots: Array<string>): string | null {
+  static fileUriToPath(rawUriOrPath: string): string {
+    if (!rawUriOrPath || !rawUriOrPath.startsWith('file://')) {
+      return rawUriOrPath;
+    }
+    const afterScheme: string = rawUriOrPath.substring('file://'.length);
+    let extracted: string = afterScheme;
+    if (afterScheme.startsWith('/')) {
+      // Standard file:///path -> /path (collapse leading extra slashes to single /)
+      let idx: number = 0;
+      while (idx < afterScheme.length && afterScheme.charAt(idx) === '/') {
+        idx += 1;
+      }
+      extracted = '/' + afterScheme.substring(idx);
+    } else {
+      // HarmonyOS bundle-scoped URI: file://<bundleName>/data/storage/... -> /data/storage/...
+      const firstSlash: number = afterScheme.indexOf('/');
+      if (firstSlash >= 0) {
+        extracted = afterScheme.substring(firstSlash);
+      }
+    }
+    try {
+      return decodeURIComponent(extracted);
+    } catch {
+      return extracted;
+    }
+  }
+
+  /**
+   * Percent-encodes each path segment of a plain filesystem path for safe embedding in a URL pathname
+   * (handles Chinese characters, spaces, `%`, `#`, `?` without double-encoding slashes).
+   */
+  static encodePathForUrl(plainPath: string): string {
+    const normalized: string = plainPath.startsWith('/') ? plainPath : `/${plainPath}`;
+    const parts: Array<string> = normalized.split('/');
+    const encoded: Array<string> = [];
+    for (let i = 0; i < parts.length; i++) {
+      encoded.push(encodeURIComponent(parts[i]));
+    }
+    return encoded.join('/');
+  }
+
+  /**
+   * Validates that an absolute sandbox file path resides inside one of the allowed root directories.
+   * Set `decodeUri = false` when passing an already-decoded filesystem path (prevents double-decoding
+   * literal `%` characters in filenames such as `100% 测试.txt`).
+   */
+  static resolveAllowedSandboxPath(
+    rawPath: string,
+    allowedRoots: Array<string>,
+    decodeUri: boolean = true
+  ): string | null {
     if (!rawPath || rawPath.includes('\0') || rawPath.includes('\\')) {
       return null;
     }
     let decoded: string = rawPath;
-    try {
-      decoded = decodeURIComponent(rawPath);
-    } catch {
-      return null;
+    if (decodeUri) {
+      try {
+        decoded = decodeURIComponent(rawPath);
+      } catch {
+        return null;
+      }
     }
     if (decoded.includes('\0') || decoded.includes('\\')) {
       return null;

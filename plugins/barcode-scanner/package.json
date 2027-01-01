@@ -29,8 +29,7 @@
         }
       ],
       "replaces": [
-        "@capacitor/barcode-scanner",
-        "@capacitor-mlkit/barcode-scanning"
+        "@capacitor/barcode-scanner"
       ],
       "permissions": []
     }

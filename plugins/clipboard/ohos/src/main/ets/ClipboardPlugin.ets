@@ -1,3 +1,4 @@
+import { Permissions } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
@@ -10,6 +11,7 @@ import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacit
  * - `string` -> `pasteboard.MIMETYPE_TEXT_PLAIN`
  * - `url` -> `pasteboard.MIMETYPE_TEXT_URI`
  * - `image` -> `pasteboard.MIMETYPE_PIXELMAP` via `@kit.ImageKit`
+ * - Requests `ohos.permission.READ_PASTEBOARD` (API 12+ `system_basic` ACL permission) before reading
  */
 export class ClipboardPlugin extends CapacitorPlugin {
   private readonly base64: util.Base64Helper = new util.Base64Helper();
@@ -19,9 +21,17 @@ export class ClipboardPlugin extends CapacitorPlugin {
       name: 'Clipboard',
       methods: [
         { name: 'write', rtype: 'promise' },
-        { name: 'read', rtype: 'promise' }
+        { name: 'read', rtype: 'promise' },
+        { name: 'checkPermissions', rtype: 'promise' },
+        { name: 'requestPermissions', rtype: 'promise' }
       ]
     };
+  }
+
+  protected getPermissionAliases(): Map<string, Array<Permissions>> {
+    const map: Map<string, Array<Permissions>> = new Map<string, Array<Permissions>>();
+    map.set('read', ['ohos.permission.READ_PASTEBOARD']);
+    return map;
   }
 
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
@@ -85,6 +95,27 @@ export class ClipboardPlugin extends CapacitorPlugin {
   }
 
   private async handleRead(call: PluginCall): Promise<void> {
+    if (this.permissions !== null) {
+      let state: string = this.permissions.checkPermission('ohos.permission.READ_PASTEBOARD');
+      if (state !== 'granted') {
+        try {
+          const reqRes: Record<string, Object> = await this.permissions.requestAliases(
+            this.getPermissionAliases(),
+            ['read']
+          );
+          state = typeof reqRes['read'] === 'string' ? reqRes['read'] as string : 'denied';
+        } catch {
+          state = 'denied';
+        }
+      }
+      if (state !== 'granted') {
+        call.reject(
+          'Clipboard read requires ohos.permission.READ_PASTEBOARD (HarmonyOS API 12+ system_basic ACL permission).',
+          'PERMISSION_DENIED'
+        );
+        return;
+      }
+    }
     try {
       const sysBoard: pasteboard.SystemPasteboard = pasteboard.getSystemPasteboard();
       const hasData: boolean = await sysBoard.hasData();

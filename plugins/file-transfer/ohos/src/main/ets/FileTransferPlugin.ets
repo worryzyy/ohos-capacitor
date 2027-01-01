@@ -1,15 +1,20 @@
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const PROGRESS_THROTTLE_MS: number = 100;
+const MAX_TRANSFER_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
+const MAX_RAW_UPLOAD_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard for non-multipart in-memory body
+const DATA_END_GRACE_MS: number = 2000;
 
 /**
  * 1:1 Pure ArkTS `@ohos-capacitor/file-transfer` plugin (official `@capacitor/file-transfer` v8 parity).
- * - True streaming disk download via `http.requestInStream` + `on('dataReceive')` (zero large-file OOM)
+ * - True streaming disk download via `http.requestInStream` + `on('dataReceive')` + `on('dataEnd')` sync
  * - True `multipart/form-data` disk-backed upload via `multiFormDataList` (`filePath` + form `params`)
+ * - Proper `PATCH`/custom HTTP method support via `HttpRequestOptions.customMethod` (API 23+) with explicit error below API 23
+ * - Unified `SecurityPolicy.fileUriToPath` handling for HarmonyOS `file://<bundleName>/...` URIs
  * - Real throttled (100ms) `progress` events via `dataReceiveProgress` / `dataSendProgress`
- * - Official `OS-PLUG-FLTR-0004` .. `OS-PLUG-FLTR-0011` error codes + sandbox traversal protection
  */
 export class FileTransferPlugin extends CapacitorPlugin {
   getPluginHeader(): PluginHeader {
@@ -37,20 +42,13 @@ export class FileTransferPlugin extends CapacitorPlugin {
     if (ctx === null || rawPath.length === 0) {
       return null;
     }
-    let clean: string = rawPath;
-    if (clean.startsWith('file://')) {
-      clean = clean.slice('file://'.length);
+    const clean: string = SecurityPolicy.fileUriToPath(rawPath);
+    const candidate: string = clean.startsWith('/') ? clean : `${ctx.filesDir}/${clean}`;
+    const allowedRoots: Array<string> = [ctx.filesDir, ctx.cacheDir];
+    if (ctx.tempDir && ctx.tempDir.length > 0) {
+      allowedRoots.push(ctx.tempDir);
     }
-    const normalized: string = clean.startsWith('/') ? clean : `${ctx.filesDir}/${clean}`;
-    if (normalized.includes('..')) {
-      return null;
-    }
-    const inFiles: boolean = normalized === ctx.filesDir || normalized.startsWith(`${ctx.filesDir}/`);
-    const inCache: boolean = normalized === ctx.cacheDir || normalized.startsWith(`${ctx.cacheDir}/`);
-    if (!inFiles && !inCache) {
-      return null;
-    }
-    return normalized;
+    return SecurityPolicy.resolveAllowedSandboxPath(candidate, allowedRoots, false);
   }
 
   private ensureParentDir(filePath: string): void {
@@ -68,24 +66,35 @@ export class FileTransferPlugin extends CapacitorPlugin {
     }
   }
 
-  private mapMethod(raw: string, fallback: http.RequestMethod): http.RequestMethod {
-    const m: string = raw.toUpperCase();
-    if (m === 'GET') {
-      return http.RequestMethod.GET;
+  private mapMethodOrNull(raw: string): http.RequestMethod | null {
+    switch (raw.toUpperCase()) {
+      case 'GET': return http.RequestMethod.GET;
+      case 'POST': return http.RequestMethod.POST;
+      case 'PUT': return http.RequestMethod.PUT;
+      case 'DELETE': return http.RequestMethod.DELETE;
+      case 'HEAD': return http.RequestMethod.HEAD;
+      case 'OPTIONS': return http.RequestMethod.OPTIONS;
+      case 'TRACE': return http.RequestMethod.TRACE;
+      case 'CONNECT': return http.RequestMethod.CONNECT;
+      default: return null;
     }
-    if (m === 'POST') {
-      return http.RequestMethod.POST;
+  }
+
+  private applyMethodOption(
+    options: http.HttpRequestOptions,
+    methodStr: string
+  ): boolean {
+    const mapped: http.RequestMethod | null = this.mapMethodOrNull(methodStr);
+    if (mapped !== null) {
+      options.method = mapped;
+      return true;
     }
-    if (m === 'PUT') {
-      return http.RequestMethod.PUT;
+    if (deviceInfo.sdkApiVersion >= 23) {
+      options.method = http.RequestMethod.POST;
+      options.customMethod = methodStr;
+      return true;
     }
-    if (m === 'DELETE') {
-      return http.RequestMethod.DELETE;
-    }
-    if (m === 'HEAD') {
-      return http.RequestMethod.HEAD;
-    }
-    return fallback;
+    return false;
   }
 
   private appendQueryParams(baseUrl: string, paramsObj: Record<string, Object> | undefined, shouldEncode: boolean): string {
@@ -135,6 +144,28 @@ export class FileTransferPlugin extends CapacitorPlugin {
     return out;
   }
 
+  private readFileBounded(sourcePath: string, expectedSize: number): ArrayBuffer {
+    const buf: ArrayBuffer = new ArrayBuffer(expectedSize);
+    const outView: Uint8Array = new Uint8Array(buf);
+    const scratch: ArrayBuffer = new ArrayBuffer(Math.min(Math.max(expectedSize, 4096), 65536));
+    const f: fs.File = fs.openSync(sourcePath, fs.OpenMode.READ_ONLY);
+    try {
+      let offset: number = 0;
+      while (offset < expectedSize) {
+        const n: number = fs.readSync(f.fd, scratch);
+        if (n <= 0) {
+          break;
+        }
+        const copyLen: number = Math.min(n, expectedSize - offset);
+        outView.set(new Uint8Array(scratch, 0, copyLen), offset);
+        offset += copyLen;
+      }
+      return offset === expectedSize ? buf : buf.slice(0, offset);
+    } finally {
+      fs.closeSync(f);
+    }
+  }
+
   private async handleDownload(call: PluginCall): Promise<void> {
     const rawUrl: string = (call.getString('url', '') ?? '').trim();
     const rawPath: string = (call.getString('path', '') ?? '').trim();
@@ -156,20 +187,47 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const url: string = this.appendQueryParams(rawUrl, call.getObject('params'), shouldEncode);
     const headers: Record<string, string> = this.extractHeaders(call.getObject('headers'));
     const emitProgress: boolean = call.getBoolean('progress', false) ?? false;
-    const method: http.RequestMethod = this.mapMethod(call.getString('method', 'GET') ?? 'GET', http.RequestMethod.GET);
+    const methodStr: string = (call.getString('method', 'GET') ?? 'GET').toUpperCase();
+
+    const reqOptions: http.HttpRequestOptions = {
+      header: headers,
+      connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
+      readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
+      maxLimit: MAX_TRANSFER_LIMIT_BYTES
+    };
+    if (!this.applyMethodOption(reqOptions, methodStr)) {
+      call.reject(
+        `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+        'OS-PLUG-FLTR-0005'
+      );
+      return;
+    }
 
     this.ensureParentDir(targetPath);
     const tempPath: string = `${targetPath}.tmp_${Date.now()}`;
     const file: fs.File = fs.openSync(tempPath, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
     const req: http.HttpRequest = http.createHttp();
+    let fileClosed: boolean = false;
     let lastProgressTs: number = 0;
     let totalWritten: number = 0;
+    let dataEnded: boolean = false;
+    let resolveDataEnd: (() => void) | null = null;
+    const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
+      resolveDataEnd = resolve;
+    });
 
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (chunk.byteLength > 0) {
+        if (!fileClosed && chunk.byteLength > 0) {
           fs.writeSync(file.fd, chunk);
           totalWritten += chunk.byteLength;
+        }
+      });
+      req.on('dataEnd', () => {
+        dataEnded = true;
+        if (resolveDataEnd !== null) {
+          resolveDataEnd();
+          resolveDataEnd = null;
         }
       });
 
@@ -190,14 +248,21 @@ export class FileTransferPlugin extends CapacitorPlugin {
         });
       }
 
-      const statusCode: number = await req.requestInStream(url, {
-        method,
-        header: headers,
-        connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-        readTimeout: call.getInt('readTimeout', 60000) ?? 60000
-      });
+      const statusCode: number = await req.requestInStream(url, reqOptions);
+
+      if (!dataEnded) {
+        await Promise.race([
+          dataEndPromise,
+          new Promise<void>((resolve: () => void) => {
+            setTimeout(() => {
+              resolve();
+            }, DATA_END_GRACE_MS);
+          })
+        ]);
+      }
 
       fs.closeSync(file);
+      fileClosed = true;
 
       if (statusCode === 304) {
         try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
@@ -224,7 +289,14 @@ export class FileTransferPlugin extends CapacitorPlugin {
       out['bytes'] = totalWritten;
       call.resolve(out);
     } catch (err) {
-      try { fs.closeSync(file); } catch { /* ignore */ }
+      if (!fileClosed) {
+        try {
+          fs.closeSync(file);
+          fileClosed = true;
+        } catch {
+          // ignore
+        }
+      }
       try {
         if (fs.accessSync(tempPath)) {
           fs.unlinkSync(tempPath);
@@ -236,6 +308,7 @@ export class FileTransferPlugin extends CapacitorPlugin {
       call.reject(String(err), 'OS-PLUG-FLTR-0008');
     } finally {
       req.off('dataReceive');
+      req.off('dataEnd');
       req.off('dataReceiveProgress');
       req.destroy();
     }
@@ -276,10 +349,25 @@ export class FileTransferPlugin extends CapacitorPlugin {
     const fileKey: string = call.getString('fileKey', 'file') ?? 'file';
     const mimeType: string = call.getString('mimeType', 'application/octet-stream') ?? 'application/octet-stream';
     const methodStr: string = (call.getString('method', 'POST') ?? 'POST').toUpperCase();
-    const method: http.RequestMethod = this.mapMethod(methodStr, http.RequestMethod.POST);
     const paramsObj: Record<string, Object> | undefined = call.getObject('params');
     const shouldEncode: boolean = call.getBoolean('shouldEncodeUrlParams', true) ?? true;
-    const useMultipart: boolean = !hasExplicitContentType && (methodStr === 'POST' || methodStr === 'PUT');
+    const useMultipart: boolean = !hasExplicitContentType &&
+      (methodStr === 'POST' || methodStr === 'PUT' || methodStr === 'PATCH');
+
+    const reqOptions: http.HttpRequestOptions = {
+      header: headers,
+      expectDataType: http.HttpDataType.STRING,
+      connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
+      readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
+      maxLimit: MAX_TRANSFER_LIMIT_BYTES
+    };
+    if (!this.applyMethodOption(reqOptions, methodStr)) {
+      call.reject(
+        `HTTP method "${methodStr}" requires HarmonyOS API 23+ (current API ${deviceInfo.sdkApiVersion})`,
+        'OS-PLUG-FLTR-0005'
+      );
+      return;
+    }
 
     const req: http.HttpRequest = http.createHttp();
     let lastProgressTs: number = 0;
@@ -333,34 +421,22 @@ export class FileTransferPlugin extends CapacitorPlugin {
           filePath: sourcePath,
           remoteFileName
         });
+        reqOptions.multiFormDataList = formList;
         const targetUrl: string = chunkedMode
           ? this.appendQueryParams(rawUrl, paramsObj, shouldEncode)
           : rawUrl;
-        resp = await req.request(targetUrl, {
-          method,
-          header: headers,
-          multiFormDataList: formList,
-          expectDataType: http.HttpDataType.STRING,
-          connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-          readTimeout: call.getInt('readTimeout', 60000) ?? 60000
-        });
+        resp = await req.request(targetUrl, reqOptions);
       } else {
-        const buf: ArrayBuffer = new ArrayBuffer(stat.size);
-        const f: fs.File = fs.openSync(sourcePath, fs.OpenMode.READ_ONLY);
-        try {
-          fs.readSync(f.fd, buf);
-        } finally {
-          fs.closeSync(f);
+        if (stat.size > MAX_RAW_UPLOAD_BYTES) {
+          call.reject(
+            `Raw binary upload exceeds ${MAX_RAW_UPLOAD_BYTES} byte in-memory limit (${stat.size} bytes). Omit explicit Content-Type to use disk-backed multipart streaming upload.`,
+            'OS-PLUG-FLTR-0008'
+          );
+          return;
         }
+        reqOptions.extraData = this.readFileBounded(sourcePath, stat.size);
         const targetUrl: string = this.appendQueryParams(rawUrl, paramsObj, shouldEncode);
-        resp = await req.request(targetUrl, {
-          method,
-          header: headers,
-          extraData: buf,
-          expectDataType: http.HttpDataType.STRING,
-          connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-          readTimeout: call.getInt('readTimeout', 60000) ?? 60000
-        });
+        resp = await req.request(targetUrl, reqOptions);
       }
 
       if (resp.responseCode < 200 || resp.responseCode >= 300) {

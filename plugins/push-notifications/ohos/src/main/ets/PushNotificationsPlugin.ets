@@ -1,6 +1,6 @@
-import { common, Want } from '@kit.AbilityKit';
+import { common, UIAbility, Want } from '@kit.AbilityKit';
 import { notificationManager } from '@kit.NotificationKit';
-import { pushService } from '@kit.PushKit';
+import { pushCommon, pushService } from '@kit.PushKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
 
 interface DeliveredPushInput {
@@ -12,10 +12,12 @@ interface DeliveredPushInput {
  * - Full official method set (`register`, `unregister`, `getDeliveredNotifications`, `removeDeliveredNotifications`,
  *   `removeAllDeliveredNotifications`, `createChannel`, `deleteChannel`, `listChannels`, `checkPermissions`, `requestPermissions`)
  * - All 4 official events: `registration`, `registrationError`, `pushNotificationReceived`, `pushNotificationActionPerformed`
- * - Listens for launch/new-want push click payloads (`handleOnNewWant`)
+ * - Binds `pushService.receiveMessage('DEFAULT', ability, ...)` in `load()` to emit `pushNotificationReceived`
+ * - Listens for cold-start launch Want and `handleOnNewWant` push click payloads
  */
 export class PushNotificationsPlugin extends CapacitorPlugin {
   private readonly channelsMap: Map<string, Record<string, Object>> = new Map<string, Record<string, Object>>();
+  private messageReceiverBound: boolean = false;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -40,6 +42,74 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     if (launchWant !== null) {
       this.inspectPushWant(launchWant);
     }
+    this.bindReceiveMessage();
+  }
+
+  private bindReceiveMessage(): void {
+    if (this.messageReceiverBound || this.bridge === null) {
+      return;
+    }
+    const ability: UIAbility | null = this.bridge.getAbility();
+    if (ability === null) {
+      return;
+    }
+    try {
+      pushService.receiveMessage('DEFAULT', ability, (payload: pushCommon.PushPayload) => {
+        this.handleIncomingPushPayload(payload);
+      });
+      this.messageReceiverBound = true;
+    } catch (err) {
+      Logger.warn('PushNotificationsPlugin', `pushService.receiveMessage('DEFAULT') bind warning: ${String(err)}`);
+    }
+  }
+
+  private handleIncomingPushPayload(payload: pushCommon.PushPayload): void {
+    const notif: Record<string, Object> = {};
+    let title: string = '';
+    let body: string = '';
+    let msgId: string = String(Date.now());
+    let dataObj: Record<string, Object> = {};
+
+    const rawData: string = typeof payload?.data === 'string' ? payload.data : '';
+    if (rawData.length > 0) {
+      try {
+        const parsed: Record<string, Object> = JSON.parse(rawData) as Record<string, Object>;
+        if (parsed && typeof parsed === 'object') {
+          dataObj = parsed;
+          const nestedNotif: Record<string, Object> | undefined =
+            parsed['notification'] as Record<string, Object> | undefined;
+          if (nestedNotif && typeof nestedNotif === 'object') {
+            if (typeof nestedNotif['title'] === 'string') {
+              title = nestedNotif['title'] as string;
+            }
+            if (typeof nestedNotif['body'] === 'string') {
+              body = nestedNotif['body'] as string;
+            }
+            if (nestedNotif['notifyId'] !== undefined) {
+              msgId = String(nestedNotif['notifyId']);
+            }
+          }
+          if (title.length === 0 && typeof parsed['title'] === 'string') {
+            title = parsed['title'] as string;
+          }
+          if (body.length === 0 && typeof parsed['body'] === 'string') {
+            body = parsed['body'] as string;
+          }
+          if (typeof parsed['msgId'] === 'string') {
+            msgId = parsed['msgId'] as string;
+          }
+        }
+      } catch {
+        dataObj['raw'] = rawData;
+      }
+    }
+    dataObj['pushType'] = typeof payload?.type === 'string' ? payload.type : 'DEFAULT';
+
+    notif['id'] = msgId;
+    notif['title'] = title;
+    notif['body'] = body;
+    notif['data'] = dataObj;
+    this.notifyListeners('pushNotificationReceived', notif, true);
   }
 
   handleOnNewWant(want: Want): void {

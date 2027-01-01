@@ -1,5 +1,6 @@
 import { util } from '@kit.ArkTS';
 import { webview } from '@kit.ArkWeb';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { http } from '@kit.NetworkKit';
 import { PluginHeader } from '../bridge/BridgeProtocol';
 import { PluginCall } from '../bridge/PluginCall';
@@ -8,6 +9,7 @@ import { ParsedUrl, SecurityPolicy } from '../core/SecurityPolicy';
 import { CapacitorPlugin } from '../plugin/CapacitorPlugin';
 
 const DEFAULT_TIMEOUT_MS: number = 60000;
+const DEFAULT_MAX_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides HarmonyOS 5 MB default)
 
 /**
  * Built-in Capacitor 8 `CapacitorHttp` plugin backed by `@kit.NetworkKit` (`http`).
@@ -119,14 +121,28 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     const expectBinary: boolean = responseType === 'arraybuffer' || responseType === 'blob';
     const connectTimeout: number = call.getInt('connectTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
     const readTimeout: number = call.getInt('readTimeout', DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;
+    const maxLimit: number = call.getInt('maxLimit', DEFAULT_MAX_LIMIT_BYTES) ?? DEFAULT_MAX_LIMIT_BYTES;
 
+    const mappedMethod: http.RequestMethod | null = CapacitorHttpPlugin.mapMethodOrNull(methodStr);
     const requestOptions: http.HttpRequestOptions = {
-      method: CapacitorHttpPlugin.mapMethod(methodStr),
+      method: mappedMethod ?? http.RequestMethod.POST,
       header: headers,
       connectTimeout,
       readTimeout,
+      maxLimit,
       expectDataType: expectBinary ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING
     };
+    if (mappedMethod === null) {
+      if (deviceInfo.sdkApiVersion >= 23) {
+        requestOptions.customMethod = methodStr;
+      } else {
+        call.reject(
+          `HTTP method "${methodStr}" is not supported on HarmonyOS API ${deviceInfo.sdkApiVersion} (requires API 23+ for HttpRequestOptions.customMethod)`,
+          'UNSUPPORTED_METHOD'
+        );
+        return;
+      }
+    }
 
     const callData: Record<string, Object> = call.getData();
     const dataType: string = (call.getString('dataType', '') ?? '').toLowerCase();
@@ -245,8 +261,9 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
     return false;
   }
 
-  static mapMethod(method: string): http.RequestMethod {
-    switch (method) {
+  static mapMethodOrNull(method: string): http.RequestMethod | null {
+    switch (method.toUpperCase()) {
+      case 'GET': return http.RequestMethod.GET;
       case 'POST': return http.RequestMethod.POST;
       case 'PUT': return http.RequestMethod.PUT;
       case 'DELETE': return http.RequestMethod.DELETE;
@@ -254,8 +271,12 @@ export class CapacitorHttpPlugin extends CapacitorPlugin {
       case 'OPTIONS': return http.RequestMethod.OPTIONS;
       case 'TRACE': return http.RequestMethod.TRACE;
       case 'CONNECT': return http.RequestMethod.CONNECT;
-      default: return http.RequestMethod.GET;
+      default: return null;
     }
+  }
+
+  static mapMethod(method: string): http.RequestMethod {
+    return CapacitorHttpPlugin.mapMethodOrNull(method) ?? http.RequestMethod.GET;
   }
 
   /**

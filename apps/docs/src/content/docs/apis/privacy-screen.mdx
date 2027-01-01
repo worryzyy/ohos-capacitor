@@ -26,8 +26,8 @@ npx ohos-cap sync
 
 | 方法 | 签名 | 说明 |
 | :--- | :--- | :--- |
-| `enable` | `enable(): Promise<void>` | 调用原生 enable 方法 |
-| `disable` | `disable(): Promise<void>` | 调用原生 disable 方法 |
+| `enable` | `enable(): Promise<PrivacyScreenActionResult>` | 调用原生 enable 方法 |
+| `disable` | `disable(): Promise<PrivacyScreenActionResult>` | 调用原生 disable 方法 |
 | `isEnabled` | `isEnabled(): Promise<IsEnabledResult>` | 调用原生 isEnabled 方法 |
 
 ## 参数与返回类型（Options / Props / Results）
@@ -36,19 +36,32 @@ npx ohos-cap sync
 
 | 属性名 | 类型 | 必填 | 说明 |
 | :--- | :--- | :---: | :--- |
-| `value` | `boolean` | 是 | 返回值或写入内容 |
+| `enabled` | `boolean` | 是 | 是否启用 |
+| `value` | `boolean` | 否 | @deprecated Backwards-compatible alias for `enabled` |
+
+### `PrivacyScreenActionResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `success` | `boolean` | 是 | 配置或返回字段 |
 
 
 ## TypeScript 类型声明
 
 ```ts
 export interface IsEnabledResult {
-  value: boolean;
+  enabled: boolean;
+  /** @deprecated Backwards-compatible alias for `enabled` */
+  value?: boolean;
+}
+
+export interface PrivacyScreenActionResult {
+  success: boolean;
 }
 
 export interface PrivacyScreenPlugin {
-  enable(): Promise<void>;
-  disable(): Promise<void>;
+  enable(): Promise<PrivacyScreenActionResult>;
+  disable(): Promise<PrivacyScreenActionResult>;
   isEnabled(): Promise<IsEnabledResult>;
 }
 ```

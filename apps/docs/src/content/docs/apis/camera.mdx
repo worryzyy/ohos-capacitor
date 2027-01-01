@@ -27,6 +27,12 @@ npx ohos-cap sync
 | 方法 | 签名 | 说明 |
 | :--- | :--- | :--- |
 | `getPhoto` | `getPhoto(options: ImageOptions): Promise<Photo>` | Prompt the user to pick a photo from an album, or take a new photo with the camera. |
+| `takePhoto` | `takePhoto(options?: TakePhotoOptions): Promise<MediaResult>` | Capture a photo directly using the device camera (`@capacitor/camera` v8.1+). |
+| `chooseFromGallery` | `chooseFromGallery(options?: ChooseFromGalleryOptions): Promise<MediaResults>` | Choose photos and/or videos directly from the gallery (`@capacitor/camera` v8.1+). |
+| `recordVideo` | `recordVideo(options?: RecordVideoOptions): Promise<MediaResult>` | Record a video using the device camera (`@capacitor/camera` v8.1+). |
+| `playVideo` | `playVideo(options: { uri: string }): Promise<void>` | Play a video file via the native video player (`@capacitor/camera` v8.1+). |
+| `editPhoto` | `editPhoto(options: { inputImage: string }): Promise<MediaResult>` | Edit a base64 image (unimplemented natively on HarmonyOS). |
+| `editURIPhoto` | `editURIPhoto(options: { uri: string }): Promise<MediaResult>` | Edit an image at URI (unimplemented natively on HarmonyOS). |
 | `pickImages` | `pickImages(options?: GalleryImageOptions): Promise<GalleryPhotos>` | Allows the user to pick multiple pictures from the photo gallery. |
 | `pickLimitedLibraryPhotos` | `pickLimitedLibraryPhotos(): Promise<GalleryPhotos>` | Return images from the limited library (iOS 14+ compatibility; delegates to pickImages on HarmonyOS). |
 | `getLimitedLibraryPhotos` | `getLimitedLibraryPhotos(): Promise<GalleryPhotos>` | Return already selected limited library photos (returns empty array on HarmonyOS). |
@@ -105,6 +111,63 @@ npx ohos-cap sync
 | :--- | :--- | :---: | :--- |
 | `camera` | `CameraPermissionState \| string` | 是 | 配置或返回字段 |
 | `photos` | `CameraPermissionState \| string` | 是 | 配置或返回字段 |
+
+### `TakePhotoOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `quality` | `number` | 否 | 配置或返回字段 |
+| `allowEditing` | `boolean` | 否 | 配置或返回字段 |
+| `correctOrientation` | `boolean` | 否 | 配置或返回字段 |
+| `targetWidth` | `number` | 否 | 配置或返回字段 |
+| `targetHeight` | `number` | 否 | 配置或返回字段 |
+| `width` | `number` | 否 | 窗口宽度（px / vp） |
+| `height` | `number` | 否 | 窗口高度（px / vp） |
+| `direction` | `CameraDirection \| string` | 否 | 配置或返回字段 |
+| `saveToGallery` | `boolean` | 否 | 配置或返回字段 |
+| `resultType` | `CameraResultType \| string` | 否 | 配置或返回字段 |
+| `includeMetadata` | `boolean` | 否 | 配置或返回字段 |
+
+### `ChooseFromGalleryOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `quality` | `number` | 否 | 配置或返回字段 |
+| `allowMultipleSelection` | `boolean` | 否 | 配置或返回字段 |
+| `mediaType` | `"PHOTO" \| "VIDEO" \| "ALL" \| string` | 否 | 配置或返回字段 |
+| `limit` | `number` | 否 | 配置或返回字段 |
+| `targetWidth` | `number` | 否 | 配置或返回字段 |
+| `targetHeight` | `number` | 否 | 配置或返回字段 |
+| `includeMetadata` | `boolean` | 否 | 配置或返回字段 |
+
+### `RecordVideoOptions`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `maximumDuration` | `number` | 否 | 配置或返回字段 |
+| `direction` | `CameraDirection \| string` | 否 | 配置或返回字段 |
+| `saveToGallery` | `boolean` | 否 | 配置或返回字段 |
+| `includeMetadata` | `boolean` | 否 | 配置或返回字段 |
+
+### `MediaResult`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `uri` | `string` | 是 | 配置或返回字段 |
+| `path` | `string` | 否 | 沙箱内文件路径 |
+| `webPath` | `string` | 否 | 配置或返回字段 |
+| `format` | `string` | 是 | 识别到的条码格式 |
+| `saved` | `boolean` | 否 | 配置或返回字段 |
+| `mediaType` | `"image" \| "video"` | 否 | 配置或返回字段 |
+| `base64String` | `string` | 否 | 配置或返回字段 |
+| `dataUrl` | `string` | 否 | 配置或返回字段 |
+
+### `MediaResults`
+
+| 属性名 | 类型 | 必填 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `results` | `MediaResult[]` | 是 | 配置或返回字段 |
+| `photos` | `MediaResult[]` | 否 | 配置或返回字段 |
 
 ## 枚举常量（Enums）
 
@@ -233,9 +296,68 @@ export interface CameraPermissionStatus {
   photos: CameraPermissionState | string;
 }
 
+export interface TakePhotoOptions {
+  quality?: number;
+  allowEditing?: boolean;
+  correctOrientation?: boolean;
+  targetWidth?: number;
+  targetHeight?: number;
+  width?: number;
+  height?: number;
+  direction?: CameraDirection | string;
+  saveToGallery?: boolean;
+  resultType?: CameraResultType | string;
+  includeMetadata?: boolean;
+}
+
+export interface ChooseFromGalleryOptions {
+  quality?: number;
+  allowMultipleSelection?: boolean;
+  mediaType?: "PHOTO" | "VIDEO" | "ALL" | string;
+  limit?: number;
+  targetWidth?: number;
+  targetHeight?: number;
+  includeMetadata?: boolean;
+}
+
+export interface RecordVideoOptions {
+  maximumDuration?: number;
+  direction?: CameraDirection | string;
+  saveToGallery?: boolean;
+  includeMetadata?: boolean;
+}
+
+export interface MediaResult {
+  uri: string;
+  path?: string;
+  webPath?: string;
+  format: string;
+  saved?: boolean;
+  mediaType?: "image" | "video";
+  base64String?: string;
+  dataUrl?: string;
+}
+
+export interface MediaResults {
+  results: MediaResult[];
+  photos?: MediaResult[];
+}
+
 export interface CameraPlugin {
   /** Prompt the user to pick a photo from an album, or take a new photo with the camera. */
   getPhoto(options: ImageOptions): Promise<Photo>;
+  /** Capture a photo directly using the device camera (`@capacitor/camera` v8.1+). */
+  takePhoto(options?: TakePhotoOptions): Promise<MediaResult>;
+  /** Choose photos and/or videos directly from the gallery (`@capacitor/camera` v8.1+). */
+  chooseFromGallery(options?: ChooseFromGalleryOptions): Promise<MediaResults>;
+  /** Record a video using the device camera (`@capacitor/camera` v8.1+). */
+  recordVideo(options?: RecordVideoOptions): Promise<MediaResult>;
+  /** Play a video file via the native video player (`@capacitor/camera` v8.1+). */
+  playVideo(options: { uri: string }): Promise<void>;
+  /** Edit a base64 image (unimplemented natively on HarmonyOS). */
+  editPhoto(options: { inputImage: string }): Promise<MediaResult>;
+  /** Edit an image at URI (unimplemented natively on HarmonyOS). */
+  editURIPhoto(options: { uri: string }): Promise<MediaResult>;
   /** Allows the user to pick multiple pictures from the photo gallery. */
   pickImages(options?: GalleryImageOptions): Promise<GalleryPhotos>;
   /** Return images from the limited library (iOS 14+ compatibility; delegates to pickImages on HarmonyOS). */

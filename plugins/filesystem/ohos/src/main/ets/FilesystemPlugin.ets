@@ -1,9 +1,11 @@
 import { util } from '@kit.ArkTS';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
-import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
+import { CapacitorPlugin, Logger, PluginCall, PluginHeader, SecurityPolicy } from '@ohos-capacitor/runtime';
 
 const MAX_READ_BYTES: number = 32 * 1024 * 1024; // 32 MB OOM guard
+const MAX_DOWNLOAD_LIMIT_BYTES: number = 100 * 1024 * 1024; // 100 MB (overrides 5 MB OS default)
+const DATA_END_GRACE_MS: number = 2000;
 
 /**
  * Pure ArkTS `@ohos-capacitor/filesystem` plugin (drop-in replacement for `@capacitor/filesystem`).
@@ -240,7 +242,7 @@ export class FilesystemPlugin extends CapacitorPlugin {
       return full;
     }
 
-    const stripped: string = rawPath.startsWith('file://') ? rawPath.slice('file://'.length) : rawPath;
+    const stripped: string = SecurityPolicy.fileUriToPath(rawPath);
     if (!stripped.startsWith('/')) {
       const ctx = this.getContext();
       if (ctx === null) {
@@ -662,10 +664,23 @@ export class FilesystemPlugin extends CapacitorPlugin {
       fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC
     );
     const req: http.HttpRequest = http.createHttp();
+    let fileClosed: boolean = false;
+    let dataEnded: boolean = false;
+    let resolveDataEnd: (() => void) | null = null;
+    const dataEndPromise: Promise<void> = new Promise<void>((resolve: () => void) => {
+      resolveDataEnd = resolve;
+    });
     try {
       req.on('dataReceive', (chunk: ArrayBuffer) => {
-        if (chunk.byteLength > 0) {
+        if (!fileClosed && chunk.byteLength > 0) {
           fileIo.writeSync(file.fd, chunk);
+        }
+      });
+      req.on('dataEnd', () => {
+        dataEnded = true;
+        if (resolveDataEnd !== null) {
+          resolveDataEnd();
+          resolveDataEnd = null;
         }
       });
       if (emitProgress) {
@@ -681,9 +696,21 @@ export class FilesystemPlugin extends CapacitorPlugin {
         method: http.RequestMethod.GET,
         header: headers,
         connectTimeout: call.getInt('connectTimeout', 60000) ?? 60000,
-        readTimeout: call.getInt('readTimeout', 60000) ?? 60000
+        readTimeout: call.getInt('readTimeout', 60000) ?? 60000,
+        maxLimit: MAX_DOWNLOAD_LIMIT_BYTES
       });
+      if (!dataEnded) {
+        await Promise.race([
+          dataEndPromise,
+          new Promise<void>((resolve: () => void) => {
+            setTimeout(() => {
+              resolve();
+            }, DATA_END_GRACE_MS);
+          })
+        ]);
+      }
       fileIo.closeSync(file);
+      fileClosed = true;
       if (statusCode < 200 || statusCode >= 300) {
         try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
         call.reject(`Download failed with HTTP ${statusCode}`, 'DOWNLOAD_ERROR');
@@ -701,11 +728,19 @@ export class FilesystemPlugin extends CapacitorPlugin {
       out['path'] = target;
       call.resolve(out);
     } catch (err) {
-      try { fileIo.closeSync(file); } catch { /* ignore */ }
+      if (!fileClosed) {
+        try {
+          fileIo.closeSync(file);
+          fileClosed = true;
+        } catch {
+          // ignore
+        }
+      }
       try { fileIo.unlinkSync(tempPath); } catch { /* ignore */ }
       call.reject(String(err), 'DOWNLOAD_ERROR');
     } finally {
       req.off('dataReceive');
+      req.off('dataEnd');
       req.off('dataReceiveProgress');
       req.destroy();
     }

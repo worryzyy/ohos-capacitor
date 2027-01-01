@@ -1,4 +1,5 @@
 import { common, Want, wantAgent, WantAgent } from '@kit.AbilityKit';
+import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { CapacitorPlugin, Logger, PluginCall, PluginHeader } from '@ohos-capacitor/runtime';
@@ -50,9 +51,11 @@ interface StoredPendingEntry {
   title: string;
   body: string;
   reminderId: number;
-  timerHandle: number;
   extra?: Record<string, Object>;
 }
+
+const PREF_STORE_NAME: string = 'ohos_cap_local_notifications';
+const KEY_PENDING_ENTRIES: string = 'pending_entries';
 
 /**
  * 1:1 Pure ArkTS `@ohos-capacitor/local-notifications` plugin (official `@capacitor/local-notifications` v8.3 parity).
@@ -60,13 +63,16 @@ interface StoredPendingEntry {
  *   `areEnabled`, `getDeliveredNotifications`, `removeDeliveredNotifications`, `removeDeliveredNotificationsById`,
  *   `removeAllDeliveredNotifications`, `getByIds`, `getAll`, `createChannel`, `deleteChannel`, `listChannels`,
  *   `checkPermissions`, `requestPermissions`, `checkExactNotificationSetting`, `changeExactNotificationSetting`)
- * - Scheduled delivery via HarmonyOS `@kit.BackgroundTasksKit` `reminderAgentManager` with in-process timer fallback
- * - Tap-to-launch `WantAgent` forwarding `localNotificationActionPerformed` on `handleOnNewWant`
+ * - OS-backed scheduled & repeating reminders via `@kit.BackgroundTasksKit` `reminderAgentManager`
+ *   (requires `ohos.permission.PUBLISH_AGENT_REMINDER`; fails explicitly rather than silently dropping to in-process timers)
+ * - Persistent pending-reminder registry across app restarts (`@kit.ArkData` `preferences`)
+ * - Full `WantAgent` click forwarding for both immediate notifications and scheduled reminders, including cold start
  */
 export class LocalNotificationsPlugin extends CapacitorPlugin {
   private readonly pendingMap: Map<number, StoredPendingEntry> = new Map<number, StoredPendingEntry>();
   private readonly channelsMap: Map<string, Record<string, Object>> = new Map<string, Record<string, Object>>();
   private readonly actionTypesMap: Map<string, Array<LocalActionItem>> = new Map<string, Array<LocalActionItem>>();
+  private store: preferences.Preferences | null = null;
 
   getPluginHeader(): PluginHeader {
     return {
@@ -96,6 +102,69 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     };
   }
 
+  protected load(): void {
+    const ctx = this.getContext();
+    if (ctx !== null) {
+      try {
+        this.store = preferences.getPreferencesSync(ctx, { name: PREF_STORE_NAME });
+        this.restorePendingFromStore();
+      } catch (err) {
+        Logger.warn('LocalNotificationsPlugin', `Failed to init preferences store: ${String(err)}`);
+      }
+    }
+    const launchWant: Want | null = this.bridge !== null ? this.bridge.getLaunchWant() : null;
+    if (launchWant !== null) {
+      this.handleOnNewWant(launchWant);
+    }
+  }
+
+  private restorePendingFromStore(): void {
+    if (this.store === null) {
+      return;
+    }
+    try {
+      const raw: string = String(this.store.getSync(KEY_PENDING_ENTRIES, '[]'));
+      const parsed: Array<StoredPendingEntry> = JSON.parse(raw) as Array<StoredPendingEntry>;
+      if (Array.isArray(parsed)) {
+        for (let i = 0; i < parsed.length; i++) {
+          const entry: StoredPendingEntry = parsed[i];
+          if (entry && typeof entry.id === 'number') {
+            this.pendingMap.set(entry.id, entry);
+          }
+        }
+      }
+    } catch (err) {
+      Logger.warn('LocalNotificationsPlugin', `Failed to parse persisted pending notifications: ${String(err)}`);
+    }
+    // Reconcile against OS valid reminders if store has entries
+    if (this.pendingMap.size > 0) {
+      reminderAgentManager.getValidReminders().then((valid: Array<reminderAgentManager.ReminderRequest>) => {
+        if (valid.length === 0 && this.pendingMap.size > 0) {
+          this.pendingMap.clear();
+          this.persistPendingToStore();
+        }
+      }).catch(() => {
+        // Keep persisted entries if system query is unavailable
+      });
+    }
+  }
+
+  private persistPendingToStore(): void {
+    if (this.store === null) {
+      return;
+    }
+    try {
+      const list: Array<StoredPendingEntry> = [];
+      this.pendingMap.forEach((entry: StoredPendingEntry) => {
+        list.push(entry);
+      });
+      this.store.putSync(KEY_PENDING_ENTRIES, JSON.stringify(list));
+      this.store.flushSync();
+    } catch (err) {
+      Logger.warn('LocalNotificationsPlugin', `Failed to persist pending notifications: ${String(err)}`);
+    }
+  }
+
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
     if (methodName === 'schedule' || methodName === 'update') {
       return this.handleSchedule(call, methodName === 'update');
@@ -117,17 +186,20 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       call.resolve();
       return;
     }
-    if (methodName === 'cancel' || methodName === 'removeDeliveredNotifications') {
-      return this.handleCancel(call);
+    if (methodName === 'cancel') {
+      return this.handleCancelPending(call);
+    }
+    if (methodName === 'removeDeliveredNotifications') {
+      return this.handleRemoveDelivered(call);
     }
     if (methodName === 'removeDeliveredNotificationsById') {
       return this.handleRemoveByIds(call);
     }
     if (methodName === 'cancelAll') {
-      return this.handleCancelAll(call, true);
+      return this.handleCancelAllPending(call);
     }
     if (methodName === 'removeAllDeliveredNotifications') {
-      return this.handleCancelAll(call, false);
+      return this.handleRemoveAllDelivered(call);
     }
     if (methodName === 'areEnabled') {
       return this.handleAreEnabled(call);
@@ -190,6 +262,23 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     ev['actionId'] = actionId;
     ev['notification'] = notifPayload;
     this.notifyListeners('localNotificationActionPerformed', ev, true);
+  }
+
+  private buildReminderWantAgent(id: number, title: string, body: string): reminderAgentManager.WantAgent | undefined {
+    const uiCtx: common.UIAbilityContext | null = this.getUIAbilityContext();
+    if (uiCtx === null) {
+      return undefined;
+    }
+    const params: Record<string, Object> = {};
+    params['__ohos_cap_local_notif_id'] = id;
+    params['__ohos_cap_local_notif_title'] = title;
+    params['__ohos_cap_local_notif_body'] = body;
+    params['__ohos_cap_local_notif_action'] = 'tap';
+    return {
+      pkgName: uiCtx.abilityInfo.bundleName,
+      abilityName: uiCtx.abilityInfo.name,
+      parameters: params
+    };
   }
 
   private async buildTapWantAgent(
@@ -286,6 +375,28 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     this.notifyListeners('localNotificationReceived', ev);
   }
 
+  /**
+   * Converts Capacitor weekday (1 = Sunday, 2 = Monday, ..., 7 = Saturday)
+   * to HarmonyOS ReminderRequestCalendar `daysOfWeek` (1 = Monday, ..., 7 = Sunday).
+   */
+  static capacitorWeekdayToOhos(capWeekday: number): number {
+    const normalized: number = Math.trunc(capWeekday);
+    if (normalized === 1) {
+      return 7; // Sunday
+    }
+    if (normalized >= 2 && normalized <= 7) {
+      return normalized - 1; // Monday(2)->1 .. Saturday(7)->6
+    }
+    return 1;
+  }
+
+  /**
+   * Converts JS Date.getDay() (0 = Sunday .. 6 = Saturday) to HarmonyOS daysOfWeek (1 = Monday .. 7 = Sunday).
+   */
+  static jsDayToOhos(jsDay: number): number {
+    return jsDay === 0 ? 7 : jsDay;
+  }
+
   private computeEveryIntervalMs(every: string | undefined): number {
     if (every === undefined) {
       return 0;
@@ -296,43 +407,143 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     if (e === 'hour') return 3600 * 1000;
     if (e === 'day') return 24 * 3600 * 1000;
     if (e === 'week') return 7 * 24 * 3600 * 1000;
+    if (e === 'two-weeks') return 14 * 24 * 3600 * 1000;
     if (e === 'month') return 30 * 24 * 3600 * 1000;
     if (e === 'year') return 365 * 24 * 3600 * 1000;
     return 0;
   }
 
-  private computeDelayMs(schedule: LocalScheduleInput | undefined): number {
-    if (schedule === undefined) {
-      return 0;
+  private computeNextOnDate(on: LocalScheduleOnInput): Date {
+    const now: Date = new Date();
+    const target: Date = new Date(
+      on.year ?? now.getFullYear(),
+      on.month !== undefined ? on.month - 1 : now.getMonth(),
+      on.day ?? now.getDate(),
+      on.hour ?? now.getHours(),
+      on.minute ?? now.getMinutes(),
+      on.second ?? 0,
+      0
+    );
+
+    if (on.weekday !== undefined && on.weekday >= 1 && on.weekday <= 7) {
+      const wantedJsDay: number = Math.trunc(on.weekday) - 1; // Capacitor 1=Sun -> JS 0=Sun
+      for (let step = 0; step < 8; step++) {
+        if (target.getDay() === wantedJsDay && target.getTime() > now.getTime()) {
+          break;
+        }
+        target.setDate(target.getDate() + 1);
+      }
+      return target;
     }
+
+    if (target.getTime() <= now.getTime()) {
+      if (on.month !== undefined) {
+        target.setFullYear(target.getFullYear() + 1);
+      } else if (on.day !== undefined) {
+        target.setMonth(target.getMonth() + 1);
+      } else {
+        target.setDate(target.getDate() + 1);
+      }
+    }
+    return target;
+  }
+
+  private resolveTargetDate(schedule: LocalScheduleInput): Date {
+    const nowMs: number = Date.now();
     if (schedule.at !== undefined) {
-      const targetMs: number = typeof schedule.at === 'number'
+      const atMs: number = typeof schedule.at === 'number'
         ? schedule.at
         : Date.parse(String(schedule.at));
-      if (!isNaN(targetMs)) {
-        return Math.max(0, targetMs - Date.now());
+      if (!isNaN(atMs)) {
+        return new Date(Math.max(nowMs + 1000, atMs));
       }
     }
     if (schedule.on !== undefined) {
-      const now: Date = new Date();
-      const target: Date = new Date(
-        schedule.on.year ?? now.getFullYear(),
-        (schedule.on.month !== undefined ? schedule.on.month - 1 : now.getMonth()),
-        schedule.on.day ?? now.getDate(),
-        schedule.on.hour ?? now.getHours(),
-        schedule.on.minute ?? now.getMinutes(),
-        schedule.on.second ?? 0
-      );
-      if (target.getTime() <= now.getTime()) {
-        target.setDate(target.getDate() + 1);
-      }
-      return Math.max(1000, target.getTime() - now.getTime());
+      return this.computeNextOnDate(schedule.on);
     }
     const everyMs: number = this.computeEveryIntervalMs(schedule.every);
-    if (everyMs > 0) {
-      return everyMs;
+    return new Date(nowMs + Math.max(1000, everyMs));
+  }
+
+  private buildScheduledReminder(
+    schedule: LocalScheduleInput,
+    id: number,
+    title: string,
+    body: string
+  ): reminderAgentManager.ReminderRequest {
+    const wantInfo: reminderAgentManager.WantAgent | undefined = this.buildReminderWantAgent(id, title, body);
+    const every: string = (schedule.every ?? '').toLowerCase();
+
+    if (schedule.on !== undefined) {
+      const target: Date = this.computeNextOnDate(schedule.on);
+      const calReminder: reminderAgentManager.ReminderRequestCalendar = {
+        reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
+        dateTime: {
+          year: target.getFullYear(),
+          month: target.getMonth() + 1,
+          day: target.getDate(),
+          hour: target.getHours(),
+          minute: target.getMinutes(),
+          second: target.getSeconds()
+        },
+        title,
+        content: body,
+        wantAgent: wantInfo
+      };
+      if (schedule.on.weekday !== undefined) {
+        calReminder.daysOfWeek = [LocalNotificationsPlugin.capacitorWeekdayToOhos(schedule.on.weekday)];
+      } else if (schedule.on.month !== undefined && schedule.on.day !== undefined) {
+        calReminder.repeatMonths = [schedule.on.month];
+        calReminder.repeatDays = [schedule.on.day];
+      } else if (schedule.on.day !== undefined) {
+        calReminder.repeatMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        calReminder.repeatDays = [schedule.on.day];
+      } else if (schedule.repeats === true) {
+        calReminder.daysOfWeek = [1, 2, 3, 4, 5, 6, 7];
+      }
+      return calReminder;
     }
-    return 0;
+
+    if (every === 'day' || every === 'week' || every === 'month' || every === 'year') {
+      const target: Date = this.resolveTargetDate(schedule);
+      const calReminder: reminderAgentManager.ReminderRequestCalendar = {
+        reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
+        dateTime: {
+          year: target.getFullYear(),
+          month: target.getMonth() + 1,
+          day: target.getDate(),
+          hour: target.getHours(),
+          minute: target.getMinutes(),
+          second: target.getSeconds()
+        },
+        title,
+        content: body,
+        wantAgent: wantInfo
+      };
+      if (every === 'day') {
+        calReminder.daysOfWeek = [1, 2, 3, 4, 5, 6, 7];
+      } else if (every === 'week') {
+        calReminder.daysOfWeek = [LocalNotificationsPlugin.jsDayToOhos(target.getDay())];
+      } else if (every === 'month') {
+        calReminder.repeatMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        calReminder.repeatDays = [target.getDate()];
+      } else if (every === 'year') {
+        calReminder.repeatMonths = [target.getMonth() + 1];
+        calReminder.repeatDays = [target.getDate()];
+      }
+      return calReminder;
+    }
+
+    const target: Date = this.resolveTargetDate(schedule);
+    const delaySec: number = Math.max(1, Math.round((target.getTime() - Date.now()) / 1000));
+    const timerReminder: reminderAgentManager.ReminderRequestTimer = {
+      reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
+      triggerTimeInSeconds: delaySec,
+      title,
+      content: body,
+      wantAgent: wantInfo
+    };
+    return timerReminder;
   }
 
   private cancelPendingEntry(id: number): void {
@@ -341,12 +552,28 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       return;
     }
     this.pendingMap.delete(id);
-    if (existing.timerHandle >= 0) {
-      clearTimeout(existing.timerHandle);
-    }
     if (existing.reminderId >= 0) {
       reminderAgentManager.cancelReminder(existing.reminderId).catch(() => {});
     }
+  }
+
+  private shouldUseReminderSchedule(schedule: LocalScheduleInput | undefined): boolean {
+    if (schedule === undefined) {
+      return false;
+    }
+    if (schedule.on !== undefined) {
+      return true;
+    }
+    if (typeof schedule.every === 'string' && this.computeEveryIntervalMs(schedule.every) > 0) {
+      return true;
+    }
+    if (schedule.at !== undefined) {
+      const targetMs: number = typeof schedule.at === 'number'
+        ? schedule.at
+        : Date.parse(String(schedule.at));
+      return !isNaN(targetMs) && targetMs > Date.now();
+    }
+    return false;
   }
 
   private async handleSchedule(call: PluginCall, updateOnly: boolean): Promise<void> {
@@ -365,50 +592,22 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
       this.cancelPendingEntry(id);
       const title: string = typeof item?.title === 'string' ? item.title : '';
       const body: string = typeof item?.body === 'string' ? item.body : '';
-      const delayMs: number = this.computeDelayMs(item?.schedule);
+      const sched: LocalScheduleInput | undefined = item?.schedule;
 
-      if (delayMs > 1000) {
-        let reminderId: number = -1;
-        let timerHandle: number = -1;
-        const delaySec: number = Math.max(1, Math.round(delayMs / 1000));
-        const sched: LocalScheduleInput | undefined = item?.schedule;
+      if (sched !== undefined && this.shouldUseReminderSchedule(sched)) {
         try {
-          if (sched?.on !== undefined) {
-            const now: Date = new Date(Date.now() + delayMs);
-            const calReminder: reminderAgentManager.ReminderRequestCalendar = {
-              reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
-              dateTime: {
-                year: sched.on.year ?? now.getFullYear(),
-                month: sched.on.month ?? (now.getMonth() + 1),
-                day: sched.on.day ?? now.getDate(),
-                hour: sched.on.hour ?? now.getHours(),
-                minute: sched.on.minute ?? now.getMinutes(),
-                second: sched.on.second ?? 0
-              },
-              daysOfWeek: sched.on.weekday !== undefined ? [sched.on.weekday] : undefined,
-              title,
-              content: body
-            };
-            reminderId = await reminderAgentManager.publishReminder(calReminder);
-          } else {
-            const timerReminder: reminderAgentManager.ReminderRequestTimer = {
-              reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
-              triggerTimeInSeconds: delaySec,
-              title,
-              content: body
-            };
-            reminderId = await reminderAgentManager.publishReminder(timerReminder);
-          }
+          const reminderReq: reminderAgentManager.ReminderRequest = this.buildScheduledReminder(sched, id, title, body);
+          const reminderId: number = await reminderAgentManager.publishReminder(reminderReq);
+          this.pendingMap.set(id, { id, title, body, reminderId, extra: item?.extra });
+          this.persistPendingToStore();
         } catch (remErr) {
-          Logger.warn('LocalNotificationsPlugin', `reminderAgent unavailable (${String(remErr)}), using timer fallback`);
-          timerHandle = setTimeout(() => {
-            this.pendingMap.delete(id);
-            this.publishImmediate(item, id).catch((err: Object) => {
-              Logger.warn('LocalNotificationsPlugin', `delayed publish(${id}) failed: ${String(err)}`);
-            });
-          }, delayMs);
+          Logger.warn('LocalNotificationsPlugin', `publishReminder(${id}) failed: ${String(remErr)}`);
+          call.reject(
+            `Failed to schedule agent reminder (ensure ohos.permission.PUBLISH_AGENT_REMINDER is declared and notifications are enabled): ${String(remErr)}`,
+            'OS-PLUG-LNOT-0006'
+          );
+          return;
         }
-        this.pendingMap.set(id, { id, title, body, reminderId, timerHandle, extra: item?.extra });
       } else {
         try {
           await this.publishImmediate(item, id);
@@ -444,16 +643,34 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     call.resolve(res);
   }
 
-  private async handleCancel(call: PluginCall): Promise<void> {
+  /**
+   * Cancels pending (scheduled) notifications without disturbing unrelated delivered notifications.
+   */
+  private async handleCancelPending(call: PluginCall): Promise<void> {
     const rawList: Array<LocalNotificationInput> | undefined = call.getArray<LocalNotificationInput>('notifications');
     if (rawList !== undefined) {
       for (let i = 0; i < rawList.length; i++) {
         const item: LocalNotificationInput = rawList[i];
         if (typeof item?.id === 'number') {
-          const id: number = Math.trunc(item.id);
-          this.cancelPendingEntry(id);
+          this.cancelPendingEntry(Math.trunc(item.id));
+        }
+      }
+      this.persistPendingToStore();
+    }
+    call.resolve();
+  }
+
+  /**
+   * Removes already-delivered notifications from the notification tray WITHOUT cancelling pending scheduled reminders.
+   */
+  private async handleRemoveDelivered(call: PluginCall): Promise<void> {
+    const rawList: Array<LocalNotificationInput> | undefined = call.getArray<LocalNotificationInput>('notifications');
+    if (rawList !== undefined) {
+      for (let i = 0; i < rawList.length; i++) {
+        const item: LocalNotificationInput = rawList[i];
+        if (typeof item?.id === 'number') {
           try {
-            await notificationManager.cancel(id);
+            await notificationManager.cancel(Math.trunc(item.id));
           } catch {
             // Ignore if already dismissed
           }
@@ -478,14 +695,22 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
     call.resolve();
   }
 
-  private async handleCancelAll(call: PluginCall, includePending: boolean): Promise<void> {
-    if (includePending) {
-      const ids: Array<number> = [];
-      this.pendingMap.forEach((_v: StoredPendingEntry, k: number) => ids.push(k));
-      for (let i = 0; i < ids.length; i++) {
-        this.cancelPendingEntry(ids[i]);
-      }
+  private async handleCancelAllPending(call: PluginCall): Promise<void> {
+    const ids: Array<number> = [];
+    this.pendingMap.forEach((_v: StoredPendingEntry, k: number) => ids.push(k));
+    for (let i = 0; i < ids.length; i++) {
+      this.cancelPendingEntry(ids[i]);
     }
+    this.persistPendingToStore();
+    try {
+      await reminderAgentManager.cancelAllReminders();
+    } catch {
+      // Ignore if no reminders were active
+    }
+    call.resolve();
+  }
+
+  private async handleRemoveAllDelivered(call: PluginCall): Promise<void> {
     try {
       await notificationManager.cancelAll();
       call.resolve();
@@ -637,11 +862,6 @@ export class LocalNotificationsPlugin extends CapacitorPlugin {
   }
 
   onDestroy(): void {
-    this.pendingMap.forEach((entry: StoredPendingEntry) => {
-      if (entry.timerHandle >= 0) {
-        clearTimeout(entry.timerHandle);
-      }
-    });
     this.pendingMap.clear();
     super.onDestroy();
   }

@@ -17,6 +17,11 @@ export class BarcodeScannerPlugin extends CapacitorPlugin {
     };
   }
 
+  protected load(): void {
+    // Register upstream @capacitor/barcode-scanner native plugin name alias
+    this.bridge?.registerPluginAlias('CapacitorBarcodeScanner', this);
+  }
+
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
     if (methodName === 'scanBarcode') {
       return this.handleScanBarcode(call);

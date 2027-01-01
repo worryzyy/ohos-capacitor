@@ -1,4 +1,4 @@
-import { common, Configuration, Want } from '@kit.AbilityKit';
+import { common, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { UIContext, window } from '@kit.ArkUI';
 import { CapacitorBridge } from '../bridge/CapacitorBridge';
 import { CapacitorConfig } from '../core/CapacitorConfig';
@@ -29,16 +29,28 @@ export class CapacitorHost {
   readonly systemBarsPlugin: SystemBarsPlugin;
   private destroyed: boolean = false;
 
+  private launchWantDispatched: boolean = false;
+
   constructor(
     context: common.Context,
     config?: CapacitorConfig,
     extraPlugins: Array<CapacitorPlugin> = [],
-    webId?: string
+    webId?: string,
+    launchWant?: Want,
+    ability?: UIAbility
   ) {
     this.webId = webId !== undefined && webId.length > 0 ? webId : `cap_web_${CapacitorHost.nextWebId++}`;
     this.bridge = new CapacitorBridge(context, config);
     this.plugins = new PluginRegistry(this.bridge);
     this.oneMulti = new OneMultiController(this.bridge);
+    this.bridge.setOrientationManager(this.oneMulti.orientationManager);
+    if (ability !== undefined) {
+      this.bridge.setAbility(ability);
+    }
+    if (launchWant !== undefined) {
+      this.bridge.setLaunchWant(launchWant);
+      this.launchWantDispatched = true;
+    }
     this.nativeEmbed = new NativeEmbedRegistry();
     registerBuiltinNativeEmbeds(this.nativeEmbed, this.bridge);
     this.systemBarsPlugin = new SystemBarsPlugin(() => this.oneMulti.getMainWindow());
@@ -65,6 +77,10 @@ export class CapacitorHost {
   setLaunchWant(want: Want): void {
     if (!this.destroyed) {
       this.bridge.setLaunchWant(want);
+      if (!this.launchWantDispatched) {
+        this.launchWantDispatched = true;
+        this.plugins.dispatchNewWant(want);
+      }
     }
   }
 

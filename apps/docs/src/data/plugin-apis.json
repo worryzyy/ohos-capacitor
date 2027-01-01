@@ -894,6 +894,36 @@
         "description": "Prompt the user to pick a photo from an album, or take a new photo with the camera."
       },
       {
+        "name": "takePhoto",
+        "signature": "takePhoto(options?: TakePhotoOptions): Promise<MediaResult>",
+        "description": "Capture a photo directly using the device camera (`@capacitor/camera` v8.1+)."
+      },
+      {
+        "name": "chooseFromGallery",
+        "signature": "chooseFromGallery(options?: ChooseFromGalleryOptions): Promise<MediaResults>",
+        "description": "Choose photos and/or videos directly from the gallery (`@capacitor/camera` v8.1+)."
+      },
+      {
+        "name": "recordVideo",
+        "signature": "recordVideo(options?: RecordVideoOptions): Promise<MediaResult>",
+        "description": "Record a video using the device camera (`@capacitor/camera` v8.1+)."
+      },
+      {
+        "name": "playVideo",
+        "signature": "playVideo(options: { uri: string }): Promise<void>",
+        "description": "Play a video file via the native video player (`@capacitor/camera` v8.1+)."
+      },
+      {
+        "name": "editPhoto",
+        "signature": "editPhoto(options: { inputImage: string }): Promise<MediaResult>",
+        "description": "Edit a base64 image (unimplemented natively on HarmonyOS)."
+      },
+      {
+        "name": "editURIPhoto",
+        "signature": "editURIPhoto(options: { uri: string }): Promise<MediaResult>",
+        "description": "Edit an image at URI (unimplemented natively on HarmonyOS)."
+      },
+      {
         "name": "pickImages",
         "signature": "pickImages(options?: GalleryImageOptions): Promise<GalleryPhotos>",
         "description": "Allows the user to pick multiple pictures from the photo gallery."
@@ -1170,6 +1200,223 @@
             "description": "配置或返回字段"
           }
         ]
+      },
+      {
+        "name": "TakePhotoOptions",
+        "fields": [
+          {
+            "name": "quality",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "allowEditing",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "correctOrientation",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "targetWidth",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "targetHeight",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "width",
+            "required": false,
+            "type": "number",
+            "description": "窗口宽度（px / vp）"
+          },
+          {
+            "name": "height",
+            "required": false,
+            "type": "number",
+            "description": "窗口高度（px / vp）"
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "type": "CameraDirection | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "saveToGallery",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "resultType",
+            "required": false,
+            "type": "CameraResultType | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "includeMetadata",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "ChooseFromGalleryOptions",
+        "fields": [
+          {
+            "name": "quality",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "allowMultipleSelection",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "mediaType",
+            "required": false,
+            "type": "\"PHOTO\" | \"VIDEO\" | \"ALL\" | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "targetWidth",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "targetHeight",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "includeMetadata",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "RecordVideoOptions",
+        "fields": [
+          {
+            "name": "maximumDuration",
+            "required": false,
+            "type": "number",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "type": "CameraDirection | string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "saveToGallery",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "includeMetadata",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "MediaResult",
+        "fields": [
+          {
+            "name": "uri",
+            "required": true,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "path",
+            "required": false,
+            "type": "string",
+            "description": "沙箱内文件路径"
+          },
+          {
+            "name": "webPath",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "format",
+            "required": true,
+            "type": "string",
+            "description": "识别到的条码格式"
+          },
+          {
+            "name": "saved",
+            "required": false,
+            "type": "boolean",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "mediaType",
+            "required": false,
+            "type": "\"image\" | \"video\"",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "base64String",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "dataUrl",
+            "required": false,
+            "type": "string",
+            "description": "配置或返回字段"
+          }
+        ]
+      },
+      {
+        "name": "MediaResults",
+        "fields": [
+          {
+            "name": "results",
+            "required": true,
+            "type": "MediaResult[]",
+            "description": "配置或返回字段"
+          },
+          {
+            "name": "photos",
+            "required": false,
+            "type": "MediaResult[]",
+            "description": "配置或返回字段"
+          }
+        ]
       }
     ],
     "enums": [
@@ -1227,7 +1474,9 @@
     "packageName": "@ohos-capacitor/clipboard",
     "upstream": "@capacitor/clipboard",
     "kit": "@kit.BasicServicesKit (pasteboard)",
-    "permissions": [],
+    "permissions": [
+      "ohos.permission.READ_PASTEBOARD"
+    ],
     "methods": [
       {
         "name": "write",
@@ -2428,7 +2677,9 @@
     "packageName": "@ohos-capacitor/local-notifications",
     "upstream": "@capacitor/local-notifications",
     "kit": "@kit.NotificationKit + @kit.BackgroundTasksKit (reminderAgentManager)",
-    "permissions": [],
+    "permissions": [
+      "ohos.permission.PUBLISH_AGENT_REMINDER"
+    ],
     "methods": [
       {
         "name": "schedule",
@@ -3387,12 +3638,12 @@
     "methods": [
       {
         "name": "enable",
-        "signature": "enable(): Promise<void>",
+        "signature": "enable(): Promise<PrivacyScreenActionResult>",
         "description": "调用原生 enable 方法"
       },
       {
         "name": "disable",
-        "signature": "disable(): Promise<void>",
+        "signature": "disable(): Promise<PrivacyScreenActionResult>",
         "description": "调用原生 disable 方法"
       },
       {
@@ -3406,10 +3657,27 @@
         "name": "IsEnabledResult",
         "fields": [
           {
-            "name": "value",
+            "name": "enabled",
             "required": true,
             "type": "boolean",
-            "description": "返回值或写入内容"
+            "description": "是否启用"
+          },
+          {
+            "name": "value",
+            "required": false,
+            "type": "boolean",
+            "description": "@deprecated Backwards-compatible alias for `enabled`"
+          }
+        ]
+      },
+      {
+        "name": "PrivacyScreenActionResult",
+        "fields": [
+          {
+            "name": "success",
+            "required": true,
+            "type": "boolean",
+            "description": "配置或返回字段"
           }
         ]
       }

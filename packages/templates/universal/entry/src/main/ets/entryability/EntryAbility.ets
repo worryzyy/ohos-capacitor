@@ -10,8 +10,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
     const config: CapacitorConfig = CapacitorConfig.loadFromRawfile(this.context);
     CapacitorHost.initializeEngine(config);
-    this.host = new CapacitorHost(this.context, config, getGeneratedCapacitorPlugins());
-    this.host.setLaunchWant(want);
+    this.host = new CapacitorHost(this.context, config, getGeneratedCapacitorPlugins(), undefined, want, this);
     this.host.onStart();
     this.storage.setOrCreate<CapacitorHost>('capacitorHost', this.host);
     Logger.info('EntryAbility', `Initialized CapacitorHost for ${config.appId}`);
