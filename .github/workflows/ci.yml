@@ -52,12 +52,12 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Verify OHOS_CMDLINE_TOOLS_URL repository variable is configured
+      - name: Verify OHOS_CMDLINE_TOOLS_URL secret/variable is configured
         env:
-          TOOLS_URL: ${{ vars.OHOS_CMDLINE_TOOLS_URL }}
+          TOOLS_URL: ${{ secrets.OHOS_CMDLINE_TOOLS_URL || vars.OHOS_CMDLINE_TOOLS_URL }}
         run: |
           if [ -z "$TOOLS_URL" ]; then
-            echo "::error::OHOS_CMDLINE_TOOLS_URL is not configured. Set Settings -> Secrets and variables -> Actions -> Variables -> OHOS_CMDLINE_TOOLS_URL to the Linux HarmonyOS Command Line Tools archive URL so CI always compiles all 28 ArkTS modules with hvigorw."
+            echo "::error::OHOS_CMDLINE_TOOLS_URL is not configured. Set Settings -> Secrets and variables -> Actions -> Secrets (or Variables) -> OHOS_CMDLINE_TOOLS_URL to the Linux HarmonyOS Command Line Tools archive URL so CI always compiles all 28 ArkTS modules with hvigorw."
             exit 1
           fi
 
@@ -66,15 +66,37 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run build
 
+      - name: Cache HarmonyOS Command Line Tools
+        id: cache-ohos-tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/ohos-cmdline-tools
+          key: ohos-cmdline-tools-linux-v1
+
       - name: Download & extract HarmonyOS Command Line Tools (Linux)
+        if: steps.cache-ohos-tools.outputs.cache-hit != 'true'
         env:
-          TOOLS_URL: ${{ vars.OHOS_CMDLINE_TOOLS_URL }}
+          TOOLS_URL: ${{ secrets.OHOS_CMDLINE_TOOLS_URL || vars.OHOS_CMDLINE_TOOLS_URL }}
         run: |
           mkdir -p "$HOME/ohos-cmdline-tools"
-          curl -fsSL "$TOOLS_URL" -o /tmp/ohos-cmdline-tools.zip
+          curl -fSL --retry 3 "$TOOLS_URL" -o /tmp/ohos-cmdline-tools.zip
           unzip -q /tmp/ohos-cmdline-tools.zip -d "$HOME/ohos-cmdline-tools"
-          echo "DEVECO_SDK_HOME=$HOME/ohos-cmdline-tools/command-line-tools/sdk" >> "$GITHUB_ENV"
-          echo "$HOME/ohos-cmdline-tools/command-line-tools/bin" >> "$GITHUB_PATH"
+          rm -f /tmp/ohos-cmdline-tools.zip
+
+      - name: Configure HarmonyOS Command Line Tools environment
+        run: |
+          TOOLS_ROOT="$HOME/ohos-cmdline-tools/command-line-tools"
+          if [ ! -d "$TOOLS_ROOT" ]; then
+            TOOLS_ROOT="$(find "$HOME/ohos-cmdline-tools" -maxdepth 2 -type d -name 'command-line-tools' | head -n 1)"
+          fi
+          chmod +x "$TOOLS_ROOT/bin/"* 2>/dev/null || true
+          chmod +x "$TOOLS_ROOT/tool/node/bin/"* 2>/dev/null || true
+          echo "DEVECO_STUDIO_HOME=$TOOLS_ROOT" >> "$GITHUB_ENV"
+          echo "DEVECO_SDK_HOME=$TOOLS_ROOT/sdk" >> "$GITHUB_ENV"
+          echo "$TOOLS_ROOT/bin" >> "$GITHUB_PATH"
+          if [ -d "$TOOLS_ROOT/tool/node/bin" ]; then
+            echo "$TOOLS_ROOT/tool/node/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Sync & compile all 28 HarmonyOS ArkTS modules via hvigorw
         run: |

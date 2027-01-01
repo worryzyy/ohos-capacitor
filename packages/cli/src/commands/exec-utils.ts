@@ -23,8 +23,10 @@ export function buildToolchainEnv(toolchain: OhosToolchainReport): NodeJS.Proces
   const candidates = [
     path.join(devEco.root, "jbr", "bin"),
     path.join(devEco.root, "tools", "node"),
+    path.join(devEco.root, "tool", "node", "bin"),
     path.join(devEco.root, "tools", "hvigor", "bin"),
     path.join(devEco.root, "tools", "ohpm", "bin"),
+    path.join(devEco.root, "bin"),
     path.join(devEco.root, "sdk", "default", "openharmony", "toolchains"),
   ];
   for (const c of candidates) {

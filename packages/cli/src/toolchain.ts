@@ -107,8 +107,15 @@ function inspectDevEcoRoot(root: string): DetectedDevEcoInstall | null {
 
   const isWin = process.platform === "win32";
   const exe = path.join(root, "bin", isWin ? "devecostudio64.exe" : "devecostudio");
-  const hvigor = path.join(root, "tools", "hvigor", "bin", isWin ? "hvigorw.bat" : "hvigorw");
-  const ohpm = path.join(root, "tools", "ohpm", "bin", isWin ? "ohpm.bat" : "ohpm");
+  const firstExisting = (paths: string[]): string | undefined => paths.find((p) => fs.existsSync(p));
+  const hvigorBin = firstExisting([
+    path.join(root, "tools", "hvigor", "bin", isWin ? "hvigorw.bat" : "hvigorw"),
+    path.join(root, "bin", isWin ? "hvigorw.bat" : "hvigorw"),
+  ]);
+  const ohpmBin = firstExisting([
+    path.join(root, "tools", "ohpm", "bin", isWin ? "ohpm.bat" : "ohpm"),
+    path.join(root, "bin", isWin ? "ohpm.bat" : "ohpm"),
+  ]);
   const hdc = path.join(
     root,
     "sdk",
@@ -125,8 +132,8 @@ function inspectDevEcoRoot(root: string): DetectedDevEcoInstall | null {
     root,
     version: typeof productInfo?.["version"] === "string" ? productInfo["version"] : undefined,
     executable: fs.existsSync(exe) ? exe : undefined,
-    hvigorBin: fs.existsSync(hvigor) ? hvigor : undefined,
-    ohpmBin: fs.existsSync(ohpm) ? ohpm : undefined,
+    hvigorBin,
+    ohpmBin,
     hdcBin: fs.existsSync(hdc) ? hdc : undefined,
     javaBin: fs.existsSync(javaBin) ? javaBin : undefined,
     hapSignToolJar: fs.existsSync(hapSignToolJar) ? hapSignToolJar : undefined,
