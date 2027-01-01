@@ -1,90 +1,319 @@
-/* Bridge HarmonyOS single-source safe-area variables directly into Ionic 8 */
+/* ==========================================================================
+   HarmonyOS NEXT Design System Tokens + Safe-Area Bridge for Ionic 8
+   ========================================================================== */
+
 :root {
+  color-scheme: light;
   --ion-safe-area-top: var(--native-safe-top, 0px);
   --ion-safe-area-right: var(--native-safe-right, 0px);
   --ion-safe-area-bottom: var(--native-safe-bottom, 0px);
   --ion-safe-area-left: var(--native-safe-left, 0px);
-  --ion-font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, system-ui, sans-serif;
-  --ion-color-primary: #0a84ff;
-  --ion-color-primary-rgb: 10, 132, 255;
+  --ion-font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  /* Official HarmonyOS NEXT Brand Blue */
+  --ion-color-primary: #0a59f7;
+  --ion-color-primary-rgb: 10, 89, 247;
   --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-shade: #0974e0;
-  --ion-color-primary-tint: #2390ff;
+  --ion-color-primary-shade: #094ed9;
+  --ion-color-primary-tint: #236af8;
+
+  /* HarmonyOS Light Palette (#F1F3F5 canvas + #FFFFFF 20vp grouped cards) */
+  --ion-background-color: #f1f3f5;
+  --ion-background-color-rgb: 241, 243, 245;
+  --ion-text-color: #182431;
+  --ion-text-color-rgb: 24, 36, 49;
+  --ion-toolbar-background: #f1f3f5;
+  --ion-toolbar-color: #182431;
+  --ion-tab-bar-background: rgba(241, 243, 245, 0.94);
+  --ion-card-background: #ffffff;
+  --ion-item-background: #ffffff;
+  --ion-border-color: rgba(0, 0, 0, 0.06);
+
+  --ohos-text-secondary: rgba(24, 36, 49, 0.6);
+  --ohos-section-color: rgba(24, 36, 49, 0.58);
+  --ohos-tab-inactive: rgba(24, 36, 49, 0.52);
+  --ohos-pill-bg: rgba(10, 89, 247, 0.1);
+  --ohos-pill-color: #0a59f7;
+  --ohos-pill-native-bg: rgba(0, 168, 112, 0.12);
+  --ohos-pill-native-color: #00885a;
+  --ohos-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  --ohos-sheet-bg: #161b26;
 }
 
-.ion-palette-dark {
-  --ion-background-color: #090d16;
-  --ion-background-color-rgb: 9, 13, 22;
-  --ion-text-color: #f8fafc;
-  --ion-text-color-rgb: 248, 250, 252;
-  --ion-toolbar-background: rgba(15, 23, 42, 0.88);
-  --ion-tab-bar-background: rgba(15, 23, 42, 0.94);
-  --ion-card-background: #131c2e;
-  --ion-item-background: #131c2e;
-  --ion-border-color: rgba(148, 163, 184, 0.16);
+:root.ion-palette-dark {
+  color-scheme: dark;
+  --ion-color-primary: #317af7;
+  --ion-color-primary-rgb: 49, 122, 247;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #2b6bd9;
+  --ion-color-primary-tint: #4687f8;
+
+  /* HarmonyOS Dark Palette (Pure #000000 OLED canvas + #1C1C1E grouped cards) */
+  --ion-background-color: #000000;
+  --ion-background-color-rgb: 0, 0, 0;
+  --ion-text-color: rgba(255, 255, 255, 0.92);
+  --ion-text-color-rgb: 255, 255, 255;
+  --ion-toolbar-background: #000000;
+  --ion-toolbar-color: rgba(255, 255, 255, 0.92);
+  --ion-tab-bar-background: rgba(18, 18, 20, 0.94);
+  --ion-card-background: #1c1c1e;
+  --ion-item-background: #1c1c1e;
+  --ion-border-color: rgba(255, 255, 255, 0.08);
+
+  --ohos-text-secondary: rgba(255, 255, 255, 0.58);
+  --ohos-section-color: rgba(255, 255, 255, 0.56);
+  --ohos-tab-inactive: rgba(255, 255, 255, 0.52);
+  --ohos-pill-bg: rgba(49, 122, 247, 0.2);
+  --ohos-pill-color: #6ea8fe;
+  --ohos-pill-native-bg: rgba(45, 211, 111, 0.16);
+  --ohos-pill-native-color: #4ade80;
+  --ohos-card-shadow: none;
+  --ohos-sheet-bg: #14161a;
 }
 
+/* Eliminate Ionic Shadow DOM background-color lag so Light <-> Dark switches atomically in 1 frame */
+ion-content,
+ion-header,
+ion-toolbar,
+ion-list,
+ion-item,
+.ohos-tab-bar {
+  --transition: none !important;
+  transition: none !important;
+}
+
+.ohos-theme-switching *,
+.ohos-theme-switching *::before,
+.ohos-theme-switching *::after {
+  transition: none !important;
+  animation-duration: 0s !important;
+}
+
+/* Clean borderless HarmonyOS top bar */
+.ohos-header::after {
+  display: none !important;
+}
+
+.ohos-header ion-toolbar {
+  --background: var(--ion-toolbar-background);
+  --border-width: 0;
+  --min-height: 52px;
+  --padding-start: 16px;
+  --padding-end: 16px;
+}
+
+.ohos-nav-title {
+  position: static !important;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ion-text-color);
+  text-align: left;
+  padding-inline: 4px 0 !important;
+}
+
+.ohos-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--ohos-pill-bg);
+  color: var(--ohos-pill-color);
+}
+
+.ohos-status-chip.is-native {
+  background: var(--ohos-pill-native-bg);
+  color: var(--ohos-pill-native-color);
+}
+
+.ohos-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* HarmonyOS Hero Telemetry Card */
 .hero-banner {
-  margin: 14px 16px 8px;
-  padding: 18px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #6366f1 100%);
+  margin: 8px 16px 4px;
+  padding: 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #0a59f7 0%, #2b6ef5 55%, #4f46e5 100%);
   color: #ffffff;
-  box-shadow: 0 12px 30px rgba(59, 130, 246, 0.28);
+  box-shadow: 0 10px 26px rgba(10, 89, 247, 0.22);
 }
+
 .hero-banner .eyebrow {
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  opacity: 0.88;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.35px;
+  opacity: 0.85;
 }
+
 .hero-banner h2 {
-  margin: 4px 0 2px;
-  font-size: 20px;
-  font-weight: 800;
+  margin: 5px 0 3px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
+
 .hero-banner p {
   margin: 0;
-  font-size: 12.5px;
-  opacity: 0.9;
+  font-size: 13px;
+  opacity: 0.88;
 }
+
 .hero-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
+
 .hero-pill {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* HarmonyOS Outside Section Label (14px subtle gray above each rounded card) */
+.ohos-section-title {
+  padding: 18px 28px 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ohos-section-color);
+  letter-spacing: 0.01em;
+}
+
+/* HarmonyOS 20vp Grouped Card List */
+ion-list.ohos-group {
+  margin: 0 16px 4px !important;
+  padding: 2px 0 !important;
+  border-radius: 20px !important;
+  background: var(--ion-item-background) !important;
+  box-shadow: var(--ohos-card-shadow);
+  overflow: hidden;
+}
+
+ion-list.ohos-group ion-item {
+  --background: var(--ion-item-background);
+  --color: var(--ion-text-color);
+  --min-height: 56px;
+  --padding-start: 16px;
+  --inner-padding-end: 14px;
+  --border-color: var(--ion-border-color);
+  --detail-icon-opacity: 0.34;
+  --detail-icon-font-size: 16px;
+  font-size: 15.5px;
+}
+
+ion-list.ohos-group ion-item:last-of-type {
+  --border-width: 0;
+  --inner-border-width: 0;
+}
+
+ion-list.ohos-group ion-label h3 {
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--ion-text-color);
+  margin: 0 0 2px;
+}
+
+ion-list.ohos-group ion-label p {
+  font-size: 12.5px;
+  color: var(--ohos-text-secondary);
+  margin: 0;
+}
+
+/* Soft HarmonyOS Icon Badges (34x34 squircle) */
+.ohos-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-inline-end: 14px;
+  font-size: 18px;
+}
+
+.ohos-icon-badge.blue {
+  background: rgba(10, 89, 247, 0.12);
+  color: #0a59f7;
+}
+:root.ion-palette-dark .ohos-icon-badge.blue {
+  background: rgba(49, 122, 247, 0.22);
+  color: #60a5fa;
+}
+
+.ohos-icon-badge.indigo {
+  background: rgba(99, 102, 241, 0.12);
+  color: #5b5ce6;
+}
+:root.ion-palette-dark .ohos-icon-badge.indigo {
+  background: rgba(129, 140, 248, 0.22);
+  color: #a5b4fc;
+}
+
+.ohos-icon-badge.cyan {
+  background: rgba(6, 182, 212, 0.12);
+  color: #0891b2;
+}
+:root.ion-palette-dark .ohos-icon-badge.cyan {
+  background: rgba(34, 211, 238, 0.2);
+  color: #67e8f9;
+}
+
+.ohos-icon-badge.amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+:root.ion-palette-dark .ohos-icon-badge.amber {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fcd34d;
+}
+
+.ohos-icon-badge.green {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+:root.ion-palette-dark .ohos-icon-badge.green {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
+.ohos-page-pad {
+  padding-bottom: 24px;
 }
 
 .photo-preview {
   width: 100%;
   max-height: 220px;
   object-fit: cover;
-  border-radius: 14px;
-  margin-top: 10px;
+  border-radius: 16px;
+  margin-top: 12px;
 }
 
 .json-sheet {
   margin: 0;
   padding: 14px;
-  border-radius: 14px;
-  background: rgba(15, 23, 42, 0.92);
+  border-radius: 16px;
+  background: var(--ohos-sheet-bg);
   color: #bae6fd;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+/* HarmonyOS Frosted Bottom Tab Bar */
 .ohos-tab-footer::before {
   display: none;
 }
@@ -93,10 +322,10 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: stretch;
-  background: var(--ion-tab-bar-background, rgba(255, 255, 255, 0.94));
+  background: var(--ion-tab-bar-background);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-top: 0.5px solid var(--ion-border-color, rgba(148, 163, 184, 0.22));
+  border-top: 0.5px solid var(--ion-border-color);
   padding-bottom: var(--ion-safe-area-bottom, 0px);
 }
 
@@ -106,21 +335,20 @@
   appearance: none;
   border: 0;
   background: transparent;
-  color: #94a3b8;
+  color: var(--ohos-tab-inactive);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 52px;
+  height: 54px;
   padding: 4px 0;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 500;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.14s ease, transform 0.1s ease;
 }
 
 .ohos-tab-btn ion-icon {
@@ -128,7 +356,8 @@
 }
 
 .ohos-tab-btn.is-active {
-  color: var(--ion-color-primary, #0a84ff);
+  color: var(--ion-color-primary);
+  font-weight: 600;
 }
 
 .ohos-tab-btn:active {

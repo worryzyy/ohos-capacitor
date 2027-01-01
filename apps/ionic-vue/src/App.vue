@@ -1,12 +1,13 @@
 <template>
   <ion-app>
-    <ion-header translucent>
+    <ion-header class="ohos-header">
       <ion-toolbar>
-        <ion-title>Ionic 8 Vue · OHOS</ion-title>
+        <ion-title class="ohos-nav-title">ohos-capacitor</ion-title>
         <ion-buttons slot="end">
-          <ion-badge :color="isNative ? 'success' : 'warning'" style="margin-right: 12px; padding: 5px 9px; border-radius: 999px;">
-            {{ isNative ? 'OHOS 原生' : 'Web 模式' }}
-          </ion-badge>
+          <span :class="['ohos-status-chip', { 'is-native': isNative }]">
+            <span class="ohos-status-dot" />
+            {{ isNative ? 'HarmonyOS 原生' : 'Web 预览' }}
+          </span>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -17,9 +18,9 @@
       </ion-refresher>
 
       <!-- TAB 1: Overview -->
-      <div v-show="activeTab === 'overview'">
+      <div v-show="activeTab === 'overview'" class="ohos-page-pad">
         <div class="hero-banner">
-          <div class="eyebrow">Ionic 8 + Vue 3 · 26 Official Pure ArkTS Plugins</div>
+          <div class="eyebrow">Ionic 8 + Vue 3 · Pure ArkTS Runtime</div>
           <h2>{{ deviceModel }}</h2>
           <p>{{ osLine }}</p>
           <div class="hero-pills">
@@ -31,31 +32,40 @@
           </div>
         </div>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>快捷体验</ion-label></ion-list-header>
+        <div class="ohos-section-title">快捷体验</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="runDiagnostics">
-            <ion-icon :icon="pulseOutline" slot="start" color="primary" />
+            <span class="ohos-icon-badge blue" slot="start">
+              <ion-icon :icon="pulseOutline" />
+            </span>
             <ion-label>
               <h3>全插件一键体检</h3>
               <p>并发调用 App / Device / Preferences / Filesystem / Network / Window</p>
             </ion-label>
           </ion-item>
           <ion-item>
-            <ion-icon :icon="moonOutline" slot="start" color="tertiary" />
-            <ion-label>深色主题（同步原生状态栏）</ion-label>
-            <ion-toggle :checked="darkMode" @ionChange="toggleDarkMode($event.detail.checked)" />
+            <span class="ohos-icon-badge indigo" slot="start">
+              <ion-icon :icon="moonOutline" />
+            </span>
+            <ion-label>
+              <h3>深色模式</h3>
+              <p>同步鸿蒙系统状态栏</p>
+            </ion-label>
+            <ion-toggle slot="end" :checked="darkMode" @ionChange="toggleDarkMode($event.detail.checked)" />
           </ion-item>
           <ion-item button detail @click="openLogSheet">
-            <ion-icon :icon="terminalOutline" slot="start" color="secondary" />
+            <span class="ohos-icon-badge cyan" slot="start">
+              <ion-icon :icon="terminalOutline" />
+            </span>
             <ion-label>
-              <h3>打开原生桥实时日志抽屉</h3>
-              <p>Ionic 8 iOS Sheet Modal · 最近调用 {{ lastAction }}</p>
+              <h3>原生桥实时日志</h3>
+              <p>鸿蒙半模态抽屉 · 最近调用：{{ lastAction }}</p>
             </ion-label>
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>核心原生查询</ion-label></ion-list-header>
+        <div class="ohos-section-title">核心原生查询</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="callPlugin('App.getInfo', () => App.getInfo())">
             <ion-label>App.getInfo()</ion-label>
           </ion-item>
@@ -69,31 +79,41 @@
       </div>
 
       <!-- TAB 2: Tier 2 Hardware -->
-      <div v-show="activeTab === 'hardware'">
-        <ion-list inset>
-          <ion-list-header><ion-label>触觉反馈 · Haptics</ion-label></ion-list-header>
+      <div v-show="activeTab === 'hardware'" class="ohos-page-pad">
+        <div class="ohos-section-title">触觉反馈 · Haptics</div>
+        <ion-list inset class="ohos-group">
           <ion-item button @click="callPlugin('Haptics.impact(LIGHT)', () => Haptics.impact({ style: ImpactStyle.Light }))">
-            <ion-icon :icon="radioButtonOnOutline" slot="start" color="primary" />
+            <span class="ohos-icon-badge blue" slot="start">
+              <ion-icon :icon="radioButtonOnOutline" />
+            </span>
             <ion-label>轻触反馈 (Light · 15ms)</ion-label>
           </ion-item>
           <ion-item button @click="callPlugin('Haptics.impact(HEAVY)', () => Haptics.impact({ style: ImpactStyle.Heavy }))">
-            <ion-icon :icon="radioButtonOnOutline" slot="start" color="warning" />
+            <span class="ohos-icon-badge amber" slot="start">
+              <ion-icon :icon="radioButtonOnOutline" />
+            </span>
             <ion-label>重击反馈 (Heavy · 50ms)</ion-label>
           </ion-item>
           <ion-item button @click="callPlugin('Haptics.notification(SUCCESS)', () => Haptics.notification({ type: NotificationType.Success }))">
-            <ion-icon :icon="checkmarkCircleOutline" slot="start" color="success" />
+            <span class="ohos-icon-badge green" slot="start">
+              <ion-icon :icon="checkmarkCircleOutline" />
+            </span>
             <ion-label>成功通知震动 (Notification)</ion-label>
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>相机与图库 · Camera（鸿蒙零权限系统选择器）</ion-label></ion-list-header>
+        <div class="ohos-section-title">相机与图库 · 鸿蒙零权限系统选择器</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="capturePhoto(CameraSource.Camera)">
-            <ion-icon :icon="cameraOutline" slot="start" color="primary" />
+            <span class="ohos-icon-badge blue" slot="start">
+              <ion-icon :icon="cameraOutline" />
+            </span>
             <ion-label>调用系统相机拍照</ion-label>
           </ion-item>
           <ion-item button detail @click="capturePhoto(CameraSource.Photos)">
-            <ion-icon :icon="imagesOutline" slot="start" color="secondary" />
+            <span class="ohos-icon-badge cyan" slot="start">
+              <ion-icon :icon="imagesOutline" />
+            </span>
             <ion-label>从系统图库选图并预览</ion-label>
           </ion-item>
         </ion-list>
@@ -101,31 +121,39 @@
           <img :src="previewDataUrl" class="photo-preview" alt="Captured photo preview" />
         </div>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>剪贴板 / 定位 / 分享 / 浏览器</ion-label></ion-list-header>
+        <div class="ohos-section-title">剪贴板、定位、分享与浏览器</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="testClipboard">
-            <ion-icon :icon="clipboardOutline" slot="start" color="primary" />
+            <span class="ohos-icon-badge blue" slot="start">
+              <ion-icon :icon="clipboardOutline" />
+            </span>
             <ion-label>
               <h3>Clipboard 写入并回读</h3>
               <p>调用 @kit.BasicServicesKit pasteboard</p>
             </ion-label>
           </ion-item>
           <ion-item button detail @click="testGeolocation">
-            <ion-icon :icon="locateOutline" slot="start" color="success" />
+            <span class="ohos-icon-badge green" slot="start">
+              <ion-icon :icon="locateOutline" />
+            </span>
             <ion-label>
               <h3>Geolocation 申请权限并获取坐标</h3>
               <p>调用 @kit.LocationKit geoLocationManager</p>
             </ion-label>
           </ion-item>
           <ion-item button detail @click="testShare">
-            <ion-icon :icon="shareSocialOutline" slot="start" color="tertiary" />
+            <span class="ohos-icon-badge indigo" slot="start">
+              <ion-icon :icon="shareSocialOutline" />
+            </span>
             <ion-label>
               <h3>Share 拉起鸿蒙系统分享面板</h3>
               <p>调用 @kit.ShareKit systemShare</p>
             </ion-label>
           </ion-item>
           <ion-item button detail @click="testBrowser">
-            <ion-icon :icon="globeOutline" slot="start" color="secondary" />
+            <span class="ohos-icon-badge cyan" slot="start">
+              <ion-icon :icon="globeOutline" />
+            </span>
             <ion-label>
               <h3>Browser 打开外部网页</h3>
               <p>https://github.com/worryzyy/ohos-capacitor</p>
@@ -135,9 +163,9 @@
       </div>
 
       <!-- TAB 3: Storage -->
-      <div v-show="activeTab === 'storage'">
-        <ion-list inset>
-          <ion-list-header><ion-label>Preferences 键值持久化</ion-label></ion-list-header>
+      <div v-show="activeTab === 'storage'" class="ohos-page-pad">
+        <div class="ohos-section-title">Preferences 键值持久化</div>
+        <ion-list inset class="ohos-group">
           <ion-item>
             <ion-input
               :value="prefText"
@@ -158,8 +186,8 @@
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>Filesystem 沙箱与安全校验</ion-label></ion-list-header>
+        <div class="ohos-section-title">Filesystem 沙箱与安全校验</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="testFilesystemRoundtrip">
             <ion-label>写入 → 读取 → 删除闭环</ion-label>
           </ion-item>
@@ -170,9 +198,9 @@
       </div>
 
       <!-- TAB 4: System & 2in1 PC -->
-      <div v-show="activeTab === 'system'">
-        <ion-list inset>
-          <ion-list-header><ion-label>状态栏 · 开屏页 · 键盘</ion-label></ion-list-header>
+      <div v-show="activeTab === 'system'" class="ohos-page-pad">
+        <div class="ohos-section-title">状态栏、开屏页与键盘</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="callPlugin('StatusBar.getInfo', () => StatusBar.getInfo())">
             <ion-label>StatusBar.getInfo()</ion-label>
           </ion-item>
@@ -185,8 +213,8 @@
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>原生交互 · 扫码 · 隐私 · OTA 热更新</ion-label></ion-list-header>
+        <div class="ohos-section-title">原生交互、扫码、方向与热更新</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="callPlugin('Dialog.confirm', () => Dialog.confirm({ title: '原生确认框', message: '来自 Ionic 8 Vue + 纯 ArkTS DialogPlugin！' }))">
             <ion-label>原生 Dialog.confirm()</ion-label>
           </ion-item>
@@ -204,11 +232,11 @@
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>ArkWeb 原生同层渲染 · NativeEmbed</ion-label></ion-list-header>
+        <div class="ohos-section-title">ArkWeb 原生同层渲染 · NativeEmbed</div>
+        <ion-list inset class="ohos-group">
           <ion-item>
-            <div style="width: 100%; padding: 10px 0">
-              <div style="font-size: 12px; opacity: 0.72; margin-bottom: 8px">
+            <div style="width: 100%; padding: 12px 0">
+              <div style="font-size: 12.5px; color: var(--ohos-text-secondary); margin-bottom: 10px; line-height: 1.5">
                 下方卡片由纯 ArkTS <code>BuilderNode (RENDER_TYPE_TEXTURE)</code> 直接渲染进 HTML DOM 流，原生点击回传计数：<strong>{{ embedTaps }}</strong>
               </div>
               <embed
@@ -217,15 +245,15 @@
                 title="ArkUI 同层原生卡片"
                 subtitle="直接嵌入 WebView DOM 流 · 支持触摸事件与 JS 双向通信"
                 badge="SAME-LAYER"
-                accent="#0A84FF"
-                style="width: 100%; height: 148px; display: block; border-radius: 14px"
+                accent="#0A59F7"
+                style="width: 100%; height: 148px; display: block; border-radius: 16px"
               />
             </div>
           </ion-item>
         </ion-list>
 
-        <ion-list inset>
-          <ion-list-header><ion-label>鸿蒙 2in1 PC 多窗控制 · OhosWindow</ion-label></ion-list-header>
+        <div class="ohos-section-title">鸿蒙 2in1 PC 多窗控制 · OhosWindow</div>
+        <ion-list inset class="ohos-group">
           <ion-item button detail @click="callPlugin('OhosWindow.getWindowInfo', () => OhosWindow.getWindowInfo())">
             <ion-label>获取窗口 vp 尺寸与形态</ion-label>
           </ion-item>
@@ -326,7 +354,6 @@ import { onMounted, ref } from "vue";
 import IonicCatalogTab from "./IonicCatalogTab.vue";
 import {
   IonApp,
-  IonBadge,
   IonButton,
   IonButtons,
   IonContent,
@@ -337,7 +364,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonListHeader,
   IonModal,
   IonRefresher,
   IonRefresherContent,
@@ -388,7 +414,7 @@ import { Toast } from "@ohos-capacitor/toast";
 const contentRef = ref<{ $el?: { scrollToTop?: (duration?: number) => Promise<void> } } | null>(null);
 const activeTab = ref<"overview" | "hardware" | "storage" | "system" | "ui">("overview");
 const isNative = ref(false);
-const darkMode = ref(true);
+const darkMode = ref(false);
 const deviceModel = ref("读取中...");
 const osLine = ref("正在连接 Capacitor 8 WebMessagePort...");
 const breakpointText = ref("phone");
@@ -424,7 +450,15 @@ function switchTab(tab: "overview" | "hardware" | "storage" | "system" | "ui"): 
 
 function applyDarkClass(enabled: boolean): void {
   darkMode.value = enabled;
-  document.documentElement.classList.toggle("ion-palette-dark", enabled);
+  const root = document.documentElement;
+  root.classList.add("ohos-theme-switching");
+  root.classList.toggle("ion-palette-dark", enabled);
+  root.style.colorScheme = enabled ? "dark" : "light";
+  // Force synchronous style flush so IonContent, IonToolbar and IonItem repaint on the exact same frame
+  void root.offsetHeight;
+  requestAnimationFrame(() => {
+    root.classList.remove("ohos-theme-switching");
+  });
   StatusBar.setStyle({ style: enabled ? Style.Dark : Style.Light }).catch(() => {});
 }
 
@@ -570,7 +604,7 @@ async function testFilesystemTraversal(): Promise<void> {
 }
 
 onMounted(() => {
-  applyDarkClass(true);
+  applyDarkClass(false);
   window.addEventListener("ohosWindowChange", (ev: Event) => {
     const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
     breakpointText.value = `${d["deviceType"] ?? "phone"} · ${String(d["breakpoint"] ?? "-").toUpperCase()}`;

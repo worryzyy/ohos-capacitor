@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import IonicCatalogTab from "./IonicCatalogTab";
 import {
   IonApp,
-  IonBadge,
   IonButton,
   IonButtons,
   IonContent,
@@ -13,7 +12,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonListHeader,
   IonModal,
   IonRefresher,
   IonRefresherContent,
@@ -72,7 +70,7 @@ export default function IonicReactApp(): React.ReactElement {
   const contentRef = useRef<HTMLIonContentElement | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [isNative, setIsNative] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [deviceModel, setDeviceModel] = useState("读取中...");
   const [osLine, setOsLine] = useState("正在连接 Capacitor 8 WebMessagePort...");
   const [breakpointText, setBreakpointText] = useState("phone");
@@ -102,7 +100,15 @@ export default function IonicReactApp(): React.ReactElement {
 
   const applyDarkClass = useCallback((enabled: boolean) => {
     setDarkMode(enabled);
-    document.documentElement.classList.toggle("ion-palette-dark", enabled);
+    const root = document.documentElement;
+    root.classList.add("ohos-theme-switching");
+    root.classList.toggle("ion-palette-dark", enabled);
+    root.style.colorScheme = enabled ? "dark" : "light";
+    // Force synchronous style flush so IonContent, IonToolbar and IonItem repaint on the exact same frame
+    void root.offsetHeight;
+    requestAnimationFrame(() => {
+      root.classList.remove("ohos-theme-switching");
+    });
     StatusBar.setStyle({ style: enabled ? Style.Dark : Style.Light }).catch(() => {});
   }, []);
 
@@ -151,7 +157,7 @@ export default function IonicReactApp(): React.ReactElement {
   }, [recordResult]);
 
   useEffect(() => {
-    applyDarkClass(true);
+    applyDarkClass(false);
     const onWin = (ev: Event): void => {
       const d = (ev as CustomEvent<Record<string, unknown>>).detail ?? {};
       setBreakpointText(`${d["deviceType"] ?? "phone"} · ${String(d["breakpoint"] ?? "-").toUpperCase()}`);
@@ -218,16 +224,14 @@ export default function IonicReactApp(): React.ReactElement {
 
   return (
     <IonApp>
-      <IonHeader translucent>
+      <IonHeader className="ohos-header">
         <IonToolbar>
-          <IonTitle>Ionic 8 React · OHOS</IonTitle>
+          <IonTitle className="ohos-nav-title">ohos-capacitor</IonTitle>
           <IonButtons slot="end">
-            <IonBadge
-              color={isNative ? "success" : "warning"}
-              style={{ marginRight: 12, padding: "5px 9px", borderRadius: 999 }}
-            >
-              {isNative ? "OHOS 原生" : "Web 模式"}
-            </IonBadge>
+            <span className={`ohos-status-chip${isNative ? " is-native" : ""}`}>
+              <span className="ohos-status-dot" />
+              {isNative ? "HarmonyOS 原生" : "Web 预览"}
+            </span>
           </IonButtons>
         </IonToolbar>
       </IonHeader>
@@ -238,9 +242,9 @@ export default function IonicReactApp(): React.ReactElement {
         </IonRefresher>
 
         {activeTab === "overview" && (
-          <>
+          <div className="ohos-page-pad">
             <div className="hero-banner">
-              <div className="eyebrow">Ionic 8 + React 18 · 26 Official Pure ArkTS Plugins</div>
+              <div className="eyebrow">Ionic 8 + React 18 · Pure ArkTS Runtime</div>
               <h2>{deviceModel}</h2>
               <p>{osLine}</p>
               <div className="hero-pills">
@@ -252,19 +256,27 @@ export default function IonicReactApp(): React.ReactElement {
               </div>
             </div>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>快捷体验</IonLabel></IonListHeader>
+            <div className="ohos-section-title">快捷体验</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void runDiagnostics()}>
-                <IonIcon icon={pulseOutline} slot="start" color="primary" />
+                <span className="ohos-icon-badge blue" slot="start">
+                  <IonIcon icon={pulseOutline} />
+                </span>
                 <IonLabel>
                   <h3>全插件一键体检</h3>
                   <p>并发调用 App / Device / Preferences / Filesystem / Network / Window</p>
                 </IonLabel>
               </IonItem>
               <IonItem>
-                <IonIcon icon={moonOutline} slot="start" color="tertiary" />
-                <IonLabel>深色主题（同步原生状态栏）</IonLabel>
+                <span className="ohos-icon-badge indigo" slot="start">
+                  <IonIcon icon={moonOutline} />
+                </span>
+                <IonLabel>
+                  <h3>深色模式</h3>
+                  <p>同步鸿蒙系统状态栏</p>
+                </IonLabel>
                 <IonToggle
+                  slot="end"
                   checked={darkMode}
                   onIonChange={(e) => {
                     applyDarkClass(e.detail.checked);
@@ -273,16 +285,18 @@ export default function IonicReactApp(): React.ReactElement {
                 />
               </IonItem>
               <IonItem button detail onClick={() => setLogSheetOpen(true)}>
-                <IonIcon icon={terminalOutline} slot="start" color="secondary" />
+                <span className="ohos-icon-badge cyan" slot="start">
+                  <IonIcon icon={terminalOutline} />
+                </span>
                 <IonLabel>
-                  <h3>打开原生桥实时日志抽屉</h3>
-                  <p>Ionic 8 iOS Sheet Modal · 最近调用 {lastAction}</p>
+                  <h3>原生桥实时日志</h3>
+                  <p>鸿蒙半模态抽屉 · 最近调用：{lastAction}</p>
                 </IonLabel>
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>核心原生查询</IonLabel></IonListHeader>
+            <div className="ohos-section-title">核心原生查询</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void callPlugin("App.getInfo", () => App.getInfo())}>
                 <IonLabel>App.getInfo()</IonLabel>
               </IonItem>
@@ -293,39 +307,51 @@ export default function IonicReactApp(): React.ReactElement {
                 <IonLabel>Device.getLanguageTag()</IonLabel>
               </IonItem>
             </IonList>
-          </>
+          </div>
         )}
 
         {activeTab === "hardware" && (
-          <>
-            <IonList inset>
-              <IonListHeader><IonLabel>触觉反馈 · Haptics</IonLabel></IonListHeader>
+          <div className="ohos-page-pad">
+            <div className="ohos-section-title">触觉反馈 · Haptics</div>
+            <IonList inset className="ohos-group">
               <IonItem button onClick={() => void callPlugin("Haptics.impact(LIGHT)", () => Haptics.impact({ style: ImpactStyle.Light }))}>
-                <IonIcon icon={radioButtonOnOutline} slot="start" color="primary" />
+                <span className="ohos-icon-badge blue" slot="start">
+                  <IonIcon icon={radioButtonOnOutline} />
+                </span>
                 <IonLabel>轻触反馈 (Light · 15ms)</IonLabel>
               </IonItem>
               <IonItem button onClick={() => void callPlugin("Haptics.impact(HEAVY)", () => Haptics.impact({ style: ImpactStyle.Heavy }))}>
-                <IonIcon icon={radioButtonOnOutline} slot="start" color="warning" />
+                <span className="ohos-icon-badge amber" slot="start">
+                  <IonIcon icon={radioButtonOnOutline} />
+                </span>
                 <IonLabel>重击反馈 (Heavy · 50ms)</IonLabel>
               </IonItem>
               <IonItem button onClick={() => void callPlugin("Haptics.notification(SUCCESS)", () => Haptics.notification({ type: NotificationType.Success }))}>
-                <IonIcon icon={checkmarkCircleOutline} slot="start" color="success" />
+                <span className="ohos-icon-badge green" slot="start">
+                  <IonIcon icon={checkmarkCircleOutline} />
+                </span>
                 <IonLabel>成功通知震动 (Notification)</IonLabel>
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>相机与图库 · Camera（鸿蒙零权限系统选择器）</IonLabel></IonListHeader>
+            <div className="ohos-section-title">相机、扫码与原生交互</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void capturePhoto(CameraSource.Camera)}>
-                <IonIcon icon={cameraOutline} slot="start" color="primary" />
+                <span className="ohos-icon-badge blue" slot="start">
+                  <IonIcon icon={cameraOutline} />
+                </span>
                 <IonLabel>调用系统相机拍照</IonLabel>
               </IonItem>
               <IonItem button detail onClick={() => void capturePhoto(CameraSource.Photos)}>
-                <IonIcon icon={imagesOutline} slot="start" color="secondary" />
+                <span className="ohos-icon-badge cyan" slot="start">
+                  <IonIcon icon={imagesOutline} />
+                </span>
                 <IonLabel>从系统图库选图并预览</IonLabel>
               </IonItem>
               <IonItem button detail onClick={() => void callPlugin("BarcodeScanner.scanBarcode", () => BarcodeScanner.scanBarcode({ hint: CapacitorBarcodeScannerTypeHintALLOption.ALL }))}>
-                <IonIcon icon={cameraOutline} slot="start" color="tertiary" />
+                <span className="ohos-icon-badge indigo" slot="start">
+                  <IonIcon icon={cameraOutline} />
+                </span>
                 <IonLabel>
                   <h3>Scan Kit 扫码 (BarcodeScanner)</h3>
                   <p>鸿蒙零权限系统扫码 · @kit.ScanKit</p>
@@ -365,8 +391,8 @@ export default function IonicReactApp(): React.ReactElement {
               </div>
             )}
 
-            <IonList inset>
-              <IonListHeader><IonLabel>剪贴板 / 定位 / 分享 / 浏览器</IonLabel></IonListHeader>
+            <div className="ohos-section-title">剪贴板、定位、分享与浏览器</div>
+            <IonList inset className="ohos-group">
               <IonItem
                 button
                 detail
@@ -378,7 +404,9 @@ export default function IonicReactApp(): React.ReactElement {
                   })
                 }
               >
-                <IonIcon icon={clipboardOutline} slot="start" color="primary" />
+                <span className="ohos-icon-badge blue" slot="start">
+                  <IonIcon icon={clipboardOutline} />
+                </span>
                 <IonLabel>
                   <h3>Clipboard 写入并回读</h3>
                   <p>调用 @kit.BasicServicesKit pasteboard</p>
@@ -394,7 +422,9 @@ export default function IonicReactApp(): React.ReactElement {
                   })
                 }
               >
-                <IonIcon icon={locateOutline} slot="start" color="success" />
+                <span className="ohos-icon-badge green" slot="start">
+                  <IonIcon icon={locateOutline} />
+                </span>
                 <IonLabel>
                   <h3>Geolocation 申请权限并获取坐标</h3>
                   <p>调用 @kit.LocationKit geoLocationManager</p>
@@ -416,7 +446,9 @@ export default function IonicReactApp(): React.ReactElement {
                   )
                 }
               >
-                <IonIcon icon={shareSocialOutline} slot="start" color="tertiary" />
+                <span className="ohos-icon-badge indigo" slot="start">
+                  <IonIcon icon={shareSocialOutline} />
+                </span>
                 <IonLabel>
                   <h3>Share 拉起鸿蒙系统分享面板</h3>
                   <p>调用 @kit.ShareKit systemShare</p>
@@ -429,20 +461,22 @@ export default function IonicReactApp(): React.ReactElement {
                   void callPlugin("Browser.open", () => Browser.open({ url: "https://github.com/worryzyy/ohos-capacitor" }), false)
                 }
               >
-                <IonIcon icon={globeOutline} slot="start" color="secondary" />
+                <span className="ohos-icon-badge cyan" slot="start">
+                  <IonIcon icon={globeOutline} />
+                </span>
                 <IonLabel>
                   <h3>Browser 打开外部网页</h3>
                   <p>https://github.com/worryzyy/ohos-capacitor</p>
                 </IonLabel>
               </IonItem>
             </IonList>
-          </>
+          </div>
         )}
 
         {activeTab === "storage" && (
-          <>
-            <IonList inset>
-              <IonListHeader><IonLabel>Preferences 键值持久化</IonLabel></IonListHeader>
+          <div className="ohos-page-pad">
+            <div className="ohos-section-title">Preferences 键值持久化</div>
+            <IonList inset className="ohos-group">
               <IonItem>
                 <IonInput
                   label="内容"
@@ -472,8 +506,8 @@ export default function IonicReactApp(): React.ReactElement {
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>Filesystem 沙箱与安全校验</IonLabel></IonListHeader>
+            <div className="ohos-section-title">Filesystem 沙箱与安全校验</div>
+            <IonList inset className="ohos-group">
               <IonItem
                 button
                 detail
@@ -515,13 +549,13 @@ export default function IonicReactApp(): React.ReactElement {
                 <IonLabel color="danger">越权攻击测试（拦截 ../../etc/passwd）</IonLabel>
               </IonItem>
             </IonList>
-          </>
+          </div>
         )}
 
         {activeTab === "system" && (
-          <>
-            <IonList inset>
-              <IonListHeader><IonLabel>状态栏 · 开屏页 · 键盘</IonLabel></IonListHeader>
+          <div className="ohos-page-pad">
+            <div className="ohos-section-title">状态栏、开屏页与键盘</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void callPlugin("StatusBar.getInfo", () => StatusBar.getInfo())}>
                 <IonLabel>StatusBar.getInfo()</IonLabel>
               </IonItem>
@@ -540,8 +574,8 @@ export default function IonicReactApp(): React.ReactElement {
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>隐私防截屏 · 屏幕方向 · 通知 · OTA 热更新</IonLabel></IonListHeader>
+            <div className="ohos-section-title">隐私保护、方向、通知与热更新</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void callPlugin("PrivacyScreen.enable", async () => { await PrivacyScreen.enable(); return await PrivacyScreen.isEnabled(); })}>
                 <IonLabel>开启防截屏保护 (PrivacyScreen.enable)</IonLabel>
               </IonItem>
@@ -562,30 +596,30 @@ export default function IonicReactApp(): React.ReactElement {
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>ArkWeb 原生同层渲染 · NativeEmbed</IonLabel></IonListHeader>
+            <div className="ohos-section-title">ArkWeb 原生同层渲染 · NativeEmbed</div>
+            <IonList inset className="ohos-group">
               <IonItem>
-                <div style={{ width: "100%", padding: "10px 0" }}>
-                  <div style={{ fontSize: "12px", opacity: 0.72, marginBottom: "8px" }}>
+                <div style={{ width: "100%", padding: "12px 0" }}>
+                  <div style={{ fontSize: "12.5px", color: "var(--ohos-text-secondary)", marginBottom: "10px", lineHeight: 1.5 }}>
                     下方卡片由纯 ArkTS <code>BuilderNode (RENDER_TYPE_TEXTURE)</code> 直接渲染进 HTML DOM 流，原生点击回传计数：<strong>{embedTaps}</strong>
                   </div>
                   <embed
                     id="demo-native-card"
                     type="native/card"
-                    style={{ width: "100%", height: "148px", display: "block", borderRadius: "14px" }}
+                    style={{ width: "100%", height: "148px", display: "block", borderRadius: "16px" }}
                     {...({
                       title: "ArkUI 同层原生卡片",
                       subtitle: "直接嵌入 WebView DOM 流 · 支持触摸事件与 JS 双向通信",
                       badge: "SAME-LAYER",
-                      accent: "#0A84FF",
+                      accent: "#0A59F7",
                     } as Record<string, string>)}
                   />
                 </div>
               </IonItem>
             </IonList>
 
-            <IonList inset>
-              <IonListHeader><IonLabel>鸿蒙 2in1 PC 多窗控制 · OhosWindow</IonLabel></IonListHeader>
+            <div className="ohos-section-title">鸿蒙 2in1 PC 多窗控制 · OhosWindow</div>
+            <IonList inset className="ohos-group">
               <IonItem button detail onClick={() => void callPlugin("OhosWindow.getWindowInfo", () => OhosWindow.getWindowInfo())}>
                 <IonLabel>获取窗口 vp 尺寸与形态</IonLabel>
               </IonItem>
@@ -603,7 +637,7 @@ export default function IonicReactApp(): React.ReactElement {
                 <IonLabel>还原窗口</IonLabel>
               </IonItem>
             </IonList>
-          </>
+          </div>
         )}
 
         {activeTab === "ui" && <IonicCatalogTab onToast={showToast} />}
