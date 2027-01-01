@@ -41,7 +41,7 @@
 - **可视化工作台与官方 AI Agent Skill** — 提供零依赖本地可视化工作台 `npx ohos-cap studio`（设备选择、一键构建/运行/热重载、签名中心、实时 HiLog、真机截屏），并提供开箱即用的 [`skills/ohos-capacitor/SKILL.md`](./skills/ohos-capacitor/SKILL.md) 供 AI 编程助手直接调用。
 
 <div align="center">
-  <img src="./docs/assets/showcase-real.png" alt="HarmonyOS API 26 实机截屏全景 — 纯 ArkTS 运行时、ArkWeb 同层渲染、31 个原生插件与 Ionic 8 实机界面" width="100%" />
+  <img src="./docs/assets/showcase-real.png" alt="ohos-capacitor 五联等距 HarmonyOS API 26 实机全景展示 — 纯 ArkTS、31 插件、ArkWeb 同层渲染、Ionic 8 组件与深色模式" width="100%" />
 </div>
 
 ---

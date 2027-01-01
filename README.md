@@ -41,7 +41,7 @@
 - **Visual Workbench & Official AI Agent Skill** — Launch `npx ohos-cap studio` for a local web IDE (device selector, 1-click build/run/live-reload, Signing Studio, HiLog viewer, screen capture) or install `skills/ohos-capacitor/SKILL.md` for AI coding agents.
 
 <div align="center">
-  <img src="./docs/assets/showcase-real.png" alt="Real HarmonyOS API 26 Captures — Pure ArkTS Runtime, ArkWeb NativeEmbed, 31 Plugins & Ionic 8 Native UI" width="100%" />
+  <img src="./docs/assets/showcase-real.png" alt="ohos-capacitor 5-Card Isometric HarmonyOS API 26 Showcase — Pure ArkTS, 31 Plugins, ArkWeb NativeEmbed, Ionic 8 UI & Dark Mode" width="100%" />
 </div>
 
 ---
