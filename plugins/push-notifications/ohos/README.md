@@ -5,7 +5,7 @@ Pure ArkTS OpenHarmony Capacitor 8 PushNotifications plugin (Huawei Push Kit).
 ## Overview
 
 - **Drop-in replacement for**: `@capacitor/push-notifications`
-- **Required OpenHarmony permissions**: `[object Object]`
+- **Required OpenHarmony permissions**: `ohos.permission.INTERNET`
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

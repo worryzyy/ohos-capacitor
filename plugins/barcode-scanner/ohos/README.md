@@ -4,7 +4,7 @@ Pure ArkTS OpenHarmony Capacitor 8 BarcodeScanner plugin (zero-permission Harmon
 
 ## Overview
 
-- **Drop-in replacement for**: `@capacitor/barcode-scanner`, `@capacitor-mlkit/barcode-scanning`
+- **Drop-in replacement for**: `@capacitor/barcode-scanner`
 - **Required OpenHarmony permissions**: None (zero extra permissions)
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`

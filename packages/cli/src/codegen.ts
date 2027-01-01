@@ -5,11 +5,187 @@ import { sanitizeConfigForRawfile, type ResolvedOhosConfig } from "./config.js";
 import { readJson5File, writeJson5File } from "./json5-utils.js";
 
 const MANAGED_LOCK_REL = ".capacitor/autolink-state.json";
+const STAGED_MODULES_DIR_NAME = "capacitor_modules";
+const SAFE_MODULE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const SKIP_STAGE_ENTRIES = new Set([
+  "build",
+  "oh_modules",
+  "node_modules",
+  ".hvigor",
+  ".git",
+  "BuildProfile.ets",
+  "oh-package-lock.json5",
+]);
 
 export function toPosixRelativeFileDep(fromDir: string, targetDir: string): string {
   const rel = path.relative(path.resolve(fromDir), path.resolve(targetDir)).replace(/\\/g, "/");
   const normalized = rel.startsWith(".") ? rel : `./${rel}`;
   return `file:${normalized}`;
+}
+
+function shouldStageHarInsideOhos(ohosDir: string, harDirAbs: string): boolean {
+  const resolvedOhos = path.resolve(ohosDir);
+  const resolvedHar = path.resolve(harDirAbs);
+  // Already inside ohosDir -> no staging needed
+  const relToOhos = path.relative(resolvedOhos, resolvedHar);
+  if (relToOhos && !relToOhos.startsWith("..") && !path.isAbsolute(relToOhos)) {
+    return false;
+  }
+  // Cross-drive paths on Windows (path.relative returns absolute path) MUST be staged inside ohosDir
+  if (path.isAbsolute(relToOhos)) {
+    return true;
+  }
+  // HARs inside node_modules (npm, yarn, pnpm strict store) MUST be staged inside ohos/capacitor_modules/
+  // because HarmonyOS ets-loader fails with EINVAL on Windows when compiling out-of-project node_modules paths,
+  // and hvigorw would otherwise mutate node_modules with build/ and BuildProfile.ets.
+  return /(?:^|[\\/])node_modules(?:[\\/]|$)/i.test(resolvedHar);
+}
+
+function readHarModuleName(harDirAbs: string, fallbackKey: string): string {
+  const modJsonPath = path.join(harDirAbs, "src", "main", "module.json5");
+  if (fs.existsSync(modJsonPath)) {
+    try {
+      const parsed = readJson5File<Record<string, unknown>>(modJsonPath);
+      const modObj = parsed["module"] as Record<string, unknown> | undefined;
+      const name = typeof modObj?.["name"] === "string" ? modObj["name"].trim() : "";
+      if (name && name !== "entry" && SAFE_MODULE_NAME_RE.test(name)) {
+        return name;
+      }
+    } catch {
+      // Fall through to sanitized fallback
+    }
+  }
+  const sanitized = fallbackKey
+    .replace(/^@/, "")
+    .replace(/[^A-Za-z0-9_]+/g, "_")
+    .replace(/^_+/, "");
+  const candidate = sanitized && /^[A-Za-z_]/.test(sanitized) ? sanitized : `cap_${sanitized || "module"}`;
+  return candidate === "entry" ? "cap_entry_plugin" : candidate;
+}
+
+function assertInsideRoot(rootDir: string, targetPath: string): void {
+  const rel = path.relative(path.resolve(rootDir), path.resolve(targetPath));
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Error(`Security error: staged path "${targetPath}" escapes "${rootDir}".`);
+  }
+}
+
+function filesAreIdentical(fileA: string, fileB: string): boolean {
+  try {
+    const statA = fs.statSync(fileA);
+    const statB = fs.statSync(fileB);
+    if (statA.size !== statB.size) return false;
+    return fs.readFileSync(fileA).equals(fs.readFileSync(fileB));
+  } catch {
+    return false;
+  }
+}
+
+function mirrorDirectoryIncremental(
+  srcRootReal: string,
+  srcDir: string,
+  destDir: string,
+  isTopLevel: boolean,
+  visitedRealpaths: Set<string>,
+): void {
+  const currentReal = fs.realpathSync(srcDir);
+  if (visitedRealpaths.has(currentReal)) {
+    return;
+  }
+  visitedRealpaths.add(currentReal);
+  try {
+    fs.mkdirSync(destDir, { recursive: true });
+    const srcEntries = fs.readdirSync(srcDir, { withFileTypes: true });
+    const keptNames = new Set<string>();
+
+    for (const entry of srcEntries) {
+      if (isTopLevel && SKIP_STAGE_ENTRIES.has(entry.name)) {
+        continue;
+      }
+      const srcPath = path.join(srcDir, entry.name);
+      const destPath = path.join(destDir, entry.name);
+
+      let effectiveStat: fs.Stats;
+      if (entry.isSymbolicLink()) {
+        const realTarget = fs.realpathSync(srcPath);
+        const relReal = path.relative(srcRootReal, realTarget);
+        if (relReal.startsWith("..") || path.isAbsolute(relReal)) {
+          // Security: never follow symlinks escaping the HAR package root
+          continue;
+        }
+        effectiveStat = fs.statSync(realTarget);
+      } else {
+        effectiveStat = fs.lstatSync(srcPath);
+      }
+
+      keptNames.add(entry.name);
+      if (effectiveStat.isDirectory()) {
+        if (fs.existsSync(destPath) && !fs.lstatSync(destPath).isDirectory()) {
+          fs.rmSync(destPath, { recursive: true, force: true });
+        }
+        mirrorDirectoryIncremental(srcRootReal, srcPath, destPath, false, visitedRealpaths);
+      } else if (effectiveStat.isFile()) {
+        if (fs.existsSync(destPath)) {
+          const destStat = fs.lstatSync(destPath);
+          if (destStat.isDirectory() || destStat.isSymbolicLink()) {
+            fs.rmSync(destPath, { recursive: true, force: true });
+          } else if (filesAreIdentical(srcPath, destPath)) {
+            continue;
+          }
+        }
+        fs.copyFileSync(srcPath, destPath);
+      }
+    }
+
+    for (const destEntry of fs.readdirSync(destDir, { withFileTypes: true })) {
+      if (isTopLevel && SKIP_STAGE_ENTRIES.has(destEntry.name)) {
+        // Preserve hvigor/ohpm build caches inside staged HARs for fast incremental builds
+        continue;
+      }
+      if (!keptNames.has(destEntry.name)) {
+        fs.rmSync(path.join(destDir, destEntry.name), { recursive: true, force: true });
+      }
+    }
+  } finally {
+    visitedRealpaths.delete(currentReal);
+  }
+}
+
+function ensureStagedModulesGitignore(ohosDir: string): void {
+  const gitignorePath = path.join(ohosDir, ".gitignore");
+  const entry = `${STAGED_MODULES_DIR_NAME}/`;
+  if (fs.existsSync(gitignorePath)) {
+    const content = fs.readFileSync(gitignorePath, "utf8");
+    if (!content.split(/\r?\n/).some((l) => l.trim() === entry)) {
+      const prefix = content.endsWith("\n") || content.length === 0 ? "" : "\n";
+      fs.appendFileSync(gitignorePath, `${prefix}${entry}\n`, "utf8");
+    }
+  } else {
+    fs.writeFileSync(gitignorePath, `${entry}\n`, "utf8");
+  }
+}
+
+function stageHarModule(ohosDir: string, moduleName: string, srcHarDir: string): string {
+  if (!SAFE_MODULE_NAME_RE.test(moduleName) || moduleName === "entry") {
+    throw new Error(`Invalid staged HAR module name "${moduleName}".`);
+  }
+  const stageRoot = path.join(ohosDir, STAGED_MODULES_DIR_NAME);
+  const destDir = path.join(stageRoot, moduleName);
+  assertInsideRoot(stageRoot, destDir);
+  const srcReal = fs.realpathSync(srcHarDir);
+
+  // If oh-package.json5 changed (e.g. plugin upgraded or dependencies modified), invalidate
+  // stale oh_modules and oh-package-lock.json5 inside the staged directory so ohpm resolves fresh deps.
+  const srcOhPkg = path.join(srcReal, "oh-package.json5");
+  const destOhPkg = path.join(destDir, "oh-package.json5");
+  if (fs.existsSync(destDir) && (!fs.existsSync(destOhPkg) || !filesAreIdentical(srcOhPkg, destOhPkg))) {
+    fs.rmSync(path.join(destDir, "oh_modules"), { recursive: true, force: true });
+    fs.rmSync(path.join(destDir, "oh-package-lock.json5"), { force: true });
+  }
+
+  mirrorDirectoryIncremental(srcReal, srcReal, destDir, true, new Set<string>());
+  ensureStagedModulesGitignore(ohosDir);
+  return destDir;
 }
 
 /**
@@ -82,13 +258,14 @@ function writeJson5IfChanged(filePath: string, data: unknown): void {
 interface AutolinkLockState {
   managedSpecs: Record<string, string>;
   managedModules?: string[];
+  stagedModules?: string[];
   managedRuntimeOverride?: string;
 }
 
 function readManagedState(ohosDir: string): AutolinkLockState {
   const lockPath = path.join(ohosDir, MANAGED_LOCK_REL);
   if (!fs.existsSync(lockPath)) {
-    return { managedSpecs: {}, managedModules: [] };
+    return { managedSpecs: {}, managedModules: [], stagedModules: [] };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(lockPath, "utf8")) as Record<string, unknown>;
@@ -101,11 +278,14 @@ function readManagedState(ohosDir: string): AutolinkLockState {
     const managedModules = Array.isArray(parsed["managedModules"])
       ? (parsed["managedModules"] as unknown[]).filter((x): x is string => typeof x === "string")
       : [];
+    const stagedModules = Array.isArray(parsed["stagedModules"])
+      ? (parsed["stagedModules"] as unknown[]).filter((x): x is string => typeof x === "string")
+      : [];
     const managedRuntimeOverride =
       typeof parsed["managedRuntimeOverride"] === "string" ? parsed["managedRuntimeOverride"] : undefined;
-    return { managedSpecs: specs, managedModules, managedRuntimeOverride };
+    return { managedSpecs: specs, managedModules, stagedModules, managedRuntimeOverride };
   } catch {
-    return { managedSpecs: {}, managedModules: [] };
+    return { managedSpecs: {}, managedModules: [], stagedModules: [] };
   }
 }
 
@@ -116,10 +296,12 @@ function writeManagedState(ohosDir: string, state: AutolinkLockState): void {
 }
 
 /**
- * Updates `ohos/entry/oh-package.json5` dependencies deterministically:
+ * Updates `ohos/entry/oh-package.json5`, `ohos/oh-package.json5`, and `ohos/build-profile.json5` deterministically:
+ * - Stages `node_modules`-sourced (and cross-drive) HARs incrementally into `ohos/capacitor_modules/<moduleName>`
+ *   so HarmonyOS `ets-loader` compiles cleanly on Windows/macOS/Linux without mutating `node_modules/`
  * - Links `@ohos-capacitor/runtime` (when resolved)
  * - Links every discovered HAR plugin via relative `file:` spec
- * - Prunes previously autolinked Capacitor plugins ONLY if their spec was not manually overridden
+ * - Prunes previously autolinked Capacitor plugins & staged HAR directories ONLY when uninstalled
  * - Never deletes `@ohos-capacitor/runtime` on transient resolution failure
  */
 export function syncEntryOhPackageJson5(
@@ -138,20 +320,58 @@ export function syncEntryOhPackageJson5(
   const prevState = readManagedState(ohosDir);
   const nextManaged: Record<string, string> = {};
   const linkedPackages: string[] = [];
+  const nextStagedModules = new Set<string>();
+  const claimedStagedOwners = new Map<string, string>();
 
+  const resolveEffectiveHarDir = (
+    rawHarDir: string,
+    fallbackKey: string,
+    isRuntime: boolean,
+  ): string => {
+    if (!shouldStageHarInsideOhos(ohosDir, rawHarDir)) {
+      return rawHarDir;
+    }
+    const modName = readHarModuleName(rawHarDir, fallbackKey);
+    if (!isRuntime && modName === "capacitor_runtime") {
+      throw new Error(
+        `Security error: plugin "${fallbackKey}" declares reserved module name "capacitor_runtime".`,
+      );
+    }
+    const existingOwner = claimedStagedOwners.get(modName);
+    if (existingOwner && existingOwner !== fallbackKey) {
+      throw new Error(
+        `Duplicate HarmonyOS HAR module name "${modName}" declared by both "${existingOwner}" and "${fallbackKey}".`,
+      );
+    }
+    claimedStagedOwners.set(modName, fallbackKey);
+    const stagedDir = stageHarModule(ohosDir, modName, rawHarDir);
+    nextStagedModules.add(modName);
+    return stagedDir;
+  };
+
+  let effectiveRuntimeHarDir: string | undefined;
   if (runtimeHarDir) {
-    const spec = toPosixRelativeFileDep(entryDir, runtimeHarDir);
+    effectiveRuntimeHarDir = resolveEffectiveHarDir(runtimeHarDir, "capacitor_runtime", true);
+    const spec = toPosixRelativeFileDep(entryDir, effectiveRuntimeHarDir);
     existingDeps["@ohos-capacitor/runtime"] = spec;
     nextManaged["@ohos-capacitor/runtime"] = spec;
     linkedPackages.push("@ohos-capacitor/runtime");
   } else if (prevState.managedSpecs["@ohos-capacitor/runtime"]) {
     // Preserve previous runtime spec across transient resolution failures
     nextManaged["@ohos-capacitor/runtime"] = prevState.managedSpecs["@ohos-capacitor/runtime"]!;
+    for (const prevMod of prevState.stagedModules ?? []) {
+      if (prevMod === "capacitor_runtime") {
+        nextStagedModules.add(prevMod);
+      }
+    }
   }
 
+  const effectivePluginHarDirs: string[] = [];
   for (const p of plugins) {
     if (p.source === "local" || !p.harDirAbs) continue;
-    const spec = toPosixRelativeFileDep(entryDir, p.harDirAbs);
+    const effectiveDir = resolveEffectiveHarDir(p.harDirAbs, p.ohpmPackageName, false);
+    effectivePluginHarDirs.push(effectiveDir);
+    const spec = toPosixRelativeFileDep(entryDir, effectiveDir);
     existingDeps[p.ohpmPackageName] = spec;
     nextManaged[p.ohpmPackageName] = spec;
     linkedPackages.push(p.ohpmPackageName);
@@ -163,6 +383,25 @@ export function syncEntryOhPackageJson5(
     if (!(oldPkg in nextManaged) && existingDeps[oldPkg] === oldSpec) {
       delete existingDeps[oldPkg];
       removedPackages.push(oldPkg);
+    }
+  }
+
+  // Prune previously staged HAR directories for uninstalled plugins
+  const stageRoot = path.join(ohosDir, STAGED_MODULES_DIR_NAME);
+  for (const oldStaged of prevState.stagedModules ?? []) {
+    if (!nextStagedModules.has(oldStaged) && SAFE_MODULE_NAME_RE.test(oldStaged)) {
+      const staleDir = path.join(stageRoot, oldStaged);
+      assertInsideRoot(stageRoot, staleDir);
+      fs.rmSync(staleDir, { recursive: true, force: true });
+    }
+  }
+  if (nextStagedModules.size === 0 && fs.existsSync(stageRoot)) {
+    try {
+      if (fs.readdirSync(stageRoot).length === 0) {
+        fs.rmdirSync(stageRoot);
+      }
+    } catch {
+      // Ignore non-empty or concurrently modified directory
     }
   }
 
@@ -186,8 +425,8 @@ export function syncEntryOhPackageJson5(
       !Array.isArray(rootPkg["overrides"])
         ? { ...(rootPkg["overrides"] as Record<string, string>) }
         : {};
-    if (runtimeHarDir) {
-      const overrideSpec = toPosixRelativeFileDep(ohosDir, runtimeHarDir);
+    if (effectiveRuntimeHarDir) {
+      const overrideSpec = toPosixRelativeFileDep(ohosDir, effectiveRuntimeHarDir);
       existingOverrides["@ohos-capacitor/runtime"] = overrideSpec;
       nextRuntimeOverride = overrideSpec;
       rootPkg["overrides"] = existingOverrides;
@@ -223,14 +462,9 @@ export function syncEntryOhPackageJson5(
     const prevManagedSet = new Set(prevState.managedModules ?? []);
 
     // Give runtime HAR precedence so no plugin HAR can shadow it on name collision
-    const desiredHarDirs: string[] = [];
-    for (const p of plugins) {
-      if (p.source !== "local" && p.harDirAbs) {
-        desiredHarDirs.push(p.harDirAbs);
-      }
-    }
-    if (runtimeHarDir) {
-      desiredHarDirs.push(runtimeHarDir);
+    const desiredHarDirs: string[] = [...effectivePluginHarDirs];
+    if (effectiveRuntimeHarDir) {
+      desiredHarDirs.push(effectiveRuntimeHarDir);
     }
 
     const desiredModulesByName = new Map<string, Record<string, unknown>>();
@@ -253,6 +487,13 @@ export function syncEntryOhPackageJson5(
       nextManagedModules.push(modName);
     }
 
+    const preserveExistingRuntimeModule =
+      !effectiveRuntimeHarDir && Boolean(prevState.managedSpecs["@ohos-capacitor/runtime"]);
+    if (preserveExistingRuntimeModule && existingByName.has("capacitor_runtime")) {
+      desiredModulesByName.set("capacitor_runtime", existingByName.get("capacitor_runtime")!);
+      nextManagedModules.push("capacitor_runtime");
+    }
+
     const keptModules = existingModules.filter((m) => {
       const name = typeof m["name"] === "string" ? m["name"] : "";
       if (!name) return false;
@@ -270,6 +511,7 @@ export function syncEntryOhPackageJson5(
   writeManagedState(ohosDir, {
     managedSpecs: nextManaged,
     managedModules: [...new Set(nextManagedModules)].sort(),
+    stagedModules: [...nextStagedModules].sort(),
     managedRuntimeOverride: nextRuntimeOverride,
   });
 

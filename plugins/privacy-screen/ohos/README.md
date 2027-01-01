@@ -5,7 +5,7 @@ Pure ArkTS OpenHarmony Capacitor 8 PrivacyScreen plugin (anti-screenshot & scree
 ## Overview
 
 - **Drop-in replacement for**: `@capacitor/privacy-screen`, `@capacitor-community/privacy-screen`
-- **Required OpenHarmony permissions**: `[object Object]`
+- **Required OpenHarmony permissions**: `ohos.permission.PRIVACY_WINDOW`
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

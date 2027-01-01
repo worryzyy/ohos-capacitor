@@ -14,6 +14,7 @@
     "dist"
   ],
   "dependencies": {
+    "@ohos-capacitor/runtime": "workspace:*",
     "@ohos-capacitor/templates": "workspace:*",
     "@ohos-capacitor/types": "workspace:*"
   },

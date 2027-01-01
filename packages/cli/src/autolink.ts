@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { OhosPermissionSpec, OhosPluginClassEntry, OhosPluginManifest } from "@ohos-capacitor/types";
@@ -202,6 +203,17 @@ function resolveRuntimeHarDir(cfg: ResolvedOhosConfig, searchRoots: readonly str
         return fs.realpathSync(c);
       }
     }
+  }
+  // Fallback: resolve CLI's own dependency on @ohos-capacitor/runtime (works in pnpm strict mode & npm)
+  try {
+    const req = createRequire(import.meta.url);
+    const runtimePkgPath = req.resolve("@ohos-capacitor/runtime/package.json");
+    const runtimeDir = path.dirname(runtimePkgPath);
+    if (fs.existsSync(path.join(runtimeDir, "oh-package.json5"))) {
+      return fs.realpathSync(runtimeDir);
+    }
+  } catch {
+    // Ignore when not installed as a dependency
   }
   // Fallback relative to this CLI package inside monorepo
   const repoCandidate = path.resolve(__dirname, "..", "..", "ohos-runtime");

@@ -4,8 +4,8 @@ Pure ArkTS OpenHarmony Capacitor 8 Enterprise OTA LiveUpdate plugin with SHA-256
 
 ## Overview
 
-- **Drop-in replacement for**: `@capgo/capacitor-updater`
-- **Required OpenHarmony permissions**: `[object Object]`
+- **Upstream API note**: Implements core OTA bundle management (`download`, `set`, `reload`, `reset`, `notifyAppReady`, `current`, `list`, `delete`, `getLatest`, `sync`) with SHA-256 and asymmetric public-key anti-downgrade verification. Not auto-aliased as a full drop-in for `@capgo/capacitor-updater`.
+- **Required OpenHarmony permissions**: `ohos.permission.INTERNET`
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

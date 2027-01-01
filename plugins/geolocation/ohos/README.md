@@ -5,7 +5,7 @@ Pure ArkTS OpenHarmony Capacitor 8 Geolocation plugin (replaces @capacitor/geolo
 ## Overview
 
 - **Drop-in replacement for**: `@capacitor/geolocation`
-- **Required OpenHarmony permissions**: `[object Object]`, `[object Object]`
+- **Required OpenHarmony permissions**: `ohos.permission.APPROXIMATELY_LOCATION`, `ohos.permission.LOCATION`
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

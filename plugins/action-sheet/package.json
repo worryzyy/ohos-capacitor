@@ -8,7 +8,14 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "ohos"
+    "ohos/oh-package.json5",
+    "ohos/hvigorfile.ts",
+    "ohos/build-profile.json5",
+    "ohos/Index.ets",
+    "ohos/src",
+    "ohos/README.md",
+    "ohos/CHANGELOG.md",
+    "ohos/LICENSE"
   ],
   "repository": {
     "type": "git",

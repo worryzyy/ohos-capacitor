@@ -1,11 +1,15 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const args = new Set(process.argv.slice(2));
 const dryRun = !args.has("--publish");
 const includeOhpm = !args.has("--npm-only");
+const FORBIDDEN_TAR_ENTRY_RE =
+  /(?:^|\/)(?:build|oh_modules|node_modules|\.hvigor|\.signing)\/|BuildProfile\.ets$|oh-package-lock\.json5$/i;
 
 function listDirs(parent) {
   return fs
@@ -19,6 +23,7 @@ function getNpmPublishOrder() {
   const coreOrder = [
     path.join(ROOT, "packages", "core-types"),
     path.join(ROOT, "packages", "templates"),
+    path.join(ROOT, "packages", "ohos-runtime"),
     path.join(ROOT, "packages", "cli"),
   ];
   const plugins = listDirs(path.join(ROOT, "plugins"));
@@ -39,6 +44,30 @@ function getOhpmPublishOrder() {
   return [runtimeDir, ...pluginOhosDirs];
 }
 
+function auditTarball(tgzPath) {
+  const tarBuf = zlib.gunzipSync(fs.readFileSync(tgzPath));
+  const leaked = [];
+  let pkgJsonRaw = "";
+  let offset = 0;
+  while (offset + 512 <= tarBuf.length) {
+    const header = tarBuf.subarray(offset, offset + 512);
+    if (header.every((b) => b === 0)) break;
+    const name = header.subarray(0, 100).toString("utf8").replace(/\0.*$/, "");
+    const prefix = header.subarray(345, 500).toString("utf8").replace(/\0.*$/, "");
+    const full = prefix ? `${prefix}/${name}` : name;
+    const sizeStr = header.subarray(124, 136).toString("utf8").replace(/\0.*$/, "").trim();
+    const size = parseInt(sizeStr || "0", 8) || 0;
+    if (full === "package/package.json") {
+      pkgJsonRaw = tarBuf.subarray(offset + 512, offset + 512 + size).toString("utf8");
+    }
+    if (FORBIDDEN_TAR_ENTRY_RE.test(full)) {
+      leaked.push(full);
+    }
+    offset += 512 + Math.ceil(size / 512) * 512;
+  }
+  return { leaked, hasWorkspaceLeak: pkgJsonRaw.includes("workspace:") };
+}
+
 const npmDirs = getNpmPublishOrder();
 const ohpmDirs = getOhpmPublishOrder();
 const errors = [];
@@ -47,25 +76,53 @@ console.log(`== ohos-capacitor Release Orchestrator (${dryRun ? "DRY-RUN" : "PUB
 console.log(`NPM packages (topological order): ${npmDirs.length}`);
 console.log(`OHPM HAR modules (topological order): ${ohpmDirs.length}`);
 
-for (let i = 0; i < npmDirs.length; i++) {
-  const dir = npmDirs[i];
-  const rel = path.relative(ROOT, dir);
-  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
-  const distDir = path.join(dir, "dist");
-  if (!fs.existsSync(distDir)) {
-    errors.push(`${rel}: missing dist/ directory (run pnpm run build first)`);
-    continue;
+const tmpPackDir = dryRun ? fs.mkdtempSync(path.join(os.tmpdir(), "ohos-cap-release-pack-")) : null;
+try {
+  for (let i = 0; i < npmDirs.length; i++) {
+    const dir = npmDirs[i];
+    const rel = path.relative(ROOT, dir);
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    const isRuntime = pkg.name === "@ohos-capacitor/runtime";
+    const distDir = path.join(dir, "dist");
+    if (!isRuntime && !fs.existsSync(distDir)) {
+      errors.push(`${rel}: missing dist/ directory (run pnpm run build first)`);
+      continue;
+    }
+    const cmdArgs = dryRun
+      ? ["pack", "--pack-destination", tmpPackDir]
+      : ["publish", "--access", "public", "--no-git-checks"];
+    const before = dryRun ? new Set(fs.readdirSync(tmpPackDir)) : null;
+    try {
+      const bin = process.platform === "win32" ? "cmd.exe" : "pnpm";
+      const execArgs = process.platform === "win32" ? ["/d", "/s", "/c", "pnpm", ...cmdArgs] : cmdArgs;
+      execFileSync(bin, execArgs, {
+        cwd: dir,
+        stdio: "pipe",
+      });
+      if (dryRun) {
+        const created = fs.readdirSync(tmpPackDir).filter((f) => f.endsWith(".tgz") && !before.has(f));
+        if (created.length !== 1) {
+          errors.push(`${pkg.name}: expected 1 tarball from pnpm pack, got ${created.length}`);
+          continue;
+        }
+        const audit = auditTarball(path.join(tmpPackDir, created[0]));
+        if (audit.hasWorkspaceLeak) {
+          errors.push(`${pkg.name}: packed package.json contains "workspace:"`);
+          continue;
+        }
+        if (audit.leaked.length > 0) {
+          errors.push(`${pkg.name}: leaked build/local files (${audit.leaked.slice(0, 3).join(", ")})`);
+          continue;
+        }
+      }
+      console.log(`  [npm ${String(i + 1).padStart(2, "0")}/${npmDirs.length}] OK  ${pkg.name}@${pkg.version}`);
+    } catch (err) {
+      errors.push(`${pkg.name}: pnpm ${cmdArgs.join(" ")} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
-  const cmdArgs = dryRun ? ["pack", "--dry-run"] : ["publish", "--access", "public"];
-  try {
-    execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", cmdArgs, {
-      cwd: dir,
-      stdio: "pipe",
-      shell: process.platform === "win32",
-    });
-    console.log(`  [npm ${String(i + 1).padStart(2, "0")}/${npmDirs.length}] OK  ${pkg.name}@${pkg.version}`);
-  } catch (err) {
-    errors.push(`${pkg.name}: npm ${cmdArgs.join(" ")} failed: ${err instanceof Error ? err.message : String(err)}`);
+} finally {
+  if (tmpPackDir) {
+    fs.rmSync(tmpPackDir, { recursive: true, force: true });
   }
 }
 

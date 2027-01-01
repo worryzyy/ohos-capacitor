@@ -168,6 +168,15 @@ test("4-layer autolinking, deterministic codegen, manifest merge, pruning & cros
     assert.equal(syncRes.copy.filesCopied, 1);
     assert.equal(syncRes.update.autolink.plugins.length, 3); // device (alias) + camera (manifest) + local
 
+    // Verify node_modules-sourced HARs are staged inside ohos/capacitor_modules/ (Windows ets-loader safety)
+    const buildProfileObj = JSON.parse(fs.readFileSync(path.join(addRes.ohosDir, "build-profile.json5"), "utf8"));
+    const stagedDevMod = buildProfileObj.modules.find((m) => m.name === "cap_device");
+    const stagedCamMod = buildProfileObj.modules.find((m) => m.name === "cap_my_ohos_camera");
+    assert.equal(stagedDevMod?.srcPath, "./capacitor_modules/cap_device");
+    assert.equal(stagedCamMod?.srcPath, "./capacitor_modules/cap_my_ohos_camera");
+    assert.ok(fs.existsSync(path.join(addRes.ohosDir, "capacitor_modules", "cap_device", "oh-package.json5")));
+    assert.ok(fs.existsSync(path.join(addRes.ohosDir, "capacitor_modules", "cap_my_ohos_camera", "oh-package.json5")));
+
     const registryText = fs.readFileSync(syncRes.update.registryPath, "utf8");
     assert.ok(registryText.includes("import { DevicePlugin } from '@ohos-capacitor/device';"));
     assert.ok(registryText.includes("import { CameraPlugin } from 'my-ohos-camera';"));
@@ -204,6 +213,10 @@ test("4-layer autolinking, deterministic codegen, manifest merge, pruning & cros
     const updatedOhPkg = JSON.parse(fs.readFileSync(entryOhPkgPath, "utf8"));
     assert.equal(updatedOhPkg.dependencies["@user/custom-har"], "^1.2.3");
     assert.equal(updatedOhPkg.dependencies["my-ohos-camera"], undefined);
+    assert.ok(
+      !fs.existsSync(path.join(addRes.ohosDir, "capacitor_modules", "cap_my_ohos_camera")),
+      "Uninstalled plugin staged directory must be pruned from ohos/capacitor_modules/",
+    );
     const afterPruneMod = JSON.parse(fs.readFileSync(update3.manifest.moduleJsonPath, "utf8"));
     const afterPrunePerms = afterPruneMod.module.requestPermissions.map((p) => p.name);
     assert.ok(!afterPrunePerms.includes("ohos.permission.CAMERA"), "Uninstalled plugin permission must be pruned");

@@ -5,7 +5,7 @@ Pure ArkTS OpenHarmony Capacitor 8 Network status plugin (replaces @capacitor/ne
 ## Overview
 
 - **Drop-in replacement for**: `@capacitor/network`
-- **Required OpenHarmony permissions**: `[object Object]`
+- **Required OpenHarmony permissions**: `ohos.permission.GET_NETWORK_INFO`
 - **Runtime**: 100% Pure ArkTS HAR for OpenHarmony / HarmonyOS API 12+ (Phone, Foldable, Tablet & 2in1 PC)
 - **Dependency**: `@ohos-capacitor/runtime`
 

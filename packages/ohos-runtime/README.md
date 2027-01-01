@@ -4,7 +4,7 @@ Pure ArkTS Capacitor 8 core runtime HAR for OpenHarmony & HarmonyOS (Phone, Fold
 
 ## Features
 
-- **100% Pure ArkTS** — zero C/C++ native libraries and zero external OpenSSL dependencies.
+- **100% Pure ArkTS** — built directly on official HarmonyOS ArkTS Kits and Stage Model APIs.
 - **ArkWeb `WebSchemeHandler`** — zero-copy `rawfile` and sandbox asset serving with HTTP Byte-Range streaming.
 - **Capacitor 8 Security Bridge** — `WebMessagePort` + `@kit.CryptoArchitectureKit` 128-bit nonce handshake and strict main-frame origin verification.
 - **5 Built-in Core Plugins** — `CapacitorHttp`, `CapacitorCookies`, `SystemBars`, `WebView`, and `Console`.

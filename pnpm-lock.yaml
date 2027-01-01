@@ -294,6 +294,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@ohos-capacitor/runtime':
+        specifier: workspace:*
+        version: link:../ohos-runtime
       '@ohos-capacitor/templates':
         specifier: workspace:*
         version: link:../templates

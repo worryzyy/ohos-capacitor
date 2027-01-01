@@ -113,6 +113,22 @@ function buildOhPackageJson5(spec) {
   );
 }
 
+const PLUGIN_README_NOTES = {
+  clipboard: {
+    permissionsLine:
+      "- **Required OpenHarmony permissions**: `Clipboard.write()` requires zero permissions. Starting from HarmonyOS API 12, `Clipboard.read()` requires the restricted `system_basic` ACL permission `ohos.permission.READ_PASTEBOARD` — it is **NOT** auto-injected by `ohos-cap sync` (because apps without an AGC ACL profile fail to install on HarmonyOS phones/tablets). Apply for `ohos.permission.READ_PASTEBOARD` in Huawei AppGallery Connect and declare it manually in your `ohos/entry/src/main/module.json5` (with `reason` and `usedScene`), or use HarmonyOS `PasteButton` security component.\n",
+  },
+  "local-notifications": {
+    permissionsLine:
+      "- **Required OpenHarmony permissions**: `ohos.permission.PUBLISH_AGENT_REMINDER` (automatically merged by `ohos-cap sync` for scheduled/repeating reminders; on commercial HarmonyOS devices, apply for the **Agent-Powered Reminder / 代理提醒** capability in Huawei AppGallery Connect before signing/release)\n" +
+      "- **Repeating intervals**: OS-backed native repeating supports `day`, `week`, `month`, `year` (and `two-weeks` on API 26+). Sub-day repeating (`second`, `minute`, `hour`) is explicitly rejected (`OS-PLUG-LNOT-0007`) because HarmonyOS `reminderAgentManager` enforces a minimum 24-hour repeat interval.\n",
+  },
+  "live-update": {
+    extraOverviewLine:
+      "- **Upstream API note**: Implements core OTA bundle management (`download`, `set`, `reload`, `reset`, `notifyAppReady`, `current`, `list`, `delete`, `getLatest`, `sync`) with SHA-256 and asymmetric public-key anti-downgrade verification. Not auto-aliased as a full drop-in for `@capgo/capacitor-updater`.\n",
+  },
+};
+
 function buildReadme(spec) {
   if (spec.isRuntime) {
     return `# ${spec.ohpmName}
@@ -121,7 +137,7 @@ ${spec.description}
 
 ## Features
 
-- **100% Pure ArkTS** — zero C/C++ native libraries and zero external OpenSSL dependencies.
+- **100% Pure ArkTS** — built directly on official HarmonyOS ArkTS Kits and Stage Model APIs.
 - **ArkWeb \`WebSchemeHandler\`** — zero-copy \`rawfile\` and sandbox asset serving with HTTP Byte-Range streaming.
 - **Capacitor 8 Security Bridge** — \`WebMessagePort\` + \`@kit.CryptoArchitectureKit\` 128-bit nonce handshake and strict main-frame origin verification.
 - **5 Built-in Core Plugins** — \`CapacitorHttp\`, \`CapacitorCookies\`, \`SystemBars\`, \`WebView\`, and \`Console\`.
@@ -170,14 +186,19 @@ MIT
 
   const primaryClass = spec.classNames[0] || "Plugin";
   const primaryJsName = spec.pluginNames[0] || spec.id;
+  const customNotes = PLUGIN_README_NOTES[spec.id] || {};
   const replacesLine =
     spec.replaces.length > 0
       ? `- **Drop-in replacement for**: ${spec.replaces.map((r) => `\`${r}\``).join(", ")}\n`
-      : "";
+      : customNotes.extraOverviewLine || "";
+  const permNames = spec.permissions
+    .map((p) => (typeof p === "string" ? p : p && typeof p.name === "string" ? p.name : ""))
+    .filter(Boolean);
   const permsLine =
-    spec.permissions.length > 0
-      ? `- **Required OpenHarmony permissions**: ${spec.permissions.map((p) => `\`${p}\``).join(", ")}\n`
-      : `- **Required OpenHarmony permissions**: None (zero extra permissions)\n`;
+    customNotes.permissionsLine ||
+    (permNames.length > 0
+      ? `- **Required OpenHarmony permissions**: ${permNames.map((p) => `\`${p}\``).join(", ")}\n`
+      : `- **Required OpenHarmony permissions**: None (zero extra permissions)\n`);
 
   return `# ${spec.ohpmName}
 

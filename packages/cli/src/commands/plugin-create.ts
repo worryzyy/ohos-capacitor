@@ -69,7 +69,14 @@ export function cmdPluginCreate(options: PluginCreateOptions): PluginCreateResul
         type: "module",
         main: "./dist/index.js",
         types: "./dist/index.d.ts",
-        files: ["dist", "ohos"],
+        files: [
+          "dist",
+          "ohos/oh-package.json5",
+          "ohos/hvigorfile.ts",
+          "ohos/build-profile.json5",
+          "ohos/Index.ets",
+          "ohos/src",
+        ],
         capacitor: {
           ohos: {
             src: "ohos",

@@ -1,6 +1,7 @@
 # Dependencies & package managers
 node_modules/
 oh_modules/
+capacitor_modules/
 .pnpm-store/
 
 # Build outputs
