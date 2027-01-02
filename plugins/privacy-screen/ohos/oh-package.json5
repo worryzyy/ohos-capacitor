@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/privacy-screen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 PrivacyScreen plugin (anti-screenshot & screen-recording).",
   "main": "Index.ets",
   "author": "ohos-capacitor contributors (https://github.com/worryzyy/ohos-capacitor)",
@@ -17,6 +17,6 @@
     "privacy-screen"
   ],
   "dependencies": {
-    "@ohos-capacitor/runtime": "^0.1.0"
+    "@ohos-capacitor/runtime": "^0.1.1"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/local-notifications",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 LocalNotifications plugin (replaces @capacitor/local-notifications).",
   "license": "MIT",
   "type": "module",

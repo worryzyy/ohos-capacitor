@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/runtime",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "100% pure ArkTS Capacitor 8 core runtime HAR for OpenHarmony (WebSchemeHandler, Capacitor 8 Bridge, One-Multi Container, Built-in Core Plugins).",
   "license": "MIT",
   "files": [

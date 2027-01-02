@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/preferences",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Preferences key-value store plugin (replaces @capacitor/preferences).",
   "license": "MIT",
   "type": "module",

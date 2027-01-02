@@ -124,7 +124,7 @@ export function cmdPluginCreate(options: PluginCreateOptions): PluginCreateResul
         author: "",
         license: "MIT",
         dependencies: {
-          "@ohos-capacitor/runtime": "^0.1.0",
+          "@ohos-capacitor/runtime": "^0.1.1",
         },
       },
       null,

@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/screen-orientation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 ScreenOrientation plugin (replaces @capacitor/screen-orientation).",
   "license": "MIT",
   "type": "module",

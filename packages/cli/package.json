@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Complete OpenHarmony Capacitor 8 build, autolinking, sync, hvigorw/ohpm/hdc runner, and diagnostics CLI.",
   "license": "MIT",
   "type": "module",

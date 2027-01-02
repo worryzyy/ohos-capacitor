@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/templates",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Universal One-Multi OpenHarmony Stage Model templates (Phone, Foldable, Tablet & 2in1 PC) for ohos-capacitor.",
   "license": "MIT",
   "type": "module",

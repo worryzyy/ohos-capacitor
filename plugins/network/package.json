@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/network",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Network status plugin (replaces @capacitor/network).",
   "license": "MIT",
   "type": "module",

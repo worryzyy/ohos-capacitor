@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/file-transfer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 FileTransfer plugin (downloadFile & uploadFile with progress).",
   "main": "Index.ets",
   "author": "ohos-capacitor contributors (https://github.com/worryzyy/ohos-capacitor)",
@@ -17,6 +17,6 @@
     "file-transfer"
   ],
   "dependencies": {
-    "@ohos-capacitor/runtime": "^0.1.0"
+    "@ohos-capacitor/runtime": "^0.1.1"
   }
 }

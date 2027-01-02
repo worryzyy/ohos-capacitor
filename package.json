@@ -1,6 +1,6 @@
 {
   "name": "ohos-capacitor-monorepo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Pure ArkTS Capacitor 8 runtime, full hvigor/ohpm/hdc build engine, and official plugin ecosystem for OpenHarmony (Phone, Tablet & 2in1 PC).",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/status-bar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 StatusBar plugin (replaces @capacitor/status-bar).",
   "license": "MIT",
   "type": "module",

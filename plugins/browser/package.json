@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/browser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Browser plugin (replaces @capacitor/browser).",
   "license": "MIT",
   "type": "module",

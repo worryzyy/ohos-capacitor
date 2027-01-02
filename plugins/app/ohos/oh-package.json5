@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 App lifecycle & deep-link plugin (replaces @capacitor/app).",
   "main": "Index.ets",
   "author": "ohos-capacitor contributors (https://github.com/worryzyy/ohos-capacitor)",
@@ -17,6 +17,6 @@
     "app"
   ],
   "dependencies": {
-    "@ohos-capacitor/runtime": "^0.1.0"
+    "@ohos-capacitor/runtime": "^0.1.1"
   }
 }

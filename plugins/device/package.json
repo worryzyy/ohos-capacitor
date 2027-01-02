@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/device",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Device info & battery plugin (replaces @capacitor/device).",
   "license": "MIT",
   "type": "module",

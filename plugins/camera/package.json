@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/camera",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Camera & Photo Picker plugin (replaces @capacitor/camera).",
   "license": "MIT",
   "type": "module",

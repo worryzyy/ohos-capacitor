@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/splash-screen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 SplashScreen plugin (replaces @capacitor/splash-screen).",
   "license": "MIT",
   "type": "module",

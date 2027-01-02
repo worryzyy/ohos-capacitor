@@ -4,9 +4,31 @@ All notable changes to `ohos-capacitor` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - 2027-01-02
+## [0.1.1] - 2027-01-02
 
-Initial public beta release of `ohos-capacitor` — a 100% pure ArkTS Capacitor 8 runtime, CLI build engine, and 31-plugin ecosystem for OpenHarmony and HarmonyOS (Phone, Foldable, Tablet & 2in1 PC).
+Comprehensive stability, HarmonyOS Kit alignment, security hardening, and external packaging patch release across `@ohos-capacitor/runtime`, `@ohos-capacitor/cli`, and all 26 `@ohos-capacitor/*` HAR plugins.
+
+### Fixed & Improved
+
+- **Upstream `@capacitor/core` & Bridge Compatibility**:
+  - Injected `CapacitorCustomPlatform` (`name: "ohos"`) and per-plugin listener methods (`addListener` with `callback` return type, `removeListener`, `removeAllListeners`) so apps bundling real `@capacitor/core` report `Capacitor.getPlatform() === "ohos"` and `isNativePlatform() === true`.
+  - Fixed cold-start subresource `403` in `LocalSchemeHandler` when ArkWeb reports an empty initial `getFrameUrl()`, and switched `rawfile`/sandbox serving to chunked streaming instead of reading large media files into memory.
+  - Added binary `Uint8Array` response support for patched `fetch` and native `XMLHttpRequest` pass-through for non-string (`FormData`, `Blob`, `ArrayBuffer`) bodies when `CapacitorHttp` is enabled.
+  - Unified `file://<bundle>` URI normalization and URL-decoding (Chinese, space, and `%` filenames) across `Filesystem`, `FileTransfer`, `Camera`, and `convertFileSrc`.
+- **Official HarmonyOS Kit Alignment**:
+  - Adopted `@kit.RemoteCommunicationKit` (`rcp.createSession` with `autoRedirect: false` and `canIUse` guard) in `CapacitorHttp` and `FileTransfer` for `disableRedirects: true` and custom HTTP methods on API < 23.
+  - Handled compressed (`Content-Encoding: gzip/deflate/br`) download streams in `Filesystem`, `FileTransfer`, and `LiveUpdate` without false truncation errors while preserving strict `dataEnd` timeout checks.
+  - Added graceful coarse-location (`APPROXIMATELY_LOCATION`) fallback and `call.callbackId` watch tracking in `Geolocation`, default network re-query in `Network`, long-text notification title/body parsing & weekday mapping in `LocalNotifications`, cold-start `want` retention in `PushNotifications` & `App`, and `Clipboard` restricted-permission removal (`READ_PASTEBOARD` no longer blocks debug installs on commercial HarmonyOS phones/tablets).
+- **CLI, Signing & Packaging**:
+  - Stage `node_modules`-sourced and cross-drive HARs incrementally into gitignored `ohos/capacitor_modules/` during `ohos-cap sync`, fixing Windows `ets-loader` `00306062 EINVAL` failures in external projects and keeping `node_modules/` clean.
+  - Bundled `@ohos-capacitor/runtime` as a direct dependency of `@ohos-capacitor/cli` with `createRequire` fallback for pnpm strict mode.
+  - Tightened all 26 plugin `package.json` `files` allowlists so local `ohos/build/` and `BuildProfile.ets` artifacts never leak into published npm tarballs.
+  - Updated `ohos-cap sign --auto --type OpenHarmony` to build a full 3-certificate PEM chain from `OpenHarmony.p12` and store credentials outside `build-profile.json5` in gitignored `ohos/.signing/` (`0600`).
+  - Added asymmetric public-key signature verification over canonical `{"version","sha256"}` payloads in `LiveUpdate` (anti-downgrade), localhost CSRF/Origin protection in `ohos-cap studio`, and hardened Windows `cmd.exe` argument escaping.
+
+## [0.1.0] - 2026-12-31
+
+Initial public beta preview release of `ohos-capacitor` — a 100% pure ArkTS Capacitor 8 runtime, CLI build engine, and 31-plugin ecosystem for OpenHarmony and HarmonyOS (Phone, Foldable, Tablet & 2in1 PC).
 
 ### Added
 

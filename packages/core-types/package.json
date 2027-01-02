@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/types",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared TypeScript schemas for ohos-capacitor config, Capacitor 8 bridge wire protocol, and OpenHarmony plugin manifests.",
   "license": "MIT",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@ohos-capacitor/dialog",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 Dialog plugin (replaces @capacitor/dialog).",
   "license": "MIT",
   "type": "module",
