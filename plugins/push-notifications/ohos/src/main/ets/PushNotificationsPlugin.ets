@@ -51,7 +51,18 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
     this.bindReceiveMessage();
   }
 
+  private static isPushKitAvailable(): boolean {
+    try {
+      return canIUse('SystemCapability.Push.PushService');
+    } catch {
+      return false;
+    }
+  }
+
   private bindReceiveMessage(): void {
+    if (!PushNotificationsPlugin.isPushKitAvailable()) {
+      return;
+    }
     if (this.bridge === null) {
       return;
     }
@@ -203,6 +214,14 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
   }
 
   private async handleRegister(call: PluginCall): Promise<void> {
+    if (!PushNotificationsPlugin.isPushKitAvailable()) {
+      const msg: string = 'Huawei Push Kit (@kit.PushKit) is not supported on this device';
+      const errEv: Record<string, Object> = {};
+      errEv['error'] = msg;
+      this.notifyListeners('registrationError', errEv, true);
+      call.reject(msg, 'UNAVAILABLE');
+      return;
+    }
     try {
       const token: string = await pushService.getToken();
       const ev: Record<string, Object> = {};
@@ -220,6 +239,10 @@ export class PushNotificationsPlugin extends CapacitorPlugin {
   }
 
   private async handleUnregister(call: PluginCall): Promise<void> {
+    if (!PushNotificationsPlugin.isPushKitAvailable()) {
+      call.reject('Huawei Push Kit (@kit.PushKit) is not supported on this device', 'UNAVAILABLE');
+      return;
+    }
     try {
       await pushService.deleteToken();
       call.resolve();

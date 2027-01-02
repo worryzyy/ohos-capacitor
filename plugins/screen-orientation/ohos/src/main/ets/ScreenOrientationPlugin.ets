@@ -118,9 +118,10 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
+      const codeNum: number | null = ErrorUtils.getErrorCode(err as Object);
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.warn('ScreenOrientationPlugin', `setPreferredOrientation failed: ${msg}`);
-      call.reject(msg, 'LOCK_FAILED');
+      call.reject(msg, codeNum === 801 ? 'UNAVAILABLE' : 'LOCK_FAILED');
     }
   }
 
@@ -139,6 +140,10 @@ export class ScreenOrientationPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.warn('ScreenOrientationPlugin', `unlock orientation failed: ${msg}`);
       call.reject(msg, 'UNLOCK_FAILED');

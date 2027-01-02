@@ -21,10 +21,18 @@ export class SharePlugin extends CapacitorPlugin {
     };
   }
 
+  private static isShareKitAvailable(): boolean {
+    try {
+      return canIUse('SystemCapability.Collaboration.SystemShare');
+    } catch {
+      return false;
+    }
+  }
+
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
     if (methodName === 'canShare') {
       const res: Record<string, Object> = {};
-      res['value'] = this.getUIAbilityContext() !== null;
+      res['value'] = this.getUIAbilityContext() !== null && SharePlugin.isShareKitAvailable();
       call.resolve(res);
       return;
     }
@@ -79,6 +87,13 @@ export class SharePlugin extends CapacitorPlugin {
   }
 
   private async handleShare(call: PluginCall): Promise<void> {
+    if (!SharePlugin.isShareKitAvailable()) {
+      call.reject(
+        'System share (@kit.ShareKit) is not supported on this device (e.g. 2in1 PC or non-HMS system image)',
+        'UNAVAILABLE'
+      );
+      return;
+    }
     const uiCtx = this.getUIAbilityContext();
     if (uiCtx === null) {
       call.reject('UIAbilityContext is unavailable', 'UNAVAILABLE');

@@ -22,13 +22,24 @@ export class BarcodeScannerPlugin extends CapacitorPlugin {
     this.bridge?.registerPluginAlias('CapacitorBarcodeScanner', this);
   }
 
+  private isScanKitAvailable(): boolean {
+    try {
+      return (
+        canIUse('SystemCapability.Multimedia.Scan.Core') &&
+        canIUse('SystemCapability.Multimedia.Scan.ScanBarcode')
+      );
+    } catch {
+      return false;
+    }
+  }
+
   protected invokePluginMethod(methodName: string, call: PluginCall): void | Promise<void> {
     if (methodName === 'scanBarcode') {
       return this.handleScanBarcode(call);
     }
     if (methodName === 'isSupported') {
       const res: Record<string, Object> = {};
-      res['supported'] = true;
+      res['supported'] = this.isScanKitAvailable();
       call.resolve(res);
       return;
     }
@@ -122,6 +133,13 @@ export class BarcodeScannerPlugin extends CapacitorPlugin {
   }
 
   private async handleScanBarcode(call: PluginCall): Promise<void> {
+    if (!this.isScanKitAvailable()) {
+      call.reject(
+        'Barcode scanning (@kit.ScanKit) is not supported on this device (e.g. 2in1 PC or non-HMS system image)',
+        'UNAVAILABLE'
+      );
+      return;
+    }
     const ctx = this.getContext();
     if (ctx === null) {
       call.reject('Ability context is unavailable', 'UNAVAILABLE');
@@ -130,12 +148,12 @@ export class BarcodeScannerPlugin extends CapacitorPlugin {
     const hint: number = call.getInt('hint', 17) ?? 17;
     const enableMultiMode: boolean = call.getBoolean('enableMultiMode', false) ?? false;
     const enableAlbum: boolean = call.getBoolean('enableAlbum', true) ?? true;
-    const options: scanBarcode.ScanOptions = {
-      scanTypes: this.mapHintToScanTypes(hint),
-      enableMultiMode,
-      enableAlbum
-    };
     try {
+      const options: scanBarcode.ScanOptions = {
+        scanTypes: this.mapHintToScanTypes(hint),
+        enableMultiMode,
+        enableAlbum
+      };
       const result: scanBarcode.ScanResult = await scanBarcode.startScanForResult(ctx, options);
       const out: Record<string, Object> = {};
       out['ScanResult'] = result.originalValue ?? '';

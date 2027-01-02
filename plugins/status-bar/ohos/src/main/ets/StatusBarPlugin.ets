@@ -100,6 +100,11 @@ export class StatusBarPlugin extends CapacitorPlugin {
       this.getBarsState().statusBarStyle = rawStyle;
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        this.getBarsState().statusBarStyle = rawStyle;
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.warn('StatusBarPlugin', `setStyle failed: ${msg}`);
       call.reject(msg, 'STATUS_BAR_ERROR');
@@ -122,6 +127,11 @@ export class StatusBarPlugin extends CapacitorPlugin {
       this.getBarsState().statusBarBackgroundColor = color;
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        this.getBarsState().statusBarBackgroundColor = color;
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.warn('StatusBarPlugin', `setBackgroundColor failed: ${msg}`);
       call.reject(msg, 'STATUS_BAR_ERROR');
@@ -165,6 +175,11 @@ export class StatusBarPlugin extends CapacitorPlugin {
       state.statusBarVisible = show;
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        this.getBarsState().statusBarVisible = show;
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.warn('StatusBarPlugin', `setVisible(${show}) failed: ${msg}`);
       call.reject(msg, 'STATUS_BAR_ERROR');

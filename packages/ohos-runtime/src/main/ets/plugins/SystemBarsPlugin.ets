@@ -107,6 +107,13 @@ export class SystemBarsPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        if (bar === '' || bar === 'statusbar') {
+          this.getBarsState().statusBarStyle = style;
+        }
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.error('SystemBars', `setStyle failed: ${msg}`);
       call.reject(msg, 'SYSTEM_BARS_ERROR');
@@ -140,6 +147,15 @@ export class SystemBarsPlugin extends CapacitorPlugin {
       }
       call.resolve();
     } catch (err) {
+      if (ErrorUtils.getErrorCode(err as Object) === 801) {
+        state.statusBarVisible = nextStatusVisible;
+        state.navigationBarVisible = nextNavVisible;
+        if (bar === '' || bar === 'navigationbar') {
+          state.navigationBarVisibilitySet = true;
+        }
+        call.resolve();
+        return;
+      }
       const msg: string = ErrorUtils.formatError(err as Object);
       Logger.error('SystemBars', `setVisibility(${visible}) failed: ${msg}`);
       call.reject(msg, 'SYSTEM_BARS_ERROR');
