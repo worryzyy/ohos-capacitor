@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { detectOhosToolchain } from "../packages/cli/dist/toolchain.js";
@@ -12,7 +14,7 @@ const DEFAULT_PUBLISH_REGISTRY =
   process.env["OHPM_PUBLISH_REGISTRY"] || "https://ohpm.openharmony.cn/ohpm/";
 const REPO_URL = "https://github.com/worryzyy/ohos-capacitor.git";
 const HOMEPAGE_URL = "https://worryzyy.github.io/ohos-capacitor/";
-const AUTHOR = "ohos-capacitor contributors";
+const AUTHOR = "ohos-capacitor contributors (https://github.com/worryzyy/ohos-capacitor)";
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 function listDirs(parent) {
@@ -79,6 +81,7 @@ function getAllHarSpecs() {
 }
 
 function buildOhPackageJson5(spec) {
+  const safeSlugKeyword = spec.id.replace(/[^0-9A-Za-z-]/g, "-").slice(0, 20);
   const keywords = [
     "capacitor",
     "capacitor8",
@@ -86,7 +89,7 @@ function buildOhPackageJson5(spec) {
     "openharmony",
     "arkts",
     "ohos",
-    spec.id,
+    ...(safeSlugKeyword ? [safeSlugKeyword] : []),
   ];
   const deps = spec.isRuntime
     ? {}
@@ -469,6 +472,147 @@ async function packAll(specs) {
   console.log(`\nSuccessfully built and verified ${manifestEntries.length} OHPM Release HAR archives in dist-ohpm/.`);
 }
 
+function stripTrailingNewlines(raw) {
+  return raw.replace(/[\r\n]+$/, "");
+}
+
+function resolveOhpmPassphrase(keyPath) {
+  const envPass = process.env["OHPM_KEY_PASSPHRASE"];
+  if (typeof envPass === "string" && envPass.length > 0) {
+    return envPass;
+  }
+  const passFileEnv = process.env["OHPM_KEY_PASSPHRASE_FILE"];
+  if (typeof passFileEnv === "string" && passFileEnv.trim().length > 0) {
+    const resolvedFile = path.resolve(passFileEnv.trim());
+    if (!fs.existsSync(resolvedFile)) {
+      throw new Error(`OHPM_KEY_PASSPHRASE_FILE does not exist: ${resolvedFile}`);
+    }
+    const val = stripTrailingNewlines(fs.readFileSync(resolvedFile, "utf8"));
+    if (val.length === 0) {
+      throw new Error(`OHPM_KEY_PASSPHRASE_FILE is empty: ${resolvedFile}`);
+    }
+    return val;
+  }
+  if (keyPath) {
+    const siblingPass = `${keyPath}.passphrase.txt`;
+    if (fs.existsSync(siblingPass)) {
+      const val = stripTrailingNewlines(fs.readFileSync(siblingPass, "utf8"));
+      if (val.length > 0) {
+        return val;
+      }
+    }
+  }
+  return undefined;
+}
+
+function resolveOhpmJsEntry(ohpmBin) {
+  const realBin = fs.existsSync(ohpmBin) ? fs.realpathSync(ohpmBin) : ohpmBin;
+  const binDir = path.dirname(realBin);
+  const directCandidate = path.resolve(binDir, "..", "lib", "index.js");
+  if (fs.existsSync(directCandidate)) {
+    return { ohpmEntry: directCandidate, baseDir: path.resolve(binDir, "..") };
+  }
+  if (/\.(bat|cmd)$/i.test(realBin) && fs.existsSync(realBin)) {
+    const wrapper = fs.readFileSync(realBin, "utf8");
+    const m = /["']?([^"'\r\n]*lib[\\/]index\.js)["']?/i.exec(wrapper);
+    if (m && m[1]) {
+      const cleaned = m[1].replace(/%~dp0/gi, `${binDir}${path.sep}`);
+      const resolved = path.resolve(binDir, cleaned);
+      if (fs.existsSync(resolved)) {
+        return { ohpmEntry: resolved, baseDir: path.resolve(path.dirname(resolved), "..") };
+      }
+    }
+  }
+  if (/\.js$/i.test(realBin) && fs.existsSync(realBin)) {
+    return { ohpmEntry: realBin, baseDir: path.resolve(binDir, "..") };
+  }
+  return null;
+}
+
+function runOhpmPublishWithPassphrase(toolchain, args, passphrase, cwd, env) {
+  const resolved = resolveOhpmJsEntry(toolchain.ohpmBin);
+  if (!resolved) {
+    throw new Error(
+      `Cannot locate ohpm JS entrypoint from "${toolchain.ohpmBin}" for non-interactive passphrase unlock.`,
+    );
+  }
+  const bundledNode = path.resolve(
+    resolved.baseDir,
+    "..",
+    "node",
+    process.platform === "win32" ? "node.exe" : "bin/node",
+  );
+
+  const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), "ohos-cap-ohpm-tty-"));
+  const shimPath = path.join(shimDir, "tty-shim.cjs");
+  fs.writeFileSync(
+    shimPath,
+    [
+      '"use strict";',
+      'const Module = require("node:module");',
+      'const secret = process.env.__OHOS_CAP_OHPM_PASS || "";',
+      "delete process.env.__OHOS_CAP_OHPM_PASS;",
+      "let attempts = 0;",
+      "const origLoad = Module._load;",
+      "Module._load = function (request, parent, isMain) {",
+      "  const loaded = origLoad.apply(this, arguments);",
+      '  if (loaded && typeof loaded === "object" && typeof loaded.questionHideAble === "function" && !loaded.__ohosCapWrapped) {',
+      "    Object.defineProperty(loaded, '__ohosCapWrapped', { value: true });",
+      "    loaded.questionHideAble = async function () {",
+      "      attempts += 1;",
+      "      if (attempts > 1) {",
+      '        throw new Error("OHPM private key passphrase rejected.");',
+      "      }",
+      "      return secret;",
+      "    };",
+      "  }",
+      "  return loaded;",
+      "};",
+      "",
+    ].join("\n"),
+    { encoding: "utf8", mode: 0o600 },
+  );
+
+  const nodeBin = fs.existsSync(bundledNode) ? bundledNode : process.execPath;
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      fs.rmSync(shimDir, { recursive: true, force: true });
+      resolve(result);
+    };
+
+    let child;
+    try {
+      child = spawn(nodeBin, ["-r", shimPath, resolved.ohpmEntry, ...args], {
+        cwd,
+        env: { ...env, __OHOS_CAP_OHPM_PASS: passphrase },
+        stdio: ["ignore", "inherit", "inherit"],
+      });
+    } catch (err) {
+      finish({ exitCode: 1, stdout: "", stderr: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+
+    timer = setTimeout(() => {
+      console.error("ohpm publish timed out after 120s.");
+      child.kill();
+      finish({ exitCode: 124, stdout: "", stderr: "Timed out" });
+    }, 120_000);
+
+    child.on("error", (err) => {
+      console.error(`Failed to spawn ohpm publish: ${err.message}`);
+      finish({ exitCode: 1, stdout: "", stderr: err.message });
+    });
+    child.on("close", (code) => {
+      finish({ exitCode: code ?? 1, stdout: "", stderr: "" });
+    });
+  });
+}
+
 async function publishAll(specs, options) {
   const manifestPath = path.join(DIST_DIR, "manifest.json");
   if (!fs.existsSync(manifestPath)) {
@@ -490,10 +634,12 @@ async function publishAll(specs, options) {
   }
   const env = buildToolchainEnv(toolchain);
 
+  let resolvedKeyPath = "";
   if (!options.dryRun) {
     const keyRes = await runProcess(toolchain.ohpmBin, ["config", "get", "key_path"], { cwd: ROOT, env });
     const idRes = await runProcess(toolchain.ohpmBin, ["config", "get", "publish_id"], { cwd: ROOT, env });
     const keyPath = keyRes.stdout.trim();
+    resolvedKeyPath = keyPath;
     const publishId = idRes.stdout.trim();
     const keyUnset = !keyPath || keyPath === "undefined" || keyPath === "null";
     const idUnset = !publishId || publishId === "undefined" || publishId === "null";
@@ -527,11 +673,20 @@ async function publishAll(specs, options) {
       continue;
     }
     console.log(`  [${String(i + 1).padStart(2, "0")}/${targets.length}] PUB  ${pkg.name}@${pkg.version}...`);
-    const res = await runProcess(toolchain.ohpmBin, args, {
-      cwd: DIST_DIR,
-      env,
-      inheritStdio: true,
-    });
+    const passphrase = resolveOhpmPassphrase(resolvedKeyPath);
+    if (!passphrase && !process.stdin.isTTY) {
+      console.error(
+        "Non-interactive terminal detected without OHPM_KEY_PASSPHRASE or OHPM_KEY_PASSPHRASE_FILE configured.",
+      );
+      process.exit(1);
+    }
+    const res = passphrase
+      ? await runOhpmPublishWithPassphrase(toolchain, args, passphrase, DIST_DIR, env)
+      : await runProcess(toolchain.ohpmBin, args, {
+          cwd: DIST_DIR,
+          env,
+          inheritStdio: true,
+        });
     if (res.exitCode !== 0) {
       console.error(`Failed to publish ${pkg.name}@${pkg.version} (exit ${res.exitCode}).`);
       process.exit(res.exitCode);

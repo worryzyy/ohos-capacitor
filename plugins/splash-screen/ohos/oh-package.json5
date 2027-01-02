@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Pure ArkTS OpenHarmony Capacitor 8 SplashScreen plugin (replaces @capacitor/splash-screen).",
   "main": "Index.ets",
-  "author": "ohos-capacitor contributors",
+  "author": "ohos-capacitor contributors (https://github.com/worryzyy/ohos-capacitor)",
   "license": "MIT",
   "homepage": "https://worryzyy.github.io/ohos-capacitor/",
   "repository": "https://github.com/worryzyy/ohos-capacitor.git",
